@@ -291,7 +291,7 @@ La vue d'un projet montre d'abord ses propres tâches, puis un groupe par sous-p
 ## Saisie d'une tâche
 
 - **Formulaire de capture** (`CaptureForm`) : la fiche d'une tâche, vide, sur 560 de large. `Eyebrow` « Nouvelle tâche », titre en `displayM` sans contour, notes, carte des détails (`TaskDetailsCard`, à plat : liste, étiquettes, priorité, type, échéance, répétition), puis la carte des étapes. Annuler et Ajouter (⌘ Entrée). La fiche d'une tâche existante (`TaskEditorSheet`) reprend les mêmes composants, avec la ligne « Bloquée » en plus.
-- **Fenêtre flottante** (`QuickCapturePanel`) : le même formulaire, au niveau flottant, posé un peu au-dessus du centre de l'écran où se trouve la souris, sans faire passer Done au premier plan.
+- **Fenêtre flottante** (`QuickCapturePanel`) : posée un peu au-dessus du centre de l'écran où se trouve la souris, au niveau flottant, sans faire passer Done au premier plan. Elle s'ouvre en une ligne (`QuickCaptureLine`, 560 de large, marges 16) : une pilule de 48 sur `surfaceDefault` (+, champ en Nunito Sans 16, contour `focusRing` de 2 au focus), ce qui est compris de la fin du titre, puis « Dans : Inbox » et « Détails… ⌘↩ ». Entrée ajoute et ferme. ⌘ Entrée ou « Détails… » déplie le formulaire complet (`CaptureForm`) dans la même fenêtre, qui grandit vers le bas. « Détails… » de la barre de menus l'ouvre directement dépliée.
 - **Barre de saisie de Ma journée** et **champ d'ajout des listes** : Entrée ajoute, la fin du titre est lue par `QuickEntry`.
 - **Lecture du titre** (`QuickEntry`, `QuickEntryHint`) : sous le champ, quand la fin du titre dit une échéance, une priorité, une étiquette ou une répétition, une ligne « Compris » suivie des puces lues arrive en fondu.
 
