@@ -39,6 +39,9 @@ Points à trancher à l'usage.
 15. **Le rappel quand rien n'est lancé.**
    20 min d'inactivité, en semaine de 9 h à 18 h, une fois par heure au plus. Done ne voit pas si l'on travaille ailleurs (un appel imprévu, un document à relire) : si le rappel tombe trop souvent à côté, on allongera le délai ou on le rendra réglable.
 
+16. **Le contenu des notes d'avancement.**
+   Fait, En cours, Bloqué, Ensuite et le temps passé, depuis la note précédente du projet (ou sept jours). Si le Kanban Odoo demande autre chose (un pourcentage, une colonne à changer, une date de livraison), on l'ajoutera au modèle de la note.
+
 ## Méthode et usage
 
 7. **Données professionnelles.**

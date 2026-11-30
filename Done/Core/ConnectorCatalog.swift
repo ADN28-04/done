@@ -192,7 +192,7 @@ extension ConnectorTools {
             title: "Créer une note",
             description: "Crée une note Markdown ([[Titre]] relie à une autre note). Une page de projet (kind project) par projet, une note du jour (kind journal) par jour. Avec meeting_id, crée la note d'une réunion de Done : titre, date et plan de note sont préremplis. Le titre est rendu unique.",
             schema: ToolSchema.object([
-                "kind": ToolSchema.choice(NoteKind.allCases.map(\.rawValue), "Type : note (par défaut), meeting, decision, person, reference, project, journal."),
+                "kind": ToolSchema.choice(NoteKind.allCases.map(\.rawValue), "Type : note (par défaut), meeting, decision, person, reference, project, journal, progress (note d'avancement d'un projet, pour le Kanban Odoo : Fait, En cours, Bloqué, Ensuite)."),
                 "title": ToolSchema.text("Titre. Facultatif pour une page de projet, une note du jour ou une note de réunion."),
                 "body": ToolSchema.text("Contenu en Markdown."),
                 "project": ToolSchema.text("Projet de rattachement (obligatoire pour une page de projet)."),

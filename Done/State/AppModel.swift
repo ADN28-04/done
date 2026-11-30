@@ -212,6 +212,35 @@ final class AppModel {
         return Array(sorted.prefix(200))
     }
 
+    // MARK: Notes d'avancement
+
+    /// Note d'avancement du projet, pour le Kanban Odoo : ce qui a bougé depuis la précédente (ou sur
+    /// sept jours), écrite dans une note du projet qu'on relit avant de la copier.
+    func makeProgressNote(for projectID: String, now: Date = .now) -> Note? {
+        guard project(projectID) != nil else { return nil }
+        let book = NoteBook.shared
+        let since = ProgressNote.since(notes: book.notes, projectID: projectID, now: now)
+        let descriptor = FetchDescriptor<FocusSession>(predicate: #Predicate { $0.startedAt >= since })
+        let sessions = ((try? context.fetch(descriptor)) ?? []).map { session in
+            ProgressNote.Session(projectID: session.projectID, startedAt: session.startedAt, focusedSeconds: session.focusedSeconds, rootTaskID: session.rootTaskID)
+        }
+        let report = ProgressNote.report(
+            projectID: projectID,
+            store: store,
+            sessions: sessions,
+            since: since,
+            now: now,
+            rules: rules,
+            blockedReason: { self.resumeNote(for: $0)?.text }
+        )
+        return book.create(Note(
+            kind: .progress,
+            title: ProgressNote.title(projectName: projectName(projectID), now: now),
+            body: ProgressNote.markdown(report, now: now),
+            projectID: projectID
+        ))
+    }
+
     // MARK: Absences
 
     func absence(on day: Date) -> Absence? {

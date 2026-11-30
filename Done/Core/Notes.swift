@@ -10,6 +10,8 @@ enum NoteKind: String, CaseIterable, Identifiable {
     case reference
     case project
     case journal
+    /// Note d'avancement d'un projet, pour le Kanban Odoo (`ProgressNote`).
+    case progress
 
     var id: String { rawValue }
 
@@ -25,6 +27,7 @@ enum NoteKind: String, CaseIterable, Identifiable {
         case .reference: "Référence"
         case .project: "Page de projet"
         case .journal: "Journal"
+        case .progress: "Avancement"
         }
     }
 
@@ -38,6 +41,7 @@ enum NoteKind: String, CaseIterable, Identifiable {
         case .reference: "Références"
         case .project: "Pages de projet"
         case .journal: "Journal"
+        case .progress: "Avancements"
         }
     }
 
@@ -51,6 +55,7 @@ enum NoteKind: String, CaseIterable, Identifiable {
         case .reference: "link"
         case .project: "folder"
         case .journal: "sun.max"
+        case .progress: "chart.line.uptrend.xyaxis"
         }
     }
 }

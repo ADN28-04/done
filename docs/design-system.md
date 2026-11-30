@@ -248,7 +248,8 @@ La vue d'un projet montre d'abord ses propres tâches, puis un groupe par sous-p
 
 - **Écran** : titre « Notes » en `displayL`, champ de recherche, filtre « Type : … » et « Nouvelle » en haut ; dessous, la mosaïque des cartes de note, fermée par « Nouvelle note… ». Une note ouverte prend toute la largeur, avec « Toutes les notes » pour revenir.
 - **Note** : puce du type, « Modifiée … » en `caption`, titre en `displayM` sans contour, carte des rattachements (`DetailRow`, à plat), puis le contenu. Aperçu (`MarkdownView`) : titres en `displayM`, `title` et `bodyStrong` ; texte en `body` ; cases `TaskCheckbox` ; citations avec un filet de 3 en `borderDefault` ; code sur `bgSunken` ; liens [[Titre]] en texte actif. Édition : `TextEditor` en `body`, contour `focusRing` de 2.
-- **Ailleurs** : carte « Documentation » en haut de la vue d'un projet ; carte Notes de Ma journée ; « Prendre des notes » dans la fiche d'une réunion ; liste « Notes » dans la fiche d'une tâche. Une note ouverte ailleurs que dans l'écran Notes s'affiche dans une feuille (`NoteSheet`, 760 × 680) avec « Retour » quand on suit un lien.
+- **Ailleurs** : carte « Documentation » en haut de la vue d'un projet ; « Prendre des notes » dans la fiche d'une réunion ; liste « Notes » dans la fiche d'une tâche. Une note ouverte ailleurs que dans l'écran Notes s'affiche dans une feuille (`NoteSheet`, 760 × 680) avec « Retour » quand on suit un lien.
+- **Note d'avancement** (type Avancement, `chart.line.uptrend.xyaxis`, carte `cardSage`, étiquette `successText`) : « Note d'avancement » en bouton discret dans la carte Documentation d'un projet ; dans l'en-tête de la note, « Copier pour Odoo » en bouton secondaire compact, qui devient « Copiée » avec une coche pendant deux secondes.
 
 ## Calendrier
 

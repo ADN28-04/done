@@ -287,7 +287,7 @@ extension NoteKind {
         switch self {
         case .journal: DoneColor.cardBlush
         case .meeting: DoneColor.cardSlate
-        case .person: DoneColor.cardSage
+        case .person, .progress: DoneColor.cardSage
         case .reference, .project: DoneColor.cardParchment
         case .note, .decision: DoneColor.surfaceDefault
         }
@@ -300,7 +300,7 @@ extension NoteKind {
         case .meeting: DoneColor.stateActiveText
         case .decision: DoneColor.tagPink
         case .journal: DoneColor.tagYellow
-        case .person: DoneColor.successText
+        case .person, .progress: DoneColor.successText
         case .reference, .project: DoneColor.textSecondary
         }
     }
@@ -400,6 +400,8 @@ struct NoteDetailView: View {
     @State private var pendingSave: Task<Void, Never>?
     @State private var pickingTask = false
     @State private var confirmDelete = false
+    /// « Copiée » pendant deux secondes après « Copier pour Odoo ».
+    @State private var copiedForOdoo = false
     @FocusState private var bodyFocused: Bool
 
     private var book: NoteBook { NoteBook.shared }
@@ -448,6 +450,21 @@ struct NoteDetailView: View {
                     .doneText(.caption)
                     .foregroundStyle(DoneColor.textSecondary)
                 Spacer()
+                if current.kind == .progress {
+                    // Le texte à coller dans la carte Odoo du projet, sans la mise en forme Markdown.
+                    Button {
+                        SystemBridge.copyToClipboard(ProgressNote.plainText(title: current.title, body: current.body))
+                        copiedForOdoo = true
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            copiedForOdoo = false
+                        }
+                    } label: {
+                        Label(copiedForOdoo ? "Copiée" : "Copier pour Odoo", systemImage: copiedForOdoo ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(DoneButtonStyle(compact: true))
+                    .help("Copie le texte, prêt à coller dans la carte du projet sur Odoo")
+                }
                 Menu {
                     Button("Supprimer la note…", role: .destructive) { confirmDelete = true }
                 } label: {
@@ -795,6 +812,16 @@ struct ProjectNotesCard: View {
             HStack(spacing: DoneSpace.s8) {
                 Eyebrow(text: notes.isEmpty ? "Documentation" : "Documentation · \(notes.count + (page == nil ? 0 : 1))")
                 Spacer()
+                // Pour le Kanban Odoo : ce qui a bougé depuis la note précédente, à relire puis copier.
+                Button {
+                    if let note = model.makeProgressNote(for: project.id) {
+                        opened = NoteRef(id: note.id)
+                    }
+                } label: {
+                    Label("Note d'avancement", systemImage: NoteKind.progress.symbol)
+                }
+                .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+                .help("Ce qui a bougé depuis la note précédente : fait, en cours, bloqué, ensuite")
                 Button(page == nil ? "Créer la page du projet" : "Ouvrir la page") {
                     opened = NoteRef(id: book.ensureProjectPage(for: project, name: model.projectName(project.id)).id)
                 }
