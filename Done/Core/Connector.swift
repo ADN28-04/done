@@ -257,7 +257,8 @@ enum ConnectorFormat {
         case "normal", "normale": return .normal
         case "quick", "rapide": return .quick
         case "deepwork", "deep work", "deep": return .deepwork
-        default: throw ToolFailure("« kind » vaut normal, quick ou deepwork.")
+        case "express", "vite": return .express
+        default: throw ToolFailure("« kind » vaut normal, quick, deepwork ou express.")
         }
     }
 

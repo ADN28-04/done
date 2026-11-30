@@ -4,6 +4,8 @@ import Foundation
 /// titre « Relire la spec », une échéance, une priorité et une étiquette ; « chaque lundi » ou
 /// « tous les jours », une répétition.
 ///
+/// « vite » à la fin en fait une express (moins de 5 min, sans minuteur) : « Répondre à Zoé vite ».
+///
 /// Seule la fin du texte est lue, de droite à gauche, tant que les mots y sont compris : « Préparer
 /// la réunion de lundi avec Zoé » garde son « lundi ». Une seule échéance et une seule priorité ;
 /// un second mot de date reste dans le titre. Une seule répétition. Le titre garde toujours au moins un mot.
@@ -13,6 +15,8 @@ struct QuickEntry: Equatable {
         case priority(Int)
         case tag(String)
         case recurrence(Recurrence)
+        /// « vite » : une express.
+        case express
     }
 
     var title: String
@@ -40,6 +44,10 @@ struct QuickEntry: Equatable {
         return nil
     }
 
+    var isExpress: Bool {
+        pieces.contains(.express)
+    }
+
     var tags: [String] {
         pieces.compactMap { piece in
             if case .tag(let name) = piece { return name }
@@ -62,6 +70,8 @@ struct QuickEntry: Equatable {
                 case .priority where pieces.contains(where: { if case .priority = $0 { return true } else { return false } }):
                     break reading
                 case .recurrence where pieces.contains(where: { if case .recurrence = $0 { return true } else { return false } }):
+                    break reading
+                case .express where pieces.contains(.express):
                     break reading
                 default:
                     pieces.insert(piece, at: 0)
@@ -113,6 +123,7 @@ struct QuickEntry: Equatable {
         /// Un mot seul : priorité, étiquette, ou jour.
         private func single(_ word: String) -> Piece? {
             let key = Self.key(word)
+            if key == "vite" { return .express }
             if key.count == 2, key.hasPrefix("p"), let value = Int(key.dropFirst()), (1...4).contains(value) {
                 return .priority(value)
             }
@@ -283,6 +294,7 @@ extension TaskDraft {
         if let due = entry.due { draft.due = due }
         if let priority = entry.priority { draft.priority = priority }
         if let recurrence = entry.recurrence { draft.recurrence = recurrence }
+        if entry.isExpress { draft.kind = .express }
         for tag in entry.tags where !draft.tags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) {
             draft.tags.append(tag)
         }

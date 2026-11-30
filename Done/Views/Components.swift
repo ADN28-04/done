@@ -26,7 +26,10 @@ struct TaskChips: View {
                 InfoChip(symbol: "arrow.clockwise", text: recurrence.label)
                     .help("Revient \(recurrence.label.lowercased()), une fois cochée")
             }
-            if let minutes = sessionMinutes {
+            if task.kind == .express {
+                InfoChip(symbol: "bolt", text: "Express")
+                    .help("Moins de 5 min, sans minuteur : elle se coche sur Ma journée")
+            } else if let minutes = sessionMinutes {
                 InfoChip(symbol: "clock", text: Format.minutes(Double(minutes)))
             }
         }
@@ -37,7 +40,7 @@ struct TaskChips: View {
         switch task.kind {
         case .quick: model.rules.quickMinutes
         case .deepwork: model.rules.deepworkMinutes
-        case .normal: nil
+        case .normal, .express: nil
         }
     }
 }
@@ -254,6 +257,8 @@ struct QuickEntryHint: View {
             TagChip(name: name)
         case .recurrence(let recurrence):
             InfoChip(symbol: "arrow.clockwise", text: recurrence.label)
+        case .express:
+            InfoChip(symbol: "bolt", text: "Express")
         }
     }
 }

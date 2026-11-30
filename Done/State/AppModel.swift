@@ -194,6 +194,8 @@ final class AppModel {
         let currentRules = rules
         let text = query.trimmingCharacters(in: .whitespaces)
         let matches = index.all.filter { task in
+            // Choisir une tâche, c'est pour le plan ou une session : jamais une express.
+            guard task.kind != .express else { return false }
             guard !text.isEmpty else { return true }
             return task.title.localizedCaseInsensitiveContains(text)
                 || listName(for: task).localizedCaseInsensitiveContains(text)
@@ -603,6 +605,8 @@ final class AppModel {
 
     /// Met une tâche (urgente ou choisie à la main) en tête du plan.
     func putFirst(_ id: String) {
+        // Une express se fait en passant, jamais par le plan.
+        guard store[id]?.kind != .express else { return }
         guard let plan = todayPlan else {
             savePlan([id])
             return
@@ -613,6 +617,7 @@ final class AppModel {
 
     /// Ajoute une tâche en fin de plan du jour.
     func addToPlan(_ id: String) {
+        guard store[id]?.kind != .express else { return }
         guard let plan = todayPlan else {
             savePlan([id])
             return

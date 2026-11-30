@@ -9,6 +9,8 @@ enum DaySummary {
         var absence: String?
         /// Tâches du plan encore ouvertes.
         var openTasks = 0
+        /// Express encore ouvertes.
+        var express = 0
         /// Un plan a été fait pour aujourd'hui.
         var hasPlan = false
         /// Le plan est bouclé : au moins une tâche cochée, aucune ouverte.
@@ -59,12 +61,21 @@ enum DaySummary {
         if tasks == 1 && meetings == 0 {
             return facts.afternoonFree ? "plus qu'une tâche, et l'après-midi est libre." : "plus qu'une tâche aujourd'hui."
         }
+        let express = facts.express > 0 ? [count(facts.express, "express", "express")] : []
         if meetings == 0 {
+            let things = listing([count(tasks, "tâche", "tâches")] + express)
             return facts.afternoonFree
-                ? "\(count(tasks, "tâche", "tâches")) aujourd'hui, et l'après-midi est libre."
-                : "\(count(tasks, "tâche", "tâches")) aujourd'hui, sans réunion."
+                ? "\(things) aujourd'hui, et l'après-midi est libre."
+                : "\(things) aujourd'hui, sans réunion."
         }
-        return "\(count(tasks, "tâche", "tâches")) et \(count(meetings, "réunion", "réunions")) aujourd'hui."
+        return "\(listing([count(tasks, "tâche", "tâches")] + express + [count(meetings, "réunion", "réunions")])) aujourd'hui."
+    }
+
+    /// « a », « a et b », « a, b et c ».
+    static func listing(_ items: [String]) -> String {
+        guard let last = items.last else { return "" }
+        guard items.count > 1 else { return last }
+        return items.dropLast().joined(separator: ", ") + " et " + last
     }
 
     /// « une tâche », « trois réunions », « 12 tâches » : en lettres jusqu'à dix, au féminin.

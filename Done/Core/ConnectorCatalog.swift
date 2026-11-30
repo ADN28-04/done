@@ -10,7 +10,8 @@ extension ConnectorTools {
 
     Repères :
     - Commence par get_overview : date du jour, plan du jour, échéances, réunions.
-    - Priorité de 1 (P1, la plus urgente) à 4 (P4). Type de travail : normal, quick (rapide) ou deepwork.
+    - Priorité de 1 (P1, la plus urgente) à 4 (P4). Type de travail : normal, quick (rapide), deepwork, ou \
+    express : moins de 5 min (répondre à un mail, à un message), sans minuteur, jamais dans le plan du jour.
     - Une tâche sans projet ni étiquette est dans l'Inbox. Les sous-tâches s'appellent des étapes : une \
     étape suit le projet de sa tâche et ne porte pas d'étiquette.
     - Projets sur deux niveaux au plus (projet, sous-projet). Un projet se désigne par son identifiant, son \
@@ -104,7 +105,7 @@ extension ConnectorTools {
                 "project": ToolSchema.text("Projet : identifiant, nom ou chemin « Projet › Sous-projet ». Sans projet ni étiquette, la tâche va dans l'Inbox."),
                 "parent_id": ToolSchema.text("Tâche parente, pour créer une étape."),
                 "priority": ToolSchema.integer("1 (P1, la plus urgente) à 4 (P4, par défaut).", min: 1, max: 4),
-                "kind": ToolSchema.choice(["normal", "quick", "deepwork"], "Type de travail, normal par défaut."),
+                "kind": ToolSchema.choice(["normal", "quick", "deepwork", "express"], "Type de travail, normal par défaut. express : moins de 5 min (un mail, un message), sans minuteur, jamais dans le plan du jour."),
                 "due": ToolSchema.text("Échéance (AAAA-MM-JJ)."),
                 "tags": ToolSchema.texts("Étiquettes (tâche principale seulement)."),
                 "steps": ToolSchema.texts("Étapes à créer sous la tâche, dans l'ordre."),
@@ -123,7 +124,7 @@ extension ConnectorTools {
                 "append_notes": ToolSchema.text("Ajoute ce texte à la fin des notes."),
                 "project": ToolSchema.text("Projet (identifiant, nom ou chemin), ou « inbox » pour retirer le projet."),
                 "priority": ToolSchema.integer("1 (P1) à 4 (P4).", min: 1, max: 4),
-                "kind": ToolSchema.choice(["normal", "quick", "deepwork"], "Type de travail."),
+                "kind": ToolSchema.choice(["normal", "quick", "deepwork", "express"], "Type de travail. express : moins de 5 min, sans minuteur, jamais dans le plan du jour."),
                 "due": ToolSchema.text("Échéance (AAAA-MM-JJ), chaîne vide pour la retirer."),
                 "tags": ToolSchema.texts("Remplace les étiquettes (liste vide pour les retirer)."),
                 "repeat": ToolSchema.text("Répétition, comme pour create_task ; chaîne vide pour l'arrêter."),

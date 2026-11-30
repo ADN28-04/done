@@ -103,6 +103,8 @@ enum Planner {
     static func candidates(in index: TaskIndex, rules: Rules, now: Date = .now, calendar: Calendar = .current) -> [TodoTask] {
         let limit = horizonLimit(rules: rules, now: now, calendar: calendar)
         let eligible = index.all.filter { task in
+            // Une express se fait en passant : jamais candidate au plan.
+            guard task.kind != .express else { return false }
             guard !isBlocked(task), !isScheduledLater(task, rules: rules, now: now, calendar: calendar) else { return false }
             if task.priority <= 2 { return true }
             if let day = task.due, day <= limit { return true }
@@ -127,7 +129,8 @@ enum Planner {
     /// Les sous-tâches datées plus tard sont sautées ; la tâche de départ, choisie à la main, ne l'est pas.
     /// `nil` quand tout ce qui reste est bloqué ou daté plus tard.
     static func nextAction(for task: TodoTask, in index: TaskIndex, rules: Rules, now: Date = .now, depth: Int = 0) -> TodoTask? {
-        guard !isBlocked(task), depth < 10 else { return nil }
+        // Une express n'est jamais une prochaine action : elle n'a pas de session.
+        guard !isBlocked(task), task.kind != .express, depth < 10 else { return nil }
         if depth > 0, isScheduledLater(task, rules: rules, now: now) { return nil }
         let children = index.children(of: task.id)
         if children.isEmpty { return task }
@@ -159,7 +162,7 @@ enum Planner {
     static func minutes(for action: TodoTask, root: TodoTask, rules: Rules) -> Int {
         for task in [action, root] {
             switch task.kind {
-            case .quick: return rules.quickMinutes
+            case .quick, .express: return rules.quickMinutes
             case .deepwork: return rules.deepworkMinutes
             case .normal: continue
             }
@@ -183,7 +186,7 @@ enum Planner {
         now: Date = .now,
         ignoreMeetings: Bool = false
     ) -> Suggestion {
-        let live = plan.compactMap { index[$0] }
+        let live = plan.compactMap { index[$0] }.filter { $0.kind != .express }
         guard !live.isEmpty else { return Suggestion(status: .planEmpty) }
 
         var base = Suggestion(status: .ready)

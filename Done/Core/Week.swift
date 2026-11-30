@@ -84,7 +84,18 @@ enum DayAgenda {
 
     /// Échéances du jour et retards qui ne sont pas dans le plan, les retards d'abord.
     static func dueOrLate(in tasks: [TodoTask], plan: [String], today: Date) -> [TodoTask] {
-        WorkWeek.dueTasks(on: today, in: tasks, today: today).filter { !plan.contains($0.id) }
+        WorkWeek.dueTasks(on: today, in: tasks, today: today).filter { !plan.contains($0.id) && $0.kind != .express }
+    }
+
+    /// Express ouvertes, les plus anciennes d'abord : elles attendent le plus.
+    static func express(in tasks: [TodoTask]) -> [TodoTask] {
+        tasks.filter { $0.isOpen && $0.kind == .express }.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    /// « depuis 3 j » pour une express notée il y a deux jours ou plus ; rien avant.
+    static func expressAge(_ task: TodoTask, now: Date, calendar: Calendar = .current) -> String? {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: task.createdAt), to: calendar.startOfDay(for: now)).day ?? 0
+        return days >= 2 ? "depuis \(days) j" : nil
     }
 
     /// Créneaux libres entre `from` et `to` : ce qui reste hors des moments pris (réunions, focus),

@@ -42,14 +42,14 @@ extension Planner {
 
     /// Toute action peut être découpée en étapes plus petites, sauf une tâche rapide.
     static func canBreakDown(action: TodoTask, root: TodoTask) -> Bool {
-        action.kind != .quick && root.kind != .quick
+        ![.quick, .express].contains(action.kind) && ![.quick, .express].contains(root.kind)
     }
 
     /// Une tâche du plan sans sous-tâche gagne à être découpée en étapes, sauf si elle est déjà rapide.
     static func needsBreakdown(action: TodoTask, root: TodoTask, in index: TaskIndex) -> Bool {
         action.id == root.id
             && index.children(of: root.id).isEmpty
-            && root.kind != .quick
+            && ![.quick, .express].contains(root.kind)
     }
 }
 

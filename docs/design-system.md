@@ -177,7 +177,7 @@ Les moments animés :
   - `blocked`, « Bloquée » : interdit, sur `stateBlocked` ;
   - `risk` : triangle, sur `stateRiskTint` ;
   - `done` : coche et texte `stateOnDone` sans fond, pour ce qui a été fait un autre jour.
-- **`InfoChip`** : date (calendrier), durée (horloge) ou répétition (`arrow.clockwise`, « Chaque lundi »), icône et texte secondaires sans fond ; en texte d'alerte une fois l'échéance dépassée.
+- **`InfoChip`** : date (calendrier), durée (horloge), répétition (`arrow.clockwise`, « Chaque lundi ») ou express (`bolt`, « Express »), icône et texte secondaires sans fond ; en texte d'alerte une fois l'échéance dépassée.
 - **`PriorityChip`** : P1 SemiBold sur teinte active ; P2 en texte actif seul ; rien pour P3 et P4.
 - **`TagChip`** : icône `tag` et nom en texte secondaire, sans fond, dans les lignes de tâche. Dans la vue d'une étiquette, celle-ci n'est pas répétée.
 - **`TagPill`** : pilule de 22 à contour coloré, marge 10, 12 SemiBold, texte et contour de la même couleur sur fond transparent. Le type d'une note (`NoteKind.tagColor`), ou une étiquette dans une carte (`textSecondary`).

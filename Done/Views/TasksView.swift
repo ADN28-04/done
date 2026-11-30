@@ -331,9 +331,12 @@ struct TaskListView: View {
     @ViewBuilder
     private func menu(for task: TodoTask) -> some View {
         Button("Ouvrir…") { editing = task }
-        Button("Ajouter au plan du jour") { model.addToPlan(task.id) }
-            .disabled(model.planIDs.contains(task.id) || model.planIDs.count >= Rules.maxPlanSize)
-        Button("Découper en étapes…") { breakdownTask = task }
+        // Une express se fait en passant : ni plan, ni découpage.
+        if task.kind != .express {
+            Button("Ajouter au plan du jour") { model.addToPlan(task.id) }
+                .disabled(model.planIDs.contains(task.id) || model.planIDs.count >= Rules.maxPlanSize)
+            Button("Découper en étapes…") { breakdownTask = task }
+        }
         Divider()
         Menu("Échéance") {
             Button("Aujourd'hui") { setDue(task, inDays: 0) }

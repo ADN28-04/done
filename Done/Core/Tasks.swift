@@ -1,10 +1,12 @@
 import Foundation
 
-/// Type de travail : il fixe la durée proposée pour une session.
+/// Type de travail : il fixe la durée proposée pour une session. Une express (moins de 5 min : un
+/// mail, un message) n'a pas de session : elle se coche sur Ma journée, hors du plan.
 enum TaskKind: String, Codable, CaseIterable, Identifiable {
     case normal
     case quick
     case deepwork
+    case express
 
     var id: String { rawValue }
 
@@ -13,6 +15,7 @@ enum TaskKind: String, Codable, CaseIterable, Identifiable {
         case .normal: "Normale"
         case .quick: "Rapide"
         case .deepwork: "Deepwork"
+        case .express: "Express"
         }
     }
 }
