@@ -111,8 +111,11 @@ struct GlobalSearchBox: View {
     @Environment(AppModel.self) private var model
     /// ⌘K : vrai jusqu'à ce que la recherche ait pris le focus.
     @Binding var focusRequest: Bool
+    /// Ma journée : le champ n'apparaît qu'avec ⌘K, et repart quand on a fini de chercher.
+    var hidesWhenIdle = false
 
     @State private var query = ""
+    @State private var shown = false
     @State private var isOpen = false
     @State private var highlighted = 0
     @State private var target: SearchTarget?
@@ -143,9 +146,43 @@ struct GlobalSearchBox: View {
     }
 
     var body: some View {
+        // Un conteneur toujours là, pour garder la fiche ouverte depuis un résultat quand le champ repart.
+        ZStack(alignment: .topTrailing) {
+            Color.clear
+                .frame(width: 1, height: 1)
+            if shown || !hidesWhenIdle {
+                field
+                    .transition(.opacity)
+            }
+        }
+        .animation(DoneMotion.appear, value: shown)
+        .task(id: focusRequest) {
+            guard focusRequest else { return }
+            shown = true
+            // Laisse l'écran se poser avant de donner le focus.
+            try? await Task.sleep(for: .milliseconds(60))
+            focused = true
+            focusRequest = false
+        }
+        .sheet(item: $target) { target in
+            switch target {
+            case .task(let id):
+                TaskEditorSheet(taskID: id)
+                    .environment(model)
+            case .note(let id):
+                NoteSheet(noteID: id)
+                    .environment(model)
+            case .meeting(let meeting):
+                MeetingSheet(meeting: meeting)
+                    .environment(model)
+            }
+        }
+    }
+
+    private var field: some View {
         let results = self.results
         let targets = Self.targets(results)
-        SearchField(text: $query, focused: $focused)
+        return SearchField(text: $query, focused: $focused)
             .frame(width: 260)
             .onSubmit {
                 guard targets.indices.contains(highlighted) else { return }
@@ -164,13 +201,6 @@ struct GlobalSearchBox: View {
                 highlighted = 0
                 isOpen = !query.trimmingCharacters(in: .whitespaces).isEmpty
             }
-            .task(id: focusRequest) {
-                guard focusRequest else { return }
-                // Laisse l'écran se poser avant de donner le focus.
-                try? await Task.sleep(for: .milliseconds(60))
-                focused = true
-                focusRequest = false
-            }
             .onChange(of: focused) { _, isFocused in
                 if isFocused {
                     isOpen = !query.trimmingCharacters(in: .whitespaces).isEmpty
@@ -178,7 +208,10 @@ struct GlobalSearchBox: View {
                     // Laisse le temps au clic sur un résultat d'aboutir avant de fermer.
                     Task {
                         try? await Task.sleep(for: .milliseconds(350))
-                        if !focused { isOpen = false }
+                        if !focused {
+                            isOpen = false
+                            if query.trimmingCharacters(in: .whitespaces).isEmpty { shown = false }
+                        }
                     }
                 }
             }
@@ -192,19 +225,6 @@ struct GlobalSearchBox: View {
                 }
             }
             .animation(DoneMotion.appear, value: isOpen)
-            .sheet(item: $target) { target in
-                switch target {
-                case .task(let id):
-                    TaskEditorSheet(taskID: id)
-                        .environment(model)
-                case .note(let id):
-                    NoteSheet(noteID: id)
-                        .environment(model)
-                case .meeting(let meeting):
-                    MeetingSheet(meeting: meeting)
-                        .environment(model)
-                }
-            }
     }
 
     private func resultsPanel(_ results: GlobalSearch.Results, targets: [SearchTarget]) -> some View {
@@ -296,7 +316,10 @@ struct GlobalSearchBox: View {
     private func close(clear: Bool) {
         isOpen = false
         focused = false
-        if clear { query = "" }
+        if clear {
+            query = ""
+            shown = false
+        }
     }
 }
 

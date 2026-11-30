@@ -1,28 +1,28 @@
 import SwiftData
 import SwiftUI
 
-/// Ma journée (⌘1), l'écran d'arrivée : la salutation en haut, avec la recherche et « Capturer » ;
-/// six cartes en trois colonnes (1,25 / 1 / 1) sur deux rangées (prochaine action, ligne de temps,
-/// plan du jour ; échéances, notes, focus du jour) ; la barre de saisie en bas. Sous 1 150 de large
-/// utile, la grille passe à deux colonnes et défile, la carte Notes en dernier. Le clavier des
-/// listes (↑ ↓, Espace, ↩) parcourt le plan puis les échéances.
+/// Ma journée (⌘1), l'écran d'arrivée, en trois cartes pour peu de charge mentale (maquette validée :
+/// `docs/design/mymind/maquettes/ma-journee-simplifiee.html`). La salutation en haut ; à gauche,
+/// Maintenant (la prochaine action) puis Aujourd'hui (le plan, les express, une ligne pour les
+/// échéances hors plan) ; à droite, la journée heure par heure ; la barre de saisie en bas. La
+/// recherche n'apparaît qu'avec ⌘K. Le clavier des listes (↑ ↓, Espace, ↩) parcourt le plan puis les express.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(FocusEngine.self) private var engine
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \FocusSession.startedAt) private var sessions: [FocusSession]
     @AppStorage(SettingsKey.firstName) private var firstName = ""
-    /// ⌘K : la recherche prend le focus.
+    /// ⌘K : la recherche apparaît et prend le focus.
     @Binding var searchRequested: Bool
-    let onCapture: () -> Void
     let open: (RootView.Screen) -> Void
 
     @State private var ignoreMeetings = false
     @State private var showPlan = false
     @State private var editing: TodoTask?
     @State private var meetingRequest: MeetingRequest?
-    @State private var openedNote: NoteRef?
     @State private var planDropTarget = false
+    /// « + 3 autres » : toutes les express, au lieu des cinq plus anciennes.
+    @State private var showAllExpress = false
     /// Augmente quand le plan du jour se boucle : l'éclat au bout de sa barre.
     @State private var planBursts = 0
     /// Créneau cliqué sur la ligne de temps : réunion ou bloc de travail.
@@ -34,6 +34,8 @@ struct HomeView: View {
     @State private var hovered: String?
 
     private static let spacing: CGFloat = 16
+    /// Express montrées avant « + N autres ».
+    private static let expressShown = 5
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -53,14 +55,16 @@ struct HomeView: View {
             // Une échéance déjà posée sur la ligne de temps (bloc de travail à venir) n'apparaît pas deux fois.
             let scheduled = model.store.scheduledTaskIDs(at: now)
             let due = DayAgenda.dueOrLate(in: model.index.all, plan: model.planIDs, today: now).filter { !scheduled.contains($0.id) }
-            let order = (plan + due).map(\.id)
+            let allExpress = DayAgenda.express(in: model.index.all)
+            let express = showAllExpress ? allExpress : Array(allExpress.prefix(Self.expressShown))
+            let order = (plan + express).map(\.id)
             VStack(alignment: .leading, spacing: DoneSpace.s20) {
-                header(now: now, openTasks: plan.count)
+                header(now: now, openTasks: plan.count, express: allExpress.count)
                     // Les résultats de la recherche passent par-dessus les cartes.
                     .zIndex(1)
                 GeometryReader { proxy in
                     ScrollView {
-                        grid(size: proxy.size, now: now, suggestion: suggestion, plan: plan, due: due)
+                        grid(size: proxy.size, now: now, suggestion: suggestion, plan: plan, express: express, hiddenExpress: allExpress.count - express.count, due: due)
                     }
                     .scrollIndicators(.never)
                     .scrollClipDisabled()
@@ -120,10 +124,6 @@ struct HomeView: View {
             MeetingSheet(meeting: request.meeting, start: request.start, end: request.end, title: request.title)
                 .environment(model)
         }
-        .sheet(item: $openedNote) { ref in
-            NoteSheet(noteID: ref.id)
-                .environment(model)
-        }
         .slotChoice($slotChoice) { start in
             meetingRequest = MeetingRequest(start: start, end: start.addingTimeInterval(3600))
         } pickTask: { start in
@@ -143,13 +143,14 @@ struct HomeView: View {
 
     // MARK: En-tête
 
-    private func header(now: Date, openTasks: Int) -> some View {
+    private func header(now: Date, openTasks: Int, express: Int) -> some View {
         let calendar = Calendar.current
         let meetings = model.meetingsToday
         let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? now
         let facts = DaySummary.Facts(
             absence: model.absence(on: now)?.title,
             openTasks: openTasks,
+            express: express,
             hasPlan: model.todayPlan != nil,
             planFinished: model.isPlanFinished,
             meetingsLeft: meetings.filter { $0.end > now }.count,
@@ -178,18 +179,8 @@ struct HomeView: View {
             // Retenue pour ne pas la répéter demain.
             .task(id: salutation) { model.rememberGreeting(salutation, on: now) }
             Spacer(minLength: DoneSpace.s16)
-            HStack(spacing: 10) {
-                GlobalSearchBox(focusRequest: $searchRequested)
-                Button(action: onCapture) {
-                    HStack(spacing: DoneSpace.s8) {
-                        Image(systemName: "plus")
-                        Text("Capturer")
-                        KeyCap(key: "⌘N")
-                    }
-                }
-                .buttonStyle(DoneButtonStyle())
-                .help("Nouvelle tâche avec tous ses détails (⌘N)")
-            }
+            // Rien tant qu'on ne cherche pas : ⌘K fait apparaître la recherche.
+            GlobalSearchBox(focusRequest: $searchRequested, hidesWhenIdle: true)
         }
     }
 
@@ -207,55 +198,24 @@ struct HomeView: View {
 
     // MARK: Grille
 
-    @ViewBuilder
-    private func grid(size: CGSize, now: Date, suggestion: Suggestion, plan: [TodoTask], due: [TodoTask]) -> some View {
+    /// À gauche, Maintenant (à sa hauteur) puis Aujourd'hui (le reste, qui défile) ; à droite, la
+    /// journée sur toute la hauteur. Colonnes 1,55 / 1.
+    private func grid(size: CGSize, now: Date, suggestion: Suggestion, plan: [TodoTask], express: [TodoTask], hiddenExpress: Int, due: [TodoTask]) -> some View {
         let spacing = Self.spacing
-        if size.width >= 1150 {
-            let unit = (size.width - 2 * spacing) / 3.25
-            let rowHeight = max((size.height - spacing) / 2, 260)
+        let right = max((size.width - spacing) / 2.55, 320)
+        let height = max(size.height, 460)
+        return HStack(alignment: .top, spacing: spacing) {
             VStack(spacing: spacing) {
-                HStack(spacing: spacing) {
-                    nextActionCard(suggestion: suggestion, now: now)
-                        .frame(width: unit * 1.25, height: rowHeight)
-                    timelineCard(now: now, suggestion: suggestion)
-                        .frame(width: unit, height: rowHeight)
-                    planCard(plan)
-                        .frame(width: unit, height: rowHeight)
-                }
-                HStack(spacing: spacing) {
-                    dueCard(due)
-                        .frame(width: unit * 1.25, height: rowHeight)
-                    notesCard(now: now)
-                        .frame(width: unit, height: rowHeight)
-                    focusCard(now: now)
-                        .frame(width: unit, height: rowHeight)
-                }
+                nextActionCard(suggestion: suggestion, now: now)
+                    .fixedSize(horizontal: false, vertical: true)
+                todayCard(plan: plan, express: express, hiddenExpress: hiddenExpress, due: due, now: now)
+                    .frame(maxHeight: .infinity)
             }
-        } else {
-            let column = (size.width - spacing) / 2
-            let rowHeight: CGFloat = 300
-            VStack(spacing: spacing) {
-                HStack(spacing: spacing) {
-                    nextActionCard(suggestion: suggestion, now: now)
-                        .frame(width: column, height: rowHeight)
-                    timelineCard(now: now, suggestion: suggestion)
-                        .frame(width: column, height: rowHeight)
-                }
-                HStack(spacing: spacing) {
-                    planCard(plan)
-                        .frame(width: column, height: rowHeight)
-                    dueCard(due)
-                        .frame(width: column, height: rowHeight)
-                }
-                HStack(spacing: spacing) {
-                    focusCard(now: now)
-                        .frame(width: column, height: rowHeight)
-                    notesCard(now: now)
-                        .frame(width: column, height: rowHeight)
-                }
-            }
-            .padding(.bottom, DoneSpace.s8)
+            .frame(maxWidth: .infinity)
+            timelineCard(now: now, suggestion: suggestion)
+                .frame(width: right)
         }
+        .frame(height: height)
     }
 
     // MARK: 1. Prochaine action
@@ -325,12 +285,14 @@ struct HomeView: View {
         }
     }
 
-    // MARK: 3. Plan du jour
+    // MARK: 3. Aujourd'hui
 
-    private func planCard(_ plan: [TodoTask]) -> some View {
+    /// Le plan du jour (sa barre, ses tâches sans puces), puis les express, puis une ligne pour les
+    /// échéances hors plan, qui ouvre le Plan du jour.
+    private func todayCard(plan: [TodoTask], express: [TodoTask], hiddenExpress: Int, due: [TodoTask], now: Date) -> some View {
         let doneTasks = (model.todayPlan?.doneIDs ?? []).compactMap { model.store[$0] }.filter { !$0.isOpen }
         let total = doneTasks.count + plan.count
-        return WidgetCard(title: "Plan du jour", link: total == 0 ? "Choisir" : "Modifier", onLink: { showPlan = true }) {
+        return WidgetCard(title: "Aujourd'hui", link: total == 0 ? "Choisir le plan" : "Modifier le plan", onLink: { showPlan = true }) {
             VStack(alignment: .leading, spacing: DoneSpace.s12) {
                 if total > 0 {
                     // La barre avance à chaque tâche cochée ; quand elle se remplit, un petit éclat à son bout.
@@ -352,10 +314,10 @@ struct HomeView: View {
                     NoticeBox(text: "Plan du jour terminé. Tout ce qui était prévu est fait.", tone: .success)
                 }
                 if total == 0 {
-                    emptyLine("Pas encore de plan. Glisse ici une tâche des échéances, ou choisis-les.")
+                    emptyLine("Pas encore de plan : choisis les tâches du jour.")
                 }
                 ScrollView {
-                    VStack(spacing: DoneSpace.s2) {
+                    VStack(alignment: .leading, spacing: DoneSpace.s2) {
                         ForEach(doneTasks) { task in
                             doneRow(task)
                         }
@@ -364,21 +326,125 @@ struct HomeView: View {
                                 // Glissée sur la ligne de temps, elle y prend un bloc de travail.
                                 .draggable(task.id)
                         }
+                        if !express.isEmpty {
+                            expressSection(express, hidden: hiddenExpress, now: now)
+                        }
                     }
-                    .animation(DoneMotion.motion(DoneMotion.travel, reduced: reduceMotion), value: plan.map(\.id) + doneTasks.map(\.id))
+                    .animation(DoneMotion.motion(DoneMotion.travel, reduced: reduceMotion), value: plan.map(\.id) + doneTasks.map(\.id) + express.map(\.id))
                 }
                 .scrollIndicators(.never)
+                if !due.isEmpty {
+                    outsidePlanLine(due, now: now)
+                }
             }
         }
         .overlay {
             RoundedRectangle(cornerRadius: DoneRadius.lg, style: .continuous)
                 .strokeBorder(DoneColor.focusRing, lineWidth: planDropTarget ? 2 : 0)
         }
-        // Une tâche glissée depuis les échéances (ou une liste) rejoint le plan.
+        // Une tâche glissée depuis une liste rejoint le plan (jamais une express).
         .dropDestination(for: String.self) { ids, _ in
             ids.forEach { model.addToPlan($0) }
             return !ids.isEmpty
         } isTargeted: { planDropTarget = $0 }
+    }
+
+    /// Les express, sous le plan : un éclair braise, « moins de 5 min, sans minuteur », leur nombre ;
+    /// une ligne par express, la plus ancienne d'abord, « depuis 3 j » quand elle traîne.
+    private func expressSection(_ express: [TodoTask], hidden: Int, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: DoneSpace.s2) {
+            Hairline()
+                .padding(.vertical, DoneSpace.s8)
+            HStack(spacing: DoneSpace.s6) {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DoneColor.accent)
+                Eyebrow(text: "Express")
+                Text("moins de 5 min, sans minuteur")
+                    .doneText(.caption)
+                    .foregroundStyle(DoneColor.textSecondary)
+                Spacer(minLength: DoneSpace.s8)
+                Text("\(express.count + hidden)")
+                    .doneText(.numericS)
+                    .foregroundStyle(DoneColor.textSecondary)
+            }
+            .padding(.horizontal, DoneSpace.s2)
+            .padding(.bottom, DoneSpace.s4)
+            ForEach(express) { task in
+                expressRow(task, now: now)
+            }
+            if hidden > 0 {
+                Button("+ \(hidden) autre\(hidden > 1 ? "s" : "")") { showAllExpress = true }
+                    .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+                    .padding(.leading, 30)
+            } else if showAllExpress && express.count > Self.expressShown {
+                Button("Moins") { showAllExpress = false }
+                    .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+                    .padding(.leading, 30)
+            }
+        }
+    }
+
+    /// Une express : la case, le titre, son ancienneté si elle traîne. Un clic ouvre sa fiche.
+    private func expressRow(_ task: TodoTask, now: Date) -> some View {
+        let finishing = model.finishing.contains(task.id)
+        return HStack(spacing: DoneSpace.s12) {
+            TaskCheckbox(isDone: finishing, bursts: true) { toggle(task) }
+            TaskTitle(title: task.title, isFinishing: finishing, style: .body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let age = DayAgenda.expressAge(task, now: now) {
+                Text(age)
+                    .doneText(.numericS)
+                    .foregroundStyle(DoneColor.textSecondary)
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, DoneSpace.s12)
+        .padding(.vertical, DoneSpace.s6)
+        .frame(minHeight: 34)
+        .background(rowBackground(task.id), in: RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            selectedID = task.id
+            listFocused = true
+            editing = task
+        }
+        .onHover { inside in
+            if inside {
+                hovered = task.id
+            } else if hovered == task.id {
+                hovered = nil
+            }
+        }
+        .zIndex(finishing ? 1 : 0)
+        .transition(taskRowTransition(reduced: reduceMotion))
+    }
+
+    /// « Hors plan : 2 échéances aujourd'hui et 1 en retard », et « Voir », qui ouvre le Plan du jour.
+    private func outsidePlanLine(_ due: [TodoTask], now: Date) -> some View {
+        let late = due.filter { $0.due.map { Format.isOverdue($0, now: now) } ?? false }.count
+        let today = due.count - late
+        var parts: [String] = []
+        if today > 0 { parts.append("\(today) échéance\(today > 1 ? "s" : "") aujourd'hui") }
+        if late > 0 { parts.append("\(late) en retard") }
+        return VStack(spacing: DoneSpace.s8) {
+            Hairline()
+            HStack(spacing: DoneSpace.s8) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(DoneColor.textSecondary)
+                Text("Hors plan : " + parts.joined(separator: " et "))
+                    .doneText(.caption)
+                    .foregroundStyle(DoneColor.textSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: DoneSpace.s8)
+                Button("Voir") { showPlan = true }
+                    .buttonStyle(.plain)
+                    .font(.sans(12, .semibold))
+                    .foregroundStyle(DoneColor.stateActiveText)
+                    .help("Ouvrir le Plan du jour")
+            }
+        }
     }
 
     private func doneRow(_ task: TodoTask) -> some View {
@@ -392,33 +458,12 @@ struct HomeView: View {
         .frame(minHeight: 40)
     }
 
-    // MARK: 4. Échéances et retards
-
-    private func dueCard(_ due: [TodoTask]) -> some View {
-        WidgetCard(title: "Échéances et retards", link: "Tout voir", onLink: { open(.calendar) }) {
-            if due.isEmpty {
-                emptyLine("Aucune échéance aujourd'hui, et rien en retard.")
-            } else {
-                ScrollView {
-                    VStack(spacing: DoneSpace.s2) {
-                        ForEach(due) { task in
-                            row(task)
-                                .draggable(task.id)
-                        }
-                    }
-                    .animation(DoneMotion.motion(DoneMotion.travel, reduced: reduceMotion), value: due.map(\.id))
-                }
-                .scrollIndicators(.never)
-            }
-        }
-    }
-
     // MARK: Lignes
 
     private func row(_ task: TodoTask, number: Int? = nil) -> some View {
         let finishing = model.finishing.contains(task.id)
-        // Deux étages : le titre sur toute la largeur de la carte, puis sa liste et ses puces. La case et
-        // le numéro restent sur la première ligne du titre.
+        // Deux étages : le titre sur toute la largeur de la carte, puis sa liste. La case et le numéro
+        // restent sur la première ligne du titre.
         return HStack(alignment: .top, spacing: DoneSpace.s12) {
             TaskCheckbox(isDone: finishing, bursts: true) { toggle(task) }
                 .frame(height: 20)
@@ -426,7 +471,8 @@ struct HomeView: View {
                 NumberTile(position: number)
                     .frame(height: 20)
             }
-            TaskRowContent(task: task, isFinishing: finishing, stacked: true)
+            // Sans puces : dans le plan, l'ordre et le titre suffisent.
+            TaskRowContent(task: task, isFinishing: finishing, stacked: true, showsChips: false)
         }
         .padding(.horizontal, DoneSpace.s12)
         .padding(.vertical, DoneSpace.s8)
@@ -470,116 +516,6 @@ struct HomeView: View {
             .doneText(.callout)
             .foregroundStyle(DoneColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    // MARK: 5. Notes
-
-    private func notesCard(now: Date) -> some View {
-        let book = NoteBook.shared
-        let journal = book.journal(for: now)
-        let others = Array(book.notes.filter { $0.id != journal?.id }.prefix(5))
-        return WidgetCard(title: "Notes", link: "Toutes les notes", onLink: { open(.notes) }) {
-            ScrollView {
-                MasonryLayout(columns: 2, spacing: 10) {
-                    if let journal {
-                        NoteCard(note: journal) { openedNote = NoteRef(id: journal.id) }
-                    } else {
-                        NewNoteTile(title: "Journal du jour…") {
-                            openedNote = NoteRef(id: book.ensureJournal(for: now).id)
-                        }
-                    }
-                    ForEach(others) { note in
-                        NoteCard(note: note) { openedNote = NoteRef(id: note.id) }
-                    }
-                    NewNoteTile {
-                        openedNote = NoteRef(id: book.create(Note(kind: .note, title: "Nouvelle note")).id)
-                    }
-                }
-            }
-            .scrollIndicators(.never)
-        }
-    }
-
-    // MARK: 6. Focus aujourd'hui
-
-    private func focusCard(now: Date) -> some View {
-        let calendar = Calendar.current
-        let today = sessions.filter { calendar.isDate($0.startedAt, inSameDayAs: now) }.map(\.fact)
-        let minutes = DayTimeline.focusMinutes(on: now, in: sessions)
-        let pomodoros = Stats.pomodoros(today, on: now)
-        let checked = DayAgenda.doneToday(in: model.store.tasks, today: now).count
-        let inbox = model.openCount(in: .inbox)
-        return WidgetCard(title: "Focus aujourd'hui", link: "Stats", onLink: { open(.stats) }) {
-            VStack(alignment: .leading, spacing: DoneSpace.s12) {
-                Text(minutes > 0 ? Format.minutes(minutes) : "0 min")
-                    .doneText(.numericL)
-                    .foregroundStyle(DoneColor.textPrimary)
-                HStack(spacing: DoneSpace.s6) {
-                    ForEach(0..<min(pomodoros, 8), id: \.self) { _ in
-                        Circle().fill(DoneColor.accent).frame(width: 10, height: 10)
-                    }
-                    if pomodoros < 8 {
-                        Circle()
-                            .strokeBorder(DoneColor.borderDefault, lineWidth: 1.5)
-                            .frame(width: 10, height: 10)
-                    }
-                    Text(pomodoros > 0 ? "\(Format.ordinal(pomodoros)) pomodoro" : "Pas encore de pomodoro")
-                        .font(.sans(12, .semibold))
-                        .foregroundStyle(pomodoros > 0 ? DoneColor.accentText : DoneColor.textSecondary)
-                        .padding(.leading, DoneSpace.s4)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(pomodoros) pomodoro\(pomodoros > 1 ? "s" : "") aujourd'hui")
-                VStack(spacing: DoneSpace.s8) {
-                    statLine("Tâches cochées", checked)
-                    Hairline()
-                    statLine("Inbox à trier", inbox)
-                }
-                Spacer(minLength: 0)
-                weekBars(now: now)
-            }
-        }
-    }
-
-    private func statLine(_ title: String, _ value: Int) -> some View {
-        HStack {
-            Text(title)
-                .doneText(.callout)
-                .foregroundStyle(DoneColor.textSecondary)
-            Spacer()
-            Text("\(value)")
-                .doneText(.numericM)
-                .foregroundStyle(DoneColor.textPrimary)
-        }
-    }
-
-    /// Focus des jours de la semaine : barres cobalt claires, aujourd'hui en plein.
-    private func weekBars(now: Date) -> some View {
-        let calendar = Calendar.current
-        let week = Stats.week(containing: now)
-        let byDay = Stats.byDay(sessions.filter { week.contains($0.startedAt) }.map(\.fact), in: week)
-        var days = WorkWeek.days(containing: now)
-        if !days.contains(where: { calendar.isDate($0, inSameDayAs: now) }) {
-            days.append(calendar.startOfDay(for: now))
-        }
-        let minutes = days.map { day in byDay.first { calendar.isDate($0.day, inSameDayAs: day) }?.minutes ?? 0 }
-        let most = max(minutes.max() ?? 0, 1)
-        return HStack(alignment: .bottom, spacing: DoneSpace.s6) {
-            ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                let isToday = calendar.isDate(day, inSameDayAs: now)
-                VStack(spacing: DoneSpace.s4) {
-                    RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
-                        .fill(isToday ? DoneColor.stateActive : DoneColor.stateActiveTint)
-                        .frame(height: max(4, 32 * CGFloat(minutes[index] / most)))
-                        .frame(height: 32, alignment: .bottom)
-                    Text(Format.weekdayInitial(day))
-                        .font(.done(.numericS))
-                        .foregroundStyle(isToday ? DoneColor.textPrimary : DoneColor.textSecondary)
-                }
-                .frame(maxWidth: .infinity)
-                .help("\(Format.longDay(day)) : \(Format.minutes(minutes[index]))")
-            }
-        }
     }
 }
 
@@ -630,7 +566,7 @@ extension WidgetCard where Accessory == EmptyView {
 
 // MARK: Prochaine action
 
-/// Carte « Prochaine action » : l'étape proposée en displayL, sa tâche, ses puces, l'anneau de la durée
+/// Carte « Maintenant » : l'étape proposée en displayL, sa tâche, l'anneau de la durée
 /// (un clic la change), « Lancer le focus », « Découper… », et le temps libre avant la prochaine
 /// réunion. Selon la journée : bilan du soir, jour de congé, pas de plan, plan terminé ou bloqué,
 /// pas le temps avant une réunion.
@@ -701,7 +637,7 @@ private struct NextActionCard: View {
         if let action = suggestion.action, let root = suggestion.planTask {
             let minutes = customMinutes.flatMap { $0.taskID == action.id ? $0.minutes : nil } ?? suggestion.minutes
             let pause = engine.needsBreak(before: root, now: now) ? engine.breakDue?.remainingMinutes(now: now) : nil
-            WidgetCard(title: "Prochaine action") {
+            WidgetCard(title: "Maintenant") {
                 positionChip
             } content: {
                 VStack(alignment: .leading, spacing: 0) {
@@ -720,8 +656,6 @@ private struct NextActionCard: View {
                         Spacer(minLength: 0)
                         durationRing(minutes: minutes, action: action, root: root)
                     }
-                    TaskChips(task: action, wraps: true)
-                        .padding(.top, DoneSpace.s12)
                     if let resume = model.resumeNote(for: action.id) {
                         Text("Où tu en étais : \(resume.text)")
                             .doneText(.callout)
@@ -905,7 +839,7 @@ private struct NextActionCard: View {
     }
 
     private func absent(_ absence: Absence) -> some View {
-        WidgetCard(title: "Prochaine action") {
+        WidgetCard(title: "Maintenant") {
             message("Jour de congé", "\(absence.title). Done ne propose rien aujourd'hui.") {
                 Button("Travailler quand même") { workAnyway = true }
                     .buttonStyle(DoneButtonStyle())
@@ -916,21 +850,21 @@ private struct NextActionCard: View {
     @ViewBuilder
     private var planEmpty: some View {
         if model.isPlanFinished {
-            WidgetCard(title: "Prochaine action") {
+            WidgetCard(title: "Maintenant") {
                 message("Plan du jour terminé", "Tout ce qui était prévu est fait.") {
                     Button("Ajouter au plan", action: openPlan)
                         .buttonStyle(DoneButtonStyle())
                 }
             }
         } else if model.index.all.isEmpty {
-            WidgetCard(title: "Prochaine action") {
+            WidgetCard(title: "Maintenant") {
                 message("Ta liste est vide", "Note ce que tu as à faire dans la barre du bas, ou avec ⌘N, puis choisis par quoi commencer.") {
                     Button("Ouvrir l'Inbox", action: openInbox)
                         .buttonStyle(DoneButtonStyle())
                 }
             }
         } else {
-            WidgetCard(title: "Prochaine action") {
+            WidgetCard(title: "Maintenant") {
                 message(
                     "Pas encore de plan pour aujourd'hui",
                     "Choisis tes \(model.rules.planSize) tâches les plus importantes. Ça prend moins de deux minutes."
@@ -944,7 +878,7 @@ private struct NextActionCard: View {
 
     private var allBlocked: some View {
         let count = model.planIDs.compactMap { model.index[$0] }.count
-        return WidgetCard(title: "Prochaine action") {
+        return WidgetCard(title: "Maintenant") {
             message(
                 "Ton plan est bloqué pour l'instant",
                 count > 1 ? "Aucune des \(count) tâches ne peut avancer pour l'instant." : "Cette tâche ne peut pas avancer pour l'instant."
@@ -960,7 +894,7 @@ private struct NextActionCard: View {
     private var noTime: some View {
         let available = suggestion.minutesBeforeMeeting ?? 0
         let title = suggestion.nextMeeting.map { "\($0.title) à \(Format.time($0.start))" } ?? "Réunion à venir"
-        return WidgetCard(title: "Prochaine action") {
+        return WidgetCard(title: "Maintenant") {
             message(title, "Il reste \(Format.minutes(Double(available))). Aucune tâche du plan ne tient dans ce temps.") {
                 if let preparation = suggestion.preparation {
                     Button(preparation.title) {

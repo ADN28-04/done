@@ -55,6 +55,8 @@ struct TaskRowContent: View {
     var showDetails = true
     var isFinishing = false
     var stacked = false
+    /// Sans puces (le plan de Ma journée) : seul « Fait » apparaît, une fois cochée.
+    var showsChips = true
 
     var body: some View {
         if stacked {
@@ -67,7 +69,9 @@ struct TaskRowContent: View {
                         .lineLimit(1)
                 }
                 TaskRowTrailing(isFinishing: isFinishing, alignment: .leading) {
-                    TaskChips(task: task, wraps: true)
+                    if showsChips {
+                        TaskChips(task: task, wraps: true)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,6 +116,8 @@ struct TaskTitle: View {
     var isFinishing = false
     /// Tâche bloquée : titre en texte secondaire.
     var isMuted = false
+    /// `bodyStrong` pour une tâche, `body` pour une express, plus légère.
+    var style: DoneTextStyle = .bodyStrong
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -135,7 +141,7 @@ struct TaskTitle: View {
 
     private var text: some View {
         Text(title)
-            .doneText(.bodyStrong)
+            .doneText(style)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
     }

@@ -220,7 +220,7 @@ struct RootView: View {
         switch screen {
         case .home:
             if engine.phase == .idle {
-                HomeView(searchRequested: $searchRequested, onCapture: { showCapture = true }, open: open)
+                HomeView(searchRequested: $searchRequested, open: open)
             } else {
                 SessionScreen()
             }

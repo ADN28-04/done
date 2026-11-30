@@ -20,3 +20,7 @@ Aperçus HTML interactifs, validés avant d'être codés en SwiftUI. Ouvrir un f
   (prochaine action, bloc en cours, concentration, dernière minute, en pause, pause café, fin de pomodoro,
   pas de plan, plan bouclé). Retenu tel quel, avec « Lancer le focus » et la fin de pomodoro dans le panneau,
   et « Choisir le plan » qui ouvre Done sur le Plan du jour.
+- `ma-journee-simplifiee.html` : Ma journée en trois cartes au lieu de six, pour moins de charge mentale :
+  Maintenant et Aujourd'hui (le plan sans puces, les express, une ligne pour les échéances hors plan) à
+  gauche, la journée heure par heure à droite. Notes, focus du jour et échéances quittent l'écran ; la
+  recherche n'apparaît qu'avec ⌘K.

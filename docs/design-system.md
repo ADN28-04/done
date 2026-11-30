@@ -6,7 +6,7 @@ L'esprit : un tableau de bord calme et moderne, où la journée tient sur un seu
 
 ## Principes
 
-- Ma journée est l'écran d'accueil : prochaine action, ligne de temps, plan du jour, échéances, notes et focus du jour, dans six cartes widget. Les autres écrans (Calendrier, Notes, Listes, Stats) s'ouvrent depuis le rail ou le lien en haut à droite de chaque carte.
+- Ma journée est l'écran d'accueil, en trois cartes widget pour peu de charge mentale : Maintenant, Aujourd'hui (le plan et les express) et la journée heure par heure. Les autres écrans (Calendrier, Notes, Listes, Stats) s'ouvrent depuis le rail ou le lien en haut à droite de chaque carte.
 - Une seule chose forte par écran : le titre d'accueil en `displayXL`, puis la prochaine action en `displayL` ; en session, le minuteur en `numericXL`. Le reste est en `body`, `callout` ou `caption`.
 - Un seul bouton principal (`actionPrimary`, pilule d'encre) par écran : « Lancer le focus » sur Ma journée.
 - Tout ce qui se clique est une pilule (`DoneRadius.pill`). Les cartes sont de grands rectangles doux (`lg`, 24) avec un liseré et une ombre très légère (`shadowCard`).
@@ -86,8 +86,8 @@ Dans le code, `.doneText(.style)` applique la police, l'interlignage et l'interl
 | Style | Police | Taille / interligne | Usage |
 |---|---|---|---|
 | `displayXL` | Newsreader Display Medium, -0,02 em | 46/50 | Titre d'accueil de Ma journée, action en session |
-| `displayL` | Newsreader Display Medium, -0,015 em | 32/38 | Prochaine action, titres d'écran |
-| `displayM` | Newsreader Text Medium, -0,01 em | 22/28 | Titres de feuille, états de la carte Prochaine action, note ouverte, colonne des listes |
+| `displayL` | Newsreader Display Medium, -0,015 em | 32/38 | Carte Maintenant, titres d'écran |
+| `displayM` | Newsreader Text Medium, -0,01 em | 22/28 | Titres de feuille, états de la carte Maintenant, note ouverte, colonne des listes |
 | `noteTitle` | Newsreader Text Medium | 17/22 | Titre d'une carte de note |
 | `title` | Nunito Sans Bold | 16/22 | Titre de panneau, tâche parente |
 | `body` / `bodyStrong` | Nunito Sans Regular / SemiBold | 14/20 | Texte courant / titre de tâche |
@@ -229,16 +229,14 @@ Le rail, la salutation et la barre de saisie ont des aperçus Xcode (`#Preview`)
 
 `HomeView` (⌘1), l'écran d'arrivée. Sur la toile et ses halos :
 
-- **En-tête** : la salutation à gauche ; la recherche et « Capturer » (pilule secondaire avec « ⌘N ») à droite.
-- **Grille** : six cartes widget en trois colonnes (1,25 / 1 / 1), deux rangées qui se partagent la hauteur, écart de 16. Sous 1 150 de large utile, deux colonnes de 300 de haut qui défilent, la carte Notes en dernier.
-  1. **Prochaine action** : la position dans le plan (« • Tâche 1 sur 3 » en `accentText` sur `accentTint`), l'étape en `displayL`, sa tâche (« étape 2 sur 5 »), ses puces, la note de reprise, un anneau de 86 en braise avec la durée (un clic en propose une autre), « Lancer le focus », « Découper… », deux boutons ronds à icône (`DoneIconButtonStyle`, nommés au survol) : changer de tâche (`arrow.left.arrow.right`) et passer, la mettre en fin de plan (`forward.end`), puis le temps libre avant la prochaine réunion. Selon la journée : bilan du soir (à l'heure du réglage, avec « Plus tard »), jour de congé avec « Travailler quand même », pas de plan, plan terminé, plan bloqué, pas le temps avant une réunion, pause due.
-  2. **Ma journée** : la ligne de temps, de l'heure courante moins une jusqu'à 19:00, à 40 par heure, avec les créneaux libres ; un clic sur un créneau libre lance la prochaine action, ailleurs il propose une réunion. Lien « Calendrier ».
-  3. **Plan du jour** : barre d'avancement suivie du compte (« 1 sur 3 » en `numericS` secondaire), tâches faites en haut (barrées, « Fait »), puis les tâches ouvertes avec case et tuile numérotée. Une tâche glissée depuis les échéances (ou une liste) rejoint le plan. Lien « Modifier » (ou « Choisir ») vers le Plan du jour, en feuille.
-  4. **Échéances et retards** : ce qui tombe aujourd'hui ou est en retard, hors plan. Lien « Tout voir » vers le Calendrier.
-  5. **Notes** : la mosaïque à deux colonnes, le journal du jour en premier (ou « Journal du jour… »), puis les notes récentes et « Nouvelle note… ». Lien « Toutes les notes ».
-  6. **Focus aujourd'hui** : le temps de focus en `numericL`, les pastilles de série en braise et « 3e pomodoro », les tâches cochées, l'Inbox à trier, les barres de la semaine (aujourd'hui en `stateActive`, les autres en `stateActiveTint`). Lien « Stats ».
+- **En-tête** : la salutation à gauche. La recherche n'apparaît qu'avec ⌘K, à droite, et repart quand on a fini de chercher ; « Capturer » est le + du rail et la barre de saisie.
+- **Grille** : trois cartes widget pour peu de charge mentale (maquette validée : `docs/design/mymind/maquettes/ma-journee-simplifiee.html`), en deux colonnes (1,55 / 1, la droite à 320 au moins), écart de 16. À gauche, Maintenant à sa hauteur, puis Aujourd'hui sur le reste ; à droite, Ma journée sur toute la hauteur.
+  1. **Maintenant** : la position dans le plan (« • Tâche 1 sur 3 » en `accentText` sur `accentTint`), l'étape en `displayL`, sa tâche (« étape 2 sur 5 »), la note de reprise, un anneau de 86 en braise avec la durée (un clic en propose une autre), « Lancer le focus », « Découper… », deux boutons ronds à icône (`DoneIconButtonStyle`, nommés au survol) : changer de tâche (`arrow.left.arrow.right`) et passer, la mettre en fin de plan (`forward.end`), puis le temps libre avant la prochaine réunion. Pas de puces. Selon la journée : bilan du soir (à l'heure du réglage, avec « Plus tard »), jour de congé avec « Travailler quand même », pas de plan, plan terminé, plan bloqué, pas le temps avant une réunion, pause due.
+  2. **Aujourd'hui** : barre d'avancement suivie du compte (« 1 sur 3 » en `numericS` secondaire), tâches faites en haut (barrées, « Fait »), puis les tâches du plan avec case et tuile numérotée, sur deux étages sans puces (le titre, puis sa liste). Dessous, après un `Hairline`, les express : un éclair braise, « Express » et « moins de 5 min, sans minuteur », leur nombre ; une ligne par express (case, titre en `body`, « depuis 3 j » en `numericS` secondaire quand elle traîne), les cinq plus anciennes puis « + 3 autres ». En pied, après un `Hairline`, « Hors plan : 2 échéances aujourd'hui et 1 en retard » en `caption` secondaire et « Voir », qui ouvre le Plan du jour. Une tâche glissée depuis une liste rejoint le plan. Lien « Modifier le plan » (ou « Choisir le plan »).
+  3. **Ma journée** : la ligne de temps, de l'heure courante moins une jusqu'à 19:00, à 40 par heure, avec les créneaux libres ; un clic sur un créneau libre lance la prochaine action, ailleurs il propose une réunion. Lien « Calendrier ».
+- Hors de l'écran : les notes (⌘3, le journal du jour en premier), le focus du jour (barre de menus, Stats ⌘5), les échéances (ligne « Hors plan », Plan du jour, Calendrier).
 - **Barre de saisie** en bas.
-- **Clavier** : ↑ ↓ parcourent le plan puis les échéances, Espace coche, ↩ ouvre la fiche. À l'ouverture, aucune ligne n'est choisie : la première flèche choisit la première (↓) ou la dernière (↑), comme dans les listes.
+- **Clavier** : ↑ ↓ parcourent le plan puis les express, Espace coche, ↩ ouvre la fiche. À l'ouverture, aucune ligne n'est choisie : la première flèche choisit la première (↓) ou la dernière (↑), comme dans les listes.
 
 ## Listes
 
