@@ -141,6 +141,20 @@ final class ConnectorTests: XCTestCase {
         XCTAssertEqual(workspace.request?.day, Format.dayKey(now))
     }
 
+    func testExpressNeverEntersPlan() throws {
+        _ = try tools.call("create_task", ["title": "Répondre au mail", "kind": "express"])
+        let express = try XCTUnwrap(workspace.store.tasks.first)
+        XCTAssertEqual(express.kind, .express)
+        XCTAssertNotNil(failure("set_today_plan", ["task_ids": .array([.string(express.id)])]), "une express n'entre pas dans le plan")
+        XCTAssertNil(workspace.request)
+
+        // Une express déjà dans un plan publié ne revient pas en ajoutant une tâche.
+        workspace.store.addTask(title: "Préparer le bilan", projectID: nil, id: "t")
+        workspace.snapshot = PlanSnapshot(day: Format.dayKey(now), taskIDs: [express.id], doneIDs: [])
+        _ = try tools.call("set_today_plan", ["task_ids": ["t"], "mode": "append"])
+        XCTAssertEqual(workspace.request?.taskIDs, ["t"])
+    }
+
     // MARK: Plan partagé
 
     func testAcceptedPlanKeepsOpenTasksOnce() {

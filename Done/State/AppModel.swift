@@ -687,7 +687,8 @@ final class AppModel {
     /// ouvertes sont retenues.
     func applyPlanRequest() {
         guard let request = planFiles.takeRequest() else { return }
-        let open = Set(index.all.map(\.id))
+        // Une express n'entre jamais dans le plan, même demandée par Claude.
+        let open = Set(index.all.filter { $0.kind != .express }.map(\.id))
         guard let ids = SharedPlan.accepted(request, openIDs: open, today: Format.dayKey(.now)) else { return }
         guard ids != planIDs else { return }
         savePlan(ids)

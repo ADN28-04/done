@@ -37,8 +37,9 @@ enum SharedPlan {
         return Current(taskIDs: published?.taskIDs ?? [], doneIDs: published?.doneIDs ?? [], pending: false)
     }
 
-    /// Ce que Done retient d'une demande : les tâches encore ouvertes, sans doublon, dans la limite
-    /// du plan. `nil` si la demande date d'un autre jour ou ne garde aucune tâche.
+    /// Ce que Done retient d'une demande : les tâches qui peuvent entrer dans le plan (`openIDs` :
+    /// ouvertes, hors express), sans doublon, dans la limite du plan. `nil` si la demande date d'un
+    /// autre jour ou ne garde aucune tâche.
     static func accepted(_ request: PlanRequest, openIDs: Set<String>, today: String) -> [String]? {
         guard request.day == today else { return nil }
         var ids: [String] = []

@@ -386,13 +386,16 @@ struct ConnectorTools {
         for id in ids {
             guard let task = store[id] else { throw ToolFailure("Tâche introuvable : \(id).") }
             guard task.isOpen else { throw ToolFailure("« \(task.title) » est cochée : elle ne peut pas entrer dans le plan.") }
+            guard task.kind != .express else {
+                throw ToolFailure("« \(task.title) » est une express : elle se coche sur Ma journée, hors du plan du jour.")
+            }
         }
         let now = clock()
         let today = Format.dayKey(now)
         var plan: [String] = []
         if mode == "append" {
             let current = SharedPlan.current(snapshot: workspace.planSnapshot(), request: workspace.planRequest(), day: today)
-            plan = current.taskIDs.filter { store[$0]?.isOpen == true }
+            plan = current.taskIDs.filter { id in store[id].map { $0.isOpen && $0.kind != .express } ?? false }
         }
         for id in ids where !plan.contains(id) {
             plan.append(id)
