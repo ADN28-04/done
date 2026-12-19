@@ -58,6 +58,20 @@ Installer la version finale dans `/Applications` (seulement si la personne le de
 4. Une étape à la fois : coder, lancer `./scripts/verifier.sh`, corriger jusqu'à « Tout est vert », relire `git diff`.
 5. Mettre à jour la documentation concernée dans la même étape.
 6. Laisser la personne tester et commiter. Ne jamais pousser ni réécrire l'historique sans qu'elle le demande.
+7. Terminer la réponse comme indiqué ci-dessous.
+
+## À la fin de chaque réponse qui modifie un fichier
+
+Toujours, sans exception, même si tu as déjà lancé le script toi-même : terminer en demandant à la personne de vérifier sur son Mac avec ces deux commandes, recopiées telles quelles (les guillemets sont nécessaires, le chemin contient une espace).
+
+```bash
+cd "$HOME/Documents/Projets Perso/Done"
+./scripts/verifier.sh
+```
+
+Si la modification a été poussée depuis une autre machine (une session dans le cloud par exemple), ajouter `git pull` entre les deux lignes.
+
+Puis demander si le script affiche « Tout est vert ». Si ce n'est pas le cas, lui demander de coller la sortie et corriger à partir des erreurs (fichier et ligne). Ne pas proposer de commit avant « Tout est vert ».
 
 ## Règles d'or
 

@@ -47,6 +47,7 @@ Méthode de travail, recettes et pièges connus : `docs/guide-du-projet.md`. Fra
 
 ## Tests
 
+- Terminer toute réponse qui modifie un fichier en donnant à la personne les commandes de vérification d'`AGENTS.md` (section « À la fin de chaque réponse qui modifie un fichier » : `cd` entre guillemets dans le dossier du projet, `git pull` si le changement vient d'une session dans le cloud, `./scripts/verifier.sh`), puis en demandant si tout est vert.
 - `./scripts/verifier.sh` avant de rendre la main : règles d'or (`Core` pur, aucun appel réseau), `swift test`, puis compilation Debug sans signature (sautée sous Linux) ; « Tout est vert » ou les erreurs avec fichier et ligne, journaux dans `build/verifier/`.
 - `swift test` à la racine : `Package.swift` compile `Done/Core` seul (module `DoneCore`, Swift 5, macOS 14) et lance `Tests/DoneCoreTests` (XCTest), sur le Mac comme sous Linux. Le projet Xcode n'a pas de cible de tests et n'en a pas besoin.
 - Une règle de `Core` ajoutée ou changée vient avec son test. Dates fabriquées par `day(_:_:)` (`TestSupport.swift`, décembre 2026, le 14 est un lundi), jamais `.now`. Le connecteur se teste sur l'espace en mémoire de `ConnectorTests.swift`.

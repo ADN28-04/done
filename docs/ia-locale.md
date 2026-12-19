@@ -122,8 +122,10 @@ C'est la méthode de `guide-du-projet.md`, avec des étapes plus petites.
 2. **Valider le plan** soi-même. Couper toute étape qui touche plus de deux ou trois fichiers.
 3. **Coder une étape**, lancer `./scripts/verifier.sh`, corriger jusqu'à « Tout est vert ».
 4. **Relire le diff** (`git diff`) avec les garde-fous ci-dessous.
-5. **Tester sur le Mac** le parcours touché.
-6. **Commiter** soi-même, avec un message en français.
+5. **Vérifier et tester sur le Mac.** L'agent termine chaque réponse qui modifie un fichier en donnant les deux commandes de vérification (`cd` dans le dossier du projet, puis `./scripts/verifier.sh`) et en demandant si tout est vert : c'est une règle d'`AGENTS.md`. Ensuite, refaire le parcours touché dans l'app.
+6. **Commiter** soi-même, avec un message en français, seulement après « Tout est vert ».
+
+Un modèle local suit moins bien les consignes qu'un grand modèle. S'il oublie de donner les commandes, le lui rappeler : « Termine comme le demande AGENTS.md. »
 
 ### Modèles de demandes
 
