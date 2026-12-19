@@ -24,7 +24,13 @@ Les gros fichiers (`Done/Views/Theme.swift`, `HomeView.swift`, `NoteViews.swift`
 
 Toutes se lancent à la racine du dépôt (le dossier qui contient `Done.xcodeproj`). Un chemin qui contient une espace s'écrit entre guillemets.
 
-Compiler toute l'app, sans signature (à lancer après chaque modification) :
+Vérifier tout, après chaque modification et avant de rendre la main : règles d'architecture, tests, puis compilation de l'app (sautée sous Linux). Le script se place seul à la racine, choisit Xcode s'il le faut, finit par « Tout est vert » ou par les erreurs avec fichier et ligne, et sort en erreur si quelque chose échoue :
+
+```bash
+./scripts/verifier.sh
+```
+
+Les mêmes étapes, une par une. Compiler toute l'app, sans signature :
 
 ```bash
 xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build
@@ -49,7 +55,7 @@ Installer la version finale dans `/Applications` (seulement si la personne le de
 1. Lire la spec. Une idée hors périmètre se discute, elle ne se code pas.
 2. Proposer un plan en petites étapes (fichiers touchés, ce qui change, questions avec recommandation), puis **attendre l'accord**.
 3. Pour une interface nouvelle : une maquette HTML d'abord, validée avant de coder.
-4. Une étape à la fois : coder, compiler, lancer `swift test`, corriger, relire `git diff`.
+4. Une étape à la fois : coder, lancer `./scripts/verifier.sh`, corriger jusqu'à « Tout est vert », relire `git diff`.
 5. Mettre à jour la documentation concernée dans la même étape.
 6. Laisser la personne tester et commiter. Ne jamais pousser ni réécrire l'historique sans qu'elle le demande.
 

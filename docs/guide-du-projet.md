@@ -79,7 +79,8 @@ cd "$HOME/Documents/Projets Perso/Done"
 | Besoin | Commande ou geste |
 |---|---|
 | Lancer depuis Xcode | Ouvrir `Done.xcodeproj`, ⌘R |
-| Vérifier que tout compile, sans Xcode ouvert | `xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build` |
+| Tout vérifier : règles, tests, compilation | `./scripts/verifier.sh` |
+| Vérifier seulement que tout compile, sans Xcode ouvert | `xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build` |
 | Lancer les tests de la logique pure | `swift test` |
 | Installer la version finale dans Applications | `./scripts/install.sh` |
 | Remettre le logo dans les notifications | `./scripts/reset-notification-icon.sh` |
@@ -90,9 +91,9 @@ Le projet Xcode utilise un **dossier synchronisé** : un fichier ajouté dans `D
 
 ## Vérifier une modification
 
-Une modification se vérifie en trois temps :
+Une modification se vérifie en trois temps. Les deux premiers tiennent en une commande, `./scripts/verifier.sh`, qui vérifie aussi deux règles d'or (`Core` n'importe que Foundation, aucun appel réseau) et garde ses journaux dans `build/verifier/`. Aucune modification ne part sans « Tout est vert ».
 
-1. **La compilation**, avec la commande `xcodebuild` ci-dessus. Aucune modification ne part sans elle.
+1. **La compilation**, avec la commande `xcodebuild` ci-dessus. Sous Linux, le script la saute : elle demande un Mac.
 2. **Les tests**, avec `swift test` à la racine. `Package.swift` compile `Done/Core` seul, sans l'app, et lance les tests de `Tests/DoneCoreTests` : tâches (`TaskStore`), choix (`Planner`), stats, saisie rapide, répétitions, express, notes d'avancement et connecteur. Ils tournent sur le Mac (Xcode installé) comme sous Linux, ce qui permet aux sessions dans le cloud de les lancer. Une règle de `Core` ajoutée ou changée vient avec son test.
 3. **L'usage réel**, sur le Mac : refaire le parcours touché (cocher, lancer une session, ouvrir la feuille modifiée), en clair et en sombre, et en petite fenêtre (1100 × 680) pour une interface.
 

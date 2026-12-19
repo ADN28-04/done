@@ -153,6 +153,7 @@ Le catalogue et le mode d'emploi donné à Claude sont dans `Core/ConnectorCatal
 |---|---|
 | `scripts/install.sh` | Compile en Release, remplace `/Applications/Done.app`, relance Done |
 | `scripts/reset-notification-icon.sh` | Fait oublier à macOS les anciennes copies de Done |
+| `scripts/verifier.sh` | Vérifie avant un commit : règles d'architecture (`Core` pur, aucun appel réseau), `swift test`, puis compilation Debug sans signature (sur le Mac seulement), dont il efface ensuite l'app produite. Journaux dans `build/verifier/` ; code de sortie 1 si quelque chose échoue |
 | `.gitignore` | Ignore `build/`, `.build/`, `.swiftpm/`, `DerivedData/`, `xcuserdata/`, `*.xcuserstate` et `.DS_Store` |
 | `Package.swift` | Paquet Swift (outils 5.9, macOS 14) qui compile `Done/Core` seul, sous le nom `DoneCore`, pour ses tests. Il ne touche pas au projet Xcode |
 | `swift test` | Lance les tests de `Tests/DoneCoreTests`. Sur le Mac, il faut Xcode ; sous Linux, une chaîne Swift 5.10 ou plus récente suffit. Les fichiers de construction vont dans `.build/`, ignoré par git |

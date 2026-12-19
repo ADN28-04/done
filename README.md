@@ -29,6 +29,8 @@ cd "$HOME/Documents/Projets Perso/Done"
 
 Le script compile la version finale, ferme Done si elle tourne, remplace `/Applications/Done.app` et relance l'app. Les tâches et l'historique sont conservés. À relancer après chaque modification du code (ou après un `git pull`).
 
+Pour vérifier le code après une modification, sans rien installer : `./scripts/verifier.sh`. Il contrôle deux règles d'architecture, lance les tests, compile l'app et finit par « Tout est vert » ou par la liste des erreurs.
+
 Le script trouve Xcode tout seul, même si ce sont les outils de ligne de commande qui sont sélectionnés. La première fois, macOS peut demander au Terminal l'autorisation de contrôler Done : c'est ce qui permet de la fermer proprement.
 
 ### Activer « Ne pas déranger » pendant les sessions (facultatif)
