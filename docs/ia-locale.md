@@ -98,7 +98,7 @@ aider --model ollama_chat/qwen3-coder:30b \
 
 - `--read` donne les règles en lecture seule à chaque échange.
 - `--no-auto-commits` garde la règle « une étape, un commit », relu par une personne. Sans cette option, Aider commite chaque modification tout seul.
-- Pour compiler après chaque modification, ajouter `--test-cmd "xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT=build CODE_SIGNING_ALLOWED=NO -quiet build" --auto-test` : Aider relance alors la compilation et tente de corriger les erreurs.
+- Pour vérifier après chaque modification, ajouter `--test-cmd "swift test" --auto-test` : Aider relance les tests de la logique et tente de corriger ce qui échoue. Pour une modification d'interface, que les tests ne couvrent pas, prendre plutôt la commande de compilation d'`AGENTS.md`.
 - Ajouter ensuite au fil de la discussion les seuls fichiers à modifier (`/add Done/Core/Planner.swift`).
 
 Aider règle lui-même la taille du contexte d'Ollama. Pour la fixer, l'option `num_ctx` va dans `~/.aider.model.settings.yml` (voir sa documentation).
@@ -118,7 +118,7 @@ C'est la méthode de `guide-du-projet.md`, avec des étapes plus petites.
 
 1. **Cadrer** (sans coder) : le modèle lit la spec et propose un plan.
 2. **Valider le plan** soi-même. Couper toute étape qui touche plus de deux ou trois fichiers.
-3. **Coder une étape**, compiler, corriger.
+3. **Coder une étape**, compiler, lancer `swift test`, corriger.
 4. **Relire le diff** (`git diff`) avec les garde-fous ci-dessous.
 5. **Tester sur le Mac** le parcours touché.
 6. **Commiter** soi-même, avec un message en français.
@@ -131,7 +131,7 @@ Cadrer :
 
 Coder une étape :
 
-> Fais seulement l'étape 1 du plan. Touche uniquement [fichiers]. Respecte les règles d'AGENTS.md. Ensuite, lance la commande de compilation et corrige les erreurs jusqu'à ce qu'elle passe. Ne commite pas.
+> Fais seulement l'étape 1 du plan. Touche uniquement [fichiers]. Respecte les règles d'AGENTS.md. Si tu changes une règle de Done/Core, ajoute ou adapte son test dans Tests/DoneCoreTests. Ensuite, lance la commande de compilation et `swift test`, et corrige jusqu'à ce que les deux passent. Ne commite pas.
 
 Corriger une erreur de compilation :
 

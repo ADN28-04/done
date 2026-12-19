@@ -106,6 +106,8 @@ Done/
   Views/      écrans SwiftUI (Ma journée dans HomeView), Theme.swift pour les tokens, le mouvement et les composants du design system v7 « Mymind », HomeComponents.swift pour le rail, la salutation, la recherche et la barre de saisie
   Fonts/      Newsreader pour les titres, Nunito Sans pour le reste, Courier Prime pour les notes en mosaïque, Oswald pour les chiffres du minuteur (licences OFL dans docs/fonts/)
   Assets.xcassets/  icône de l'app, couleur d'accent et glyphe de la barre de menus
+Tests/
+  DoneCoreTests/    tests de la logique pure, lancés par `swift test` (Package.swift compile Done/Core seul)
 ```
 
 Le projet utilise un dossier synchronisé : tout fichier ajouté dans `Done/` est compilé, sans modifier le projet Xcode.

@@ -37,7 +37,8 @@ Ces deux fichiers restent hors de `Done/` : dans le dossier synchronisé, Xcode 
 | CoreText | Charger les polices embarquées | `FontLoader` |
 | Dispatch | Surveiller le dossier des données | `FolderWatcher` |
 | UniformTypeIdentifiers | Types de fichiers de l'export | `ExportViews`, `SettingsView` |
-| Glibc | Seulement sous Linux, pour `flock` dans le banc de tests | `TaskStorage`, `ConnectorFiles` (import conditionnel) |
+| Glibc | Seulement sous Linux, pour `flock` quand ces fichiers y sont compilés | `TaskStorage`, `ConnectorFiles` (import conditionnel) |
+| XCTest | Tests de la logique pure, hors de l'app | `Tests/DoneCoreTests` |
 
 `Done/Core/` n'importe que Foundation. C'est voulu et vérifiable : `grep -L "import Foundation" Done/Core/*.swift` ne doit rien renvoyer d'autre, et `grep -l "import SwiftUI\|import SwiftData\|import AppKit" Done/Core/*.swift` ne doit rien renvoyer du tout.
 
@@ -152,7 +153,6 @@ Le catalogue et le mode d'emploi donné à Claude sont dans `Core/ConnectorCatal
 |---|---|
 | `scripts/install.sh` | Compile en Release, remplace `/Applications/Done.app`, relance Done |
 | `scripts/reset-notification-icon.sh` | Fait oublier à macOS les anciennes copies de Done |
-| `.gitignore` | Ignore `build/`, `DerivedData/`, `xcuserdata/`, `*.xcuserstate` et `.DS_Store` |
-| Banc de tests Linux | Hors du dépôt pour l'instant : une chaîne Swift 5.10 sous Linux compile `Core`, `State` et quelques `Services`, avec des bouchons pour SwiftData, les notifications et AppKit. Sert aux sessions de Claude dans le cloud, qui n'ont pas de Mac |
-
-Une cible de tests XCTest dans le projet Xcode reste à créer ; c'est la première des « prochaines étapes utiles » de `CLAUDE.md`.
+| `.gitignore` | Ignore `build/`, `.build/`, `.swiftpm/`, `DerivedData/`, `xcuserdata/`, `*.xcuserstate` et `.DS_Store` |
+| `Package.swift` | Paquet Swift (outils 5.9, macOS 14) qui compile `Done/Core` seul, sous le nom `DoneCore`, pour ses tests. Il ne touche pas au projet Xcode |
+| `swift test` | Lance les tests de `Tests/DoneCoreTests`. Sur le Mac, il faut Xcode ; sous Linux, une chaîne Swift 5.10 ou plus récente suffit. Les fichiers de construction vont dans `.build/`, ignoré par git |

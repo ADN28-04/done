@@ -28,20 +28,26 @@ Compiler toute l'app, sans signature (à lancer après chaque modification) :
 xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build
 ```
 
+Lancer les tests de la logique pure (`Done/Core`), sur le Mac comme sous Linux :
+
+```bash
+swift test
+```
+
 Installer la version finale dans `/Applications` (seulement si la personne le demande) :
 
 ```bash
 ./scripts/install.sh
 ```
 
-Il n'y a pas encore de cible de tests dans le projet Xcode. Un fichier ajouté dans `Done/` est compilé tout seul (dossier synchronisé) : ne pas modifier `Done.xcodeproj/project.pbxproj`.
+`Package.swift` compile `Done/Core` seul ; les tests sont dans `Tests/DoneCoreTests`. Une règle ajoutée ou modifiée dans `Core` vient avec son test. Un fichier ajouté dans `Done/` est compilé tout seul (dossier synchronisé) : ne pas modifier `Done.xcodeproj/project.pbxproj`.
 
 ## Méthode
 
 1. Lire la spec. Une idée hors périmètre se discute, elle ne se code pas.
 2. Proposer un plan en petites étapes (fichiers touchés, ce qui change, questions avec recommandation), puis **attendre l'accord**.
 3. Pour une interface nouvelle : une maquette HTML d'abord, validée avant de coder.
-4. Une étape à la fois : coder, compiler, corriger, relire `git diff`.
+4. Une étape à la fois : coder, compiler, lancer `swift test`, corriger, relire `git diff`.
 5. Mettre à jour la documentation concernée dans la même étape.
 6. Laisser la personne tester et commiter. Ne jamais pousser ni réécrire l'historique sans qu'elle le demande.
 

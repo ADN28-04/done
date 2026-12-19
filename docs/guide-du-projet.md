@@ -74,6 +74,7 @@ Il faut un Mac sous macOS 14 ou plus récent et Xcode 16 ou plus récent (détai
 |---|---|
 | Lancer depuis Xcode | Ouvrir `Done.xcodeproj`, ⌘R |
 | Vérifier que tout compile, sans Xcode ouvert | `xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build` |
+| Lancer les tests de la logique pure | `swift test` |
 | Installer la version finale dans Applications | `./scripts/install.sh` |
 | Remettre le logo dans les notifications | `./scripts/reset-notification-icon.sh` |
 
@@ -83,10 +84,10 @@ Le projet Xcode utilise un **dossier synchronisé** : un fichier ajouté dans `D
 
 ## Vérifier une modification
 
-Done n'a pas encore de cible de tests dans le projet Xcode (c'est la première des « prochaines étapes utiles » de `CLAUDE.md`). En attendant, une modification se vérifie en trois temps :
+Une modification se vérifie en trois temps :
 
 1. **La compilation**, avec la commande `xcodebuild` ci-dessus. Aucune modification ne part sans elle.
-2. **La logique pure**, quand elle change : écrire quelques vérifications sur la fonction de `Core` concernée. Les sessions dans le cloud utilisent un banc de tests Linux, hors du dépôt, qui compile `Core`, `State` et quelques `Services` avec des bouchons (voir `dependances.md`).
+2. **Les tests**, avec `swift test` à la racine. `Package.swift` compile `Done/Core` seul, sans l'app, et lance les tests de `Tests/DoneCoreTests` : tâches (`TaskStore`), choix (`Planner`), stats, saisie rapide, répétitions, express, notes d'avancement et connecteur. Ils tournent sur le Mac (Xcode installé) comme sous Linux, ce qui permet aux sessions dans le cloud de les lancer. Une règle de `Core` ajoutée ou changée vient avec son test.
 3. **L'usage réel**, sur le Mac : refaire le parcours touché (cocher, lancer une session, ouvrir la feuille modifiée), en clair et en sombre, et en petite fenêtre (1100 × 680) pour une interface.
 
 ## La méthode de travail
@@ -140,6 +141,13 @@ Un retour (« c'est coupé », « ce n'est pas harmonieux ») se traite comme un
 2. Sa licence dans `docs/fonts/`, et la copie dans `docs/design/mymind/fonts/`.
 3. Un accès nommé dans `Theme.swift`, documenté dans `design-system.md` et `CLAUDE.md`.
 
+### Ajouter un test
+1. Le fichier du thème dans `Tests/DoneCoreTests/` (`TaskStoreTests`, `PlannerTests`…), ou un nouveau fichier `<Sujet>Tests.swift`.
+2. Des dates fabriquées par `day(_:_:)` de `TestSupport.swift` (décembre 2026, le 14 est un lundi), jamais `.now` : le résultat ne dépend ni du jour ni du fuseau horaire.
+3. Un nom de test qui dit la règle (`testExpressNeverEntersPlan`), et un message en français sur les vérifications qui ne parlent pas d'elles-mêmes.
+4. Le connecteur se teste sur l'espace en mémoire de `ConnectorTests.swift`, sans fichier.
+5. `State`, `Services` et les vues ne sont pas couverts : ce qui mérite un test descend dans `Core`.
+
 ### Ajouter une notification
 Dans `Services/Notifier.swift` : une catégorie avec ses actions, un identifiant, et le traitement de la réponse dans `userNotificationCenter(_:didReceive:)`, qui appelle un rappel (`onIdleStart`, `onWorkBlock`) relié à `AppModel` dans `DoneApp`. La règle de « quand » va dans `Core` (exemples : `MeetingReminder`, `IdleReminder`, `WorkBlockReminder`).
 
@@ -174,6 +182,7 @@ Ces problèmes sont déjà arrivés ; les reconnaître fait gagner du temps.
 |---|---|
 | Une fonctionnalité | `docs/spec.md` (et `README.md` si l'usage change) |
 | Une règle à valider à l'usage | `docs/questions.md` |
+| Une règle de `Core` | Son test dans `Tests/DoneCoreTests/` |
 | Une interface | `docs/design-system.md`, la maquette dans `docs/design/mymind/maquettes/` |
 | Un fichier, un type ou une règle d'architecture | `CLAUDE.md` |
 | Une dépendance, un emplacement de données, un réglage | `docs/dependances.md` |

@@ -45,6 +45,11 @@ Méthode de travail, recettes et pièges connus : `docs/guide-du-projet.md`. Fra
 - Stats (`StatsView`, ⌘5) : six cartes `WidgetCard` calculées par `Stats` (`Done/Core/Stats.swift` : par jour, par projet, par heure et `bestHours`, série `streak`, écart `comparison`, interruptions) ; la vue les rassemble dans `WeekNumbers`.
 - Les notes de reprise sont dans `UserDefaults` (`resume.notes`), par identifiant de tâche, effacées quand la tâche est cochée ou supprimée (`Done/Core/ResumeNotes.swift`).
 
+## Tests
+
+- `swift test` à la racine : `Package.swift` compile `Done/Core` seul (module `DoneCore`, Swift 5, macOS 14) et lance `Tests/DoneCoreTests` (XCTest), sur le Mac comme sous Linux. Le projet Xcode n'a pas de cible de tests et n'en a pas besoin.
+- Une règle de `Core` ajoutée ou changée vient avec son test. Dates fabriquées par `day(_:_:)` (`TestSupport.swift`, décembre 2026, le 14 est un lundi), jamais `.now`. Le connecteur se teste sur l'espace en mémoire de `ConnectorTests.swift`.
+
 ## Conventions
 
 - Swift 5 (réglage du projet), pas de dépendance externe, aucun appel réseau. Le connecteur parle à Claude par l'entrée et la sortie standard, pas par le réseau ; la sortie standard du mode `--mcp` est réservée au protocole (messages humains sur la sortie d'erreur).
@@ -53,6 +58,6 @@ Méthode de travail, recettes et pièges connus : `docs/guide-du-projet.md`. Fra
 
 ## Prochaines étapes utiles
 
-- Ajouter une cible de tests unitaires et y couvrir `TaskStore`, `Planner` et `Stats` en priorité.
 - Compiler sans ouvrir Xcode : `xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build`.
+- Étendre les tests aux règles encore sans test : `WorkWeek` et `DayAgenda` (`Week.swift`), `TimelineEdit`, `MeetingSeries`, `Rituals`, `TaskExport`, `DayGreeting`.
 - Voir `docs/questions.md` pour les règles à valider à l'usage.
