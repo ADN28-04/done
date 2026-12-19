@@ -70,6 +70,12 @@ App ──► tout (assemble l'app au lancement)
 
 Il faut un Mac sous macOS 14 ou plus récent et Xcode 16 ou plus récent (détails dans `dependances.md`).
 
+Toutes les commandes se lancent à la racine du dépôt, le dossier qui contient `Done.xcodeproj`. Ce dossier peut être déplacé librement : aucun fichier du projet ne contient de chemin absolu. Sur le Mac de développement, il est dans `~/Documents/Projets Perso/Done` ; le chemin contient une espace, donc des guillemets :
+
+```bash
+cd "$HOME/Documents/Projets Perso/Done"
+```
+
 | Besoin | Commande ou geste |
 |---|---|
 | Lancer depuis Xcode | Ouvrir `Done.xcodeproj`, ⌘R |
@@ -166,6 +172,9 @@ Dans `Services/Notifier.swift` : une catégorie avec ses actions, un identifiant
 ## Pièges connus
 
 Ces problèmes sont déjà arrivés ; les reconnaître fait gagner du temps.
+
+- **« 'Done.xcodeproj' does not exist ».** La commande est lancée hors de la racine du dépôt. Faire d'abord le `cd` ci-dessus, avec les guillemets.
+- **Un chemin avec une espace.** Toujours entre guillemets dans le Terminal (`"$PWD/build"`, `"$HOME/Documents/Projets Perso/Done"`). Les scripts de `scripts/` le font déjà ; un nouveau script doit faire de même.
 
 - **Des puces qui écrasent un titre.** Dans une carte ou une feuille étroite, une rangée de puces qui ne rétrécit pas pousse le titre à zéro et élargit la carte. Utiliser `TaskRowContent(stacked: true)` et `FlowLayout`, qui fait passer les puces à la ligne.
 - **Une carte qui déborde de sa colonne.** Un `.frame(width:)` ne coupe pas son contenu : un enfant trop large dépasse des deux côtés. Chercher l'enfant qui ne peut pas rétrécir.

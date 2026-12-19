@@ -22,6 +22,8 @@ Les gros fichiers (`Done/Views/Theme.swift`, `HomeView.swift`, `NoteViews.swift`
 
 ## Commandes
 
+Toutes se lancent à la racine du dépôt (le dossier qui contient `Done.xcodeproj`). Un chemin qui contient une espace s'écrit entre guillemets.
+
 Compiler toute l'app, sans signature (à lancer après chaque modification) :
 
 ```bash

@@ -77,10 +77,12 @@ Avec LM Studio, remplacer l'adresse par `http://localhost:1234/v1` et le nom du 
 ### 3. Premier lancement
 
 ```bash
-cd ~/chemin/vers/done
+cd "$HOME/Documents/Projets Perso/Done"
 git switch -c ia/essai
 opencode
 ```
+
+Les guillemets sont obligatoires : le chemin contient une espace. L'agent doit être lancé depuis ce dossier, la racine du dépôt, pour trouver `AGENTS.md`.
 
 Choisir le modèle local dans OpenCode, puis faire un premier essai sans risque : « Lis AGENTS.md et résume en cinq lignes les règles à respecter. » Si la réponse cite `Core` pur, `TaskStore` et `AppModel.commit`, l'agent a bien trouvé et lu les règles. Ensuite : « Lance la commande de compilation d'AGENTS.md et dis-moi si elle passe. » L'agent demande l'autorisation avant chaque commande ; c'est voulu.
 

@@ -20,9 +20,10 @@ Il faut un Mac sous macOS 14 ou plus récent, et Xcode 16 ou plus récent.
 
 ### Installer ou mettre à jour l'app dans Applications
 
-Depuis le Terminal, dans le dossier du projet :
+Depuis le Terminal, dans le dossier du projet (guillemets obligatoires, le chemin contient une espace) :
 
-```
+```bash
+cd "$HOME/Documents/Projets Perso/Done"
 ./scripts/install.sh
 ```
 
