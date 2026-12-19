@@ -1,0 +1,59 @@
+# AGENTS.md
+
+Point d'entrée pour toute IA qui travaille sur ce dépôt, locale ou dans le cloud. Lire ce fichier en entier avant de toucher au code.
+
+## Le projet
+
+Done est une app macOS personnelle (SwiftUI, SwiftData, macOS 14+) : une liste de tâches simple et un minuteur Pomodoro. Tout reste sur le Mac. L'objectif est de garder l'app simple : moins de charge mentale plutôt que plus de fonctions.
+
+## Où lire quoi
+
+| Besoin | Fichier |
+|---|---|
+| Règles d'architecture, fichier par fichier | `CLAUDE.md` (à lire avant toute modification du code) |
+| Méthode de travail, recettes, pièges connus | `docs/guide-du-projet.md` |
+| Frameworks, fichiers de données, réglages, connecteur | `docs/dependances.md` |
+| Ce qui est dans le périmètre ou non | `docs/spec.md`, `docs/vision.md` |
+| Règles encore à valider à l'usage | `docs/questions.md` |
+| Interface : couleurs, polices, composants | `docs/design-system.md` |
+| Travailler avec un modèle local | `docs/ia-locale.md` |
+
+Les gros fichiers (`Done/Views/Theme.swift`, `HomeView.swift`, `NoteViews.swift`, `Done/Core/ConnectorTools.swift`) se lisent par morceaux : chercher d'abord le symbole avec `grep -n`.
+
+## Commandes
+
+Compiler toute l'app, sans signature (à lancer après chaque modification) :
+
+```bash
+xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build
+```
+
+Installer la version finale dans `/Applications` (seulement si la personne le demande) :
+
+```bash
+./scripts/install.sh
+```
+
+Il n'y a pas encore de cible de tests dans le projet Xcode. Un fichier ajouté dans `Done/` est compilé tout seul (dossier synchronisé) : ne pas modifier `Done.xcodeproj/project.pbxproj`.
+
+## Méthode
+
+1. Lire la spec. Une idée hors périmètre se discute, elle ne se code pas.
+2. Proposer un plan en petites étapes (fichiers touchés, ce qui change, questions avec recommandation), puis **attendre l'accord**.
+3. Pour une interface nouvelle : une maquette HTML d'abord, validée avant de coder.
+4. Une étape à la fois : coder, compiler, corriger, relire `git diff`.
+5. Mettre à jour la documentation concernée dans la même étape.
+6. Laisser la personne tester et commiter. Ne jamais pousser ni réécrire l'historique sans qu'elle le demande.
+
+## Règles d'or
+
+- `Done/Core/` n'importe que Foundation : pas de SwiftUI, SwiftData ni AppKit.
+- Les tâches changent par une fonction pure de `TaskStore`, appliquée par `AppModel.commit`. Jamais autrement.
+- Tout nouveau champ lu dans `tasks.json` a une valeur par défaut dans `init(from:)`.
+- Le connecteur (`Done --mcp`) n'a aucun outil qui supprime. N'en ajouter aucun.
+- Aucune couleur, police ou animation en dur : seulement les rôles, styles et composants de `Done/Views/Theme.swift`.
+- Aucun appel réseau, aucune dépendance externe, Swift 5.
+- Interface, commentaires et documentation en français ; identifiants Swift en anglais. Textes d'interface courts, sans point d'exclamation.
+- Aucune donnée de travail réelle (tâches, noms de collègues) dans le code, les exemples ou les commits.
+- Les phases du minuteur changent par `FocusEngine.transition(to:)`.
+- La sortie standard du mode `--mcp` est réservée au protocole.

@@ -2,6 +2,8 @@
 
 App macOS personnelle (SwiftUI, SwiftData, macOS 14+) qui gère simplement une liste de tâches et un minuteur Pomodoro. Tout reste sur le Mac : pas de Todoist, pas de serveur, pas d'IA intégrée. Claude sur ce Mac y accède par un connecteur MCP local (`Done --mcp`), sans jamais rien supprimer. Lire `docs/vision.md` et `docs/spec.md` avant de proposer une fonctionnalité : la spec classe ce qui est actuel, plus tard ou hors périmètre, et l'objectif est de garder l'app simple. Pour toute modification d'interface, suivre `docs/design-system.md` (design system v7 « Mymind », référence dans `docs/design/mymind/design-system/` : `README.md`, `tokens.json` et une fiche par composant ; écran cible dans `docs/design/mymind/ma-journee-clair.png`).
 
+Méthode de travail, recettes et pièges connus : `docs/guide-du-projet.md`. Frameworks, fichiers de données, clés de réglages et connecteur : `docs/dependances.md`. Travail avec un modèle local : `docs/ia-locale.md`, avec `AGENTS.md` comme point d'entrée commun à toutes les IA de code. Ces documents se mettent à jour dans le même commit que le code qu'ils décrivent.
+
 ## Langue
 
 - Interface, commentaires et documentation en français. Identifiants Swift en anglais.
@@ -52,4 +54,5 @@ App macOS personnelle (SwiftUI, SwiftData, macOS 14+) qui gère simplement une l
 ## Prochaines étapes utiles
 
 - Ajouter une cible de tests unitaires et y couvrir `TaskStore`, `Planner` et `Stats` en priorité.
+- Compiler sans ouvrir Xcode : `xcodebuild -project Done.xcodeproj -target Done -configuration Debug SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO -quiet build`.
 - Voir `docs/questions.md` pour les règles à valider à l'usage.

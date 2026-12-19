@@ -6,6 +6,8 @@ Tout reste sur le Mac : pas de compte, pas de synchro, pas de service tiers.
 
 Le cadrage est dans `docs/` : `vision.md` (le problème), `spec.md` (fonctionnalités, écrans, données) et `questions.md` (ce qui reste ouvert). Le design est décrit dans `design-system.md` (v7 « Mymind »), avec sa référence dans `docs/design/mymind/` et les versions précédentes dans `docs/design/` (dont la v6 « Jardin » dans `docs/design/jardin/`).
 
+Pour faire évoluer l'app : `docs/guide-du-projet.md` (méthode, recettes, pièges connus), `docs/dependances.md` (frameworks, fichiers de données, réglages, connecteur), `docs/ia-locale.md` (maintenance avec une IA qui tourne sur le Mac). `AGENTS.md`, à la racine, est le point d'entrée de toute IA de code ; `CLAUDE.md` porte les règles d'architecture.
+
 ## Lancer l'app
 
 Il faut un Mac sous macOS 14 ou plus récent, et Xcode 16 ou plus récent.
@@ -14,7 +16,7 @@ Il faut un Mac sous macOS 14 ou plus récent, et Xcode 16 ou plus récent.
 2. Dans la cible **Done**, onglet **Signing & Capabilities**, choisir son équipe (un Apple ID gratuit, « Personal Team », suffit). Sans équipe, Xcode signe en local, ce qui marche aussi, mais macOS peut bloquer les notifications.
 3. Lancer avec ⌘R.
 4. Accepter les notifications quand macOS les demande.
-5. Ajouter ses tâches avec la barre de saisie en bas de Ma journée, avec ⌘N depuis n'importe quel écran, ou avec ⌃⌥N depuis n'importe quelle app, tant que Done tourne (raccourci réglable dans Réglages › Saisie rapide). La saisie porte tous les détails : liste, priorité, type, échéance, répétition, notes et étapes. La fin du titre se lit en français : « Relire la spec demain p1 #Shop », « Reporting chaque lundi ».
+5. Ajouter ses tâches avec la barre de saisie en bas de Ma journée, avec ⌘N depuis n'importe quel écran, ou avec ⌃⌥N depuis n'importe quelle app, tant que Done tourne (raccourci réglable dans Réglages › Saisie rapide). Le raccourci global ouvre une seule ligne ; ⌘ Entrée ou « Détails… » déplie la saisie complète : liste, priorité, type, échéance, répétition, notes et étapes. La fin du titre se lit en français : « Relire la spec demain p1 #Shop », « Reporting chaque lundi », et « vite » pour une tâche express (« Répondre au message vite »).
 
 ### Installer ou mettre à jour l'app dans Applications
 
@@ -102,22 +104,24 @@ Done/
   Services/   fichiers des tâches et des notes, connecteur Claude, notifications, « Ne pas déranger », Rappels, appels AppKit
   State/      AppModel (tâches, réunions, plan) et FocusEngine (minuteur)
   Views/      écrans SwiftUI (Ma journée dans HomeView), Theme.swift pour les tokens, le mouvement et les composants du design system v7 « Mymind », HomeComponents.swift pour le rail, la salutation, la recherche et la barre de saisie
-  Fonts/      Newsreader pour les titres, Nunito Sans pour le reste, Courier Prime pour les notes en mosaïque (licences OFL dans docs/fonts/)
-  Assets.xcassets/  icône de l'app et couleur d'accent
+  Fonts/      Newsreader pour les titres, Nunito Sans pour le reste, Courier Prime pour les notes en mosaïque, Oswald pour les chiffres du minuteur (licences OFL dans docs/fonts/)
+  Assets.xcassets/  icône de l'app, couleur d'accent et glyphe de la barre de menus
 ```
 
 Le projet utilise un dossier synchronisé : tout fichier ajouté dans `Done/` est compilé, sans modifier le projet Xcode.
 
 ## Règles de l'app
 
-- **Tâches** : un titre, des notes, une liste (Inbox ou projet), des étiquettes, une priorité de P1 à P4, un type (normale, rapide, Deepwork), une échéance facultative, des étapes (sous-tâches). Tout se choisit dès la saisie. Une tâche peut être marquée bloquée.
+- **Tâches** : un titre, des notes, une liste (Inbox ou projet), des étiquettes, une priorité de P1 à P4, un type (normale, rapide, Deepwork, express), une échéance facultative, des étapes (sous-tâches). Tout se choisit dès la saisie. Une tâche peut être marquée bloquée.
+- **Express** : une tâche de moins de 5 minutes (répondre à un mail, à un message), sans minuteur. Elle se coche d'un clic sur Ma journée, sous le plan, et n'entre jamais dans le plan du jour ni dans la prochaine action.
 - **Projets et étiquettes** : un projet pour chaque chantier qui a une fin, avec des sous-projets sur un niveau (la vue du projet les regroupe) ; une étiquette pour le reste (le run, « Plus tard », une personne). Chaque étiquette a sa vue dans l'écran Listes (⌘4) ; les sections Projets et Étiquettes se replient. L'Inbox ne garde que ce qui n'a ni projet ni étiquette.
 - **Claude** : par le connecteur local, Claude sur ce Mac lit tout Done, crée et modifie tâches, projets, étiquettes, notes, réunions, absences et plan du jour. Il ne supprime rien.
-- **Ma journée** (⌘1) : l'écran d'arrivée. Une salutation qui suit le moment de la journée et une phrase de faits, puis six cartes : la prochaine action avec « Lancer le focus », la ligne de temps avec les réunions, le focus fait et les créneaux libres, le plan du jour, les échéances et retards, les notes, et le focus du jour. La barre de saisie en bas, la recherche (⌘K) en haut. Le Plan du jour s'y ouvre en feuille.
-- **Notes** (⌘3) : des pages Markdown typées (Note, Réunion, Décision, Personne, Référence), en mosaïque de cartes, rattachées à un projet, des étiquettes ou des tâches, et liées entre elles par [[Titre]]. Chaque projet a sa page de documentation, chaque réunion sa note préremplie, chaque jour sa note du jour (depuis Ma journée).
+- **Ma journée** (⌘1) : l'écran d'arrivée, en trois cartes pour peu de charge mentale. Une salutation qui suit le moment de la journée et une phrase de faits, puis Maintenant (la prochaine action avec « Lancer le focus »), Aujourd'hui (le plan du jour, les express sous le plan, et une ligne « Hors plan » pour les échéances qui n'y sont pas) et la journée heure par heure (réunions, focus fait, créneaux libres). La barre de saisie en bas ; la recherche n'apparaît qu'avec ⌘K. Le Plan du jour s'y ouvre en feuille.
+- **Notes** (⌘3) : des pages Markdown typées (Note, Réunion, Décision, Personne, Référence, Avancement), en mosaïque de cartes, rattachées à un projet, des étiquettes ou des tâches, et liées entre elles par [[Titre]]. Chaque projet a sa page de documentation, chaque réunion sa note préremplie, chaque jour sa note du jour.
+- **Notes d'avancement** : depuis la page d'un projet, « Note d'avancement » rédige ce qui est fait, en cours, bloqué et la suite depuis la note précédente, avec le temps passé. « Copier pour Odoo » la copie en texte simple, à coller dans la carte du Kanban. Done n'écrit jamais dans Odoo.
 - **Navigation** : un rail d'icônes à gauche, ⌘1 Ma journée, ⌘2 Calendrier, ⌘3 Notes, ⌘4 Listes, ⌘5 Stats, ⌘, Réglages. Pendant une session, Ma journée passe en plein écran.
 - **Clavier** : dans une liste ou sur Ma journée, ↑ ↓ choisissent une tâche, Espace la coche, ↩ ouvre sa fiche ; dans une liste, ⌘↑ ⌘↓ la déplacent.
-- **Saisie hors de Done** : le raccourci global ouvre une fenêtre flottante par-dessus l'app en cours, sans la quitter. Entrée dans le titre ajoute, Échap annule, un clic ailleurs masque la fenêtre en gardant la saisie.
+- **Saisie hors de Done** : le raccourci global ouvre une ligne flottante par-dessus l'app en cours, sans la quitter. Entrée ajoute et ferme, ⌘ Entrée ou « Détails… » déplie la saisie complète, Échap annule, un clic ailleurs masque la fenêtre en gardant la saisie.
 - **Candidates du matin** : les tâches P1 et P2, et toutes celles dont l'échéance tombe dans les 3 jours ou est dépassée. Ni bloquées, ni datées plus loin.
 - **Dates lointaines** : une tâche datée au-delà de ces 3 jours n'est pas proposée (ni candidate, ni prochaine action, ni tâche rapide avant une réunion). Elle reste trouvable avec « Chercher une autre tâche », en fin de liste.
 - **Prochaine action** : la première étape ni bloquée ni datée plus tard, dans l'ordre de la liste.
