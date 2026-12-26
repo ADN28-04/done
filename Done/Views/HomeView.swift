@@ -513,7 +513,7 @@ struct HomeView: View {
 
     private func emptyLine(_ text: String) -> some View {
         Text(text)
-            .doneText(.callout)
+            .doneText(.body)
             .foregroundStyle(DoneColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -522,7 +522,7 @@ struct HomeView: View {
 // MARK: Carte widget
 
 /// Carte widget de Ma journée : étiquette à gauche (avec un accessoire éventuel), lien à droite en
-/// stateActiveText qui ouvre l'écran complet, puis le contenu. Marges 22 × 20, rayon lg, shadowCard.
+/// stateActiveText qui ouvre l'écran complet, puis le contenu. Marges 22 × 20, rayon lg, sans contour ni ombre.
 struct WidgetCard<Accessory: View, Content: View>: View {
     let title: String
     var link: String?
@@ -644,7 +644,7 @@ private struct NextActionCard: View {
                     HStack(alignment: .top, spacing: DoneSpace.s16) {
                         VStack(alignment: .leading, spacing: DoneSpace.s8) {
                             Text(action.title)
-                                .doneText(.displayL)
+                                .doneText(.displayXL)
                                 .foregroundStyle(DoneColor.textPrimary)
                                 .lineLimit(3)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -658,14 +658,14 @@ private struct NextActionCard: View {
                     }
                     if let resume = model.resumeNote(for: action.id) {
                         Text("Où tu en étais : \(resume.text)")
-                            .doneText(.callout)
+                            .doneText(.body)
                             .foregroundStyle(DoneColor.textSecondary)
                             .lineLimit(2)
                             .padding(.top, DoneSpace.s8)
                     }
                     if let note = suggestion.note {
                         Text(note)
-                            .doneText(.callout)
+                            .doneText(.body)
                             .foregroundStyle(DoneColor.stateActiveText)
                             .lineLimit(2)
                             .padding(.top, DoneSpace.s8)
@@ -673,7 +673,7 @@ private struct NextActionCard: View {
                     Spacer(minLength: DoneSpace.s12)
                     if let pause {
                         Text("Tu changes de tâche : \(pause) min de pause d'abord.")
-                            .doneText(.callout)
+                            .doneText(.body)
                             .foregroundStyle(DoneColor.stateActiveText)
                             .padding(.bottom, DoneSpace.s8)
                     }
@@ -767,7 +767,7 @@ private struct NextActionCard: View {
             .frame(width: 86, height: 86)
             .contentShape(Circle())
         }
-        .buttonStyle(DonePressStyle(scale: 0.96))
+        .buttonStyle(DonePressStyle())
         .help("Changer la durée")
         .popover(isPresented: $showDurations, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: DoneSpace.s2) {
@@ -815,7 +815,7 @@ private struct NextActionCard: View {
                     .font(.sans(13, .bold))
                     .foregroundStyle(DoneColor.textPrimary)
                     + Text(" de libre")
-                    .font(.done(.callout))
+                    .font(.done(.body))
                     .foregroundStyle(DoneColor.textSecondary))
             }
             .help("Prochaine réunion : \(next.title)")
@@ -919,7 +919,7 @@ private struct NextActionCard: View {
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             Text(text)
-                .doneText(.callout)
+                .doneText(.body)
                 .foregroundStyle(DoneColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: DoneSpace.s12)

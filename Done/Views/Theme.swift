@@ -3,99 +3,95 @@ import SwiftUI
 
 // MARK: Couleurs
 
-/// Design system Done v7 « Mymind » : couleurs nommées par rôle, en clair et en sombre.
-/// Référence : docs/design/mymind/design-system (README.md et tokens.json).
-/// Le code ne référence jamais une couleur de marque (Toile, Encre, Braise, Cobalt, Rose des halos)
-/// directement. En sombre, la pilule principale s'inverse : fond clair, texte sombre.
+/// Design system Done v8 « macOS natif » : couleurs nommées par rôle, en clair et en sombre.
+/// Référence : docs/design/macos/design-system (README.md et tokens.json).
+/// Des gris neutres, un bleu pour agir et pour ce qui est choisi, la braise pour le temps de focus et les
+/// réussites, le rouge pour un retard. Le code ne cite jamais une couleur par sa valeur : seulement ces rôles.
 enum DoneColor {
-    // Fonds et surfaces. La fenêtre se pose sur bgCanvas, réchauffée par deux halos.
-    static let bgCanvas = dynamic(0xF9FAFC, 0x0F1012)
-    static let bgSunken = dynamic(0xF1F3F7, 0x0B0C0E)
-    static let surfaceDefault = dynamic(0xFFFFFF, 0x18191C)
-    static let surfaceHover = dynamic(0xF3F5F9, 0x202226)
-    static let surfaceSelected = dynamic(0xE5EAF2, 0x232A36)
-    static let haloWarm = dynamic(0xFF5924, 0xFF6A3D, lightAlpha: 0.22, darkAlpha: 0.12)
-    static let haloPink = dynamic(0xF078A0, 0xF078A0, lightAlpha: 0.20, darkAlpha: 0.10)
+    // Fonds et surfaces. La fenêtre est un aplat bgCanvas ; les groupes sont en surfaceDefault, sans contour ni ombre.
+    static let bgCanvas = dynamic(0xFFFFFF, 0x1C1C1E)
+    static let bgSunken = dynamic(0xEBEBEE, 0x38383C)
+    static let surfaceDefault = dynamic(0xF5F5F7, 0x2A2A2D)
+    static let surfaceHover = dynamic(0xECECEF, 0x343438)
+    static let surfaceSelected = dynamic(0xE4E4E7, 0x434348)
+    /// Segment choisi du sélecteur, avec shadowControl.
+    static let surfaceThumb = dynamic(0xFFFFFF, 0x5F5F64)
+    /// Reflet du bord du verre, avant macOS 26 seulement : ensuite, le système le dessine.
+    static let glassRim = dynamic(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.34)
 
-    // Bordures
-    static let borderSubtle = dynamic(0xE6E8EE, 0x2A2C31)
-    static let borderDefault = dynamic(0xD6DAE2, 0x383B42)
-    static let borderControl = dynamic(0x8B91A0, 0x7D8494)
+    // Bordures : filets et contours discrets ; borderControl pour la case et un champ (3:1).
+    static let borderSubtle = dynamic(0xE4E4E7, 0x3B3B3F)
+    static let borderDefault = dynamic(0xD4D4D8, 0x4A4A4F)
+    static let borderControl = dynamic(0x86868B, 0x85858B)
 
-    // Textes
-    static let textPrimary = dynamic(0x24272D, 0xEEF0F4)
-    static let textSecondary = dynamic(0x5D6575, 0xA3A9B6)
-    static let textDisabled = dynamic(0xAFB5C1, 0x4F5560)
+    // Textes. textSecondary se lit sur bgCanvas et surfaceDefault (4,5:1), pas sur une surface plus foncée.
+    static let textPrimary = dynamic(0x1D1D1F, 0xF5F5F7)
+    static let textSecondary = dynamic(0x6E6E73, 0xA8A8AE)
+    static let textDisabled = dynamic(0xB4B4B9, 0x5F5F64)
 
-    // Actions : une pilule d'encre, inversée en sombre. focusRing en cobalt, aussi l'AccentColor.
-    static let actionPrimary = dynamic(0x24272D, 0xEEF0F4)
-    static let actionPrimaryHover = dynamic(0x3A3E46, 0xFFFFFF)
-    static let actionPrimaryPressed = dynamic(0x111316, 0xD5D8DE)
-    static let actionOnPrimary = dynamic(0xFFFFFF, 0x15171A)
-    static let actionDisabled = dynamic(0xECEEF3, 0x202226)
+    // Agir : le seul bleu plein, le même dans les deux thèmes, aussi l'AccentColor de macOS.
+    static let actionPrimary = dynamic(0x1573DD, 0x1573DD)
+    static let actionPrimaryHover = dynamic(0x1267C7, 0x1267C7)
+    static let actionPrimaryPressed = dynamic(0x0F58AB, 0x0F58AB)
+    static let actionOnPrimary = dynamic(0xFFFFFF, 0xFFFFFF)
+    static let actionSecondary = dynamic(0xE8E8EC, 0x3C3C40)
+    static let actionDisabled = dynamic(0xECECEF, 0x343438)
     static let focusRing = dynamic(0x1573DD, 0x5AA2F0)
 
-    // Marque et joie : la braise, en plein ou en forme (bouton + du rail, anneau du minuteur, heure
-    // courante, soleil d'« Aujourd'hui », pétales, pastilles de série), jamais en texte ; pour du texte,
-    // accentText sur accentTint.
+    // Bleu en forme (courbe, barre, point) et en texte (lien, écran courant, prochaine heure). En sombre,
+    // plus clairs que le bouton : pas de texte blanc sur stateActive.
+    static let stateActive = dynamic(0x1573DD, 0x5AA2F0)
+    static let stateActiveText = dynamic(0x0F5BB5, 0x91C2F7)
+    static let stateActiveTint = dynamic(0xDFEBFA, 0x22344D)
+
+    // Braise : le temps de focus, l'heure courante, l'éclat des réussites. En forme seulement, jamais sur un
+    // bouton ni en texte ; pour du texte (« En focus »), accentText.
     static let accent = dynamic(0xFF5924, 0xFF6A3D)
     static let onAccent = dynamic(0x2B0F04, 0x2B0F04)
-    static let accentTint = dynamic(0xFFECE4, 0x3A1D14)
     static let accentText = dynamic(0xB33A0C, 0xFF9B77)
 
-    // Rôles de joie de la v6, gardés sous leur nom comme alias de la braise. Plus aucun composant ne
-    // s'en sert : utiliser accent, accentTint, accentText, ou success pour « Fait ».
-    static let sun = dynamic(0xFF5924, 0xFF6A3D)
-    static let onSun = dynamic(0x2B0F04, 0x2B0F04)
-    static let sunTint = dynamic(0xFFECE4, 0x3A1D14)
-    static let sunText = dynamic(0xB33A0C, 0xFF9B77)
+    // Alerte : une échéance dépassée ou une erreur, toujours avec le triangle ou les mots « En retard ».
+    static let stateRisk = dynamic(0xC9242F, 0xFF7B80)
+    static let stateRiskText = dynamic(0xC9242F, 0xFF7B80)
 
-    // États : le cobalt pour ce qui est actif, le vert pour « Fait », l'alerte toujours avec son triangle.
-    static let stateActive = dynamic(0x1573DD, 0x5AA2F0)
-    static let stateOnActive = dynamic(0xFFFFFF, 0x0B1A2C)
-    static let stateActiveText = dynamic(0x0F5BB5, 0x91C2F7)
-    static let stateActiveTint = dynamic(0xE7F0FC, 0x16243A)
-    static let success = dynamic(0x3D8C4A, 0x6CC07A)
+    // Calendrier : réunion, travail réservé, passé, créneau libre.
+    static let meetingBg = dynamic(0xDCDCE1, 0x48484D)
+    static let blockPlanned = dynamic(0xD9E7FA, 0x1C3A5E)
+    static let blockPlannedText = dynamic(0x0C4A94, 0xB9D8FB)
+    static let stateDone = dynamic(0xE9E9ED, 0x333337)
+    static let stateOnDone = dynamic(0x66666B, 0xA8A8AE)
+    static let stateBlocked = dynamic(0xE8E8EC, 0x3C3C40)
+    static let stateOnBlocked = dynamic(0x1D1D1F, 0xF5F5F7)
+    static let stateWaiting = dynamic(0x86868B, 0x85858B)
+
+    // Minuteur : la braise en concentration, le bleu pendant la pause, le gris à l'arrêt.
+    static let pomodoroFocus = dynamic(0xFF5924, 0xFF6A3D)
+    static let pomodoroBreak = dynamic(0x1573DD, 0x5AA2F0)
+    static let pomodoroPaused = dynamic(0x86868B, 0x85858B)
+    static let pomodoroTrack = dynamic(0xE8E8ED, 0x3C3C40)
+
+    // Rampe des créneaux dans Stats : de aucun à quatre pomodoros.
+    static let chart0 = dynamic(0xE6E6EA, 0x38383C)
+    static let chart1 = dynamic(0xD3E4FA, 0x1D3654)
+    static let chart2 = dynamic(0x9CC4F4, 0x275690)
+    static let chart3 = dynamic(0x5499E8, 0x4488D8)
+    static let chart4 = dynamic(0x0F5BB5, 0x8FC3FB)
+
+    // Ombres, noires. shadowGlass et sa part proche : le verre avant macOS 26 (ensuite, le système la
+    // fournit). shadowControl : segment choisi, élément qu'on glisse. Le contenu n'en porte pas.
+    static let shadowGlass = dynamic(0x000000, 0x000000, lightAlpha: 0.10, darkAlpha: 0.40)
+    static let shadowGlassNear = dynamic(0x000000, 0x000000, lightAlpha: 0.06, darkAlpha: 0.20)
+    static let shadowControl = dynamic(0x000000, 0x000000, lightAlpha: 0.12, darkAlpha: 0.30)
+
+    // Rôles de la v7 encore cités par des composants à refaire (docs/design-system.md, « Passage à la v8 »).
+    // Ne pas s'en servir ailleurs : chacun part avec le dernier composant qui le cite.
+    static let accentTint = dynamic(0xFFECE4, 0x3A1D14)
     static let successTint = dynamic(0xE4EFDC, 0x1B2B1D)
     static let successText = dynamic(0x2D6B33, 0x9FD6A5)
-    static let stateBlocked = dynamic(0xECEEF3, 0x23262B)
-    static let stateOnBlocked = dynamic(0x24272D, 0xEEF0F4)
-    static let stateWaiting = dynamic(0x8B91A0, 0x7D8494)
-    static let stateRisk = dynamic(0xD2313C, 0xF0646B)
     static let stateRiskTint = dynamic(0xFDEAEA, 0x3A1B1E)
-    static let stateRiskText = dynamic(0x8F1A24, 0xFCC4C7)
-    static let stateDone = dynamic(0xF1F3F7, 0x141518)
-    static let stateOnDone = dynamic(0x5D6575, 0xA3A9B6)
-
-    // Étiquettes et cartes de note : une teinte par type de note.
-    static let tagPink = dynamic(0xB8336A, 0xF08AB3)
-    static let tagYellow = dynamic(0x8A5D00, 0xF2C25C)
-    static let cardParchment = dynamic(0xF3F0E7, 0x1F1D18)
-    static let cardSage = dynamic(0xDDE9D3, 0x19221A)
-    static let cardSlate = dynamic(0xE5EAF2, 0x1A1F29)
-    static let cardBlush = dynamic(0xFFF1F1, 0x251A1A)
-
-    // Réunions
-    static let meetingBg = dynamic(0xE5EAF2, 0x1C2230)
-    static let meetingHatch = dynamic(0x1573DD, 0x5AA2F0, lightAlpha: 0.14, darkAlpha: 0.16)
-    static let meetingNow = dynamic(0x24272D, 0xEEF0F4)
-    static let meetingOnNow = dynamic(0xFFFFFF, 0x15171A)
-
-    // Pomodoro : la braise en concentration, le cobalt en pause.
-    static let pomodoroFocus = dynamic(0xF4511F, 0xFF6A3D)
-    static let pomodoroBreak = dynamic(0x1573DD, 0x5AA2F0)
-    static let pomodoroBreakBg = dynamic(0xEEF4FC, 0x101A27)
-    static let pomodoroTrack = dynamic(0xE6E8EE, 0x2A2C31)
-    static let pomodoroPaused = dynamic(0xAFB5C1, 0x4F5560)
-
-    // Ombres, en deux couches, teintées de l'encre en clair, noires en sombre. shadowCard (avec sa
-    // part proche) : cartes widget, barre de saisie, boutons du rail. shadowRaised : carte de fin de
-    // pomodoro et saisie flottante. shadowControl : segment choisi.
-    static let shadowCard = dynamic(0x24272D, 0x000000, lightAlpha: 0.06, darkAlpha: 0.30)
-    static let shadowCardNear = dynamic(0x24272D, 0x000000, lightAlpha: 0.05, darkAlpha: 0.40)
-    static let shadowRaised = dynamic(0x24272D, 0x000000, lightAlpha: 0.14, darkAlpha: 0.55)
-    static let shadowRaisedNear = dynamic(0x24272D, 0x000000, lightAlpha: 0.06, darkAlpha: 0.35)
-    static let shadowControl = dynamic(0x24272D, 0x000000, lightAlpha: 0.10, darkAlpha: 0.45)
+    static let meetingHatch = dynamic(0x1D1D1F, 0xF5F5F7, lightAlpha: 0.08, darkAlpha: 0.08)
+    static let meetingNow = dynamic(0x1D1D1F, 0xF5F5F7)
+    static let meetingOnNow = dynamic(0xFFFFFF, 0x1C1C1E)
 
     static func dynamic(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -129,41 +125,51 @@ enum DoneSpace {
     static let s64: CGFloat = 64
 }
 
-/// Rayons : de grands rectangles doux pour ce qui regroupe, la pilule pour tout ce qui se clique.
+/// Rayons emboîtés : la fenêtre, la barre latérale dedans, puis les groupes, les lignes et les blocs.
+/// Tout ce qui se clique et porte un texte est une pilule.
 enum DoneRadius {
-    /// Case à cocher.
+    /// Case de la carte des créneaux, tuile numérotée.
     static let xs: CGFloat = 6
-    /// Champs de formulaire, tuiles numérotées, réunions, segments.
-    static let sm: CGFloat = 12
-    /// Lignes de tâche au survol, cartes de note, encadrés.
-    static let md: CGFloat = 18
-    /// Cartes widget, feuilles, carte de fin de pomodoro.
-    static let lg: CGFloat = 24
-    /// Capsule : boutons, puces, étiquettes, recherche, barre de saisie, boutons du rail. Un rayon plus
-    /// grand que la demi-hauteur donne une capsule.
+    /// Bloc du calendrier, élément de la barre latérale, champ.
+    static let sm: CGFloat = 9
+    /// Ligne de tâche et ligne choisie.
+    static let md: CGFloat = 10
+    /// Groupe : toutes les cartes de contenu, les encadrés, les tuiles de note.
+    static let lg: CGFloat = 16
+    /// Barre latérale : le rayon de la fenêtre (26) moins sa marge (8).
+    static let sidebar: CGFloat = 18
+    /// Fiche d'un bloc, résultats de la recherche.
+    static let popover: CGFloat = 22
+    /// Carte de fin de pomodoro.
+    static let sheet: CGFloat = 30
+    /// Capsule : boutons, puces, sélecteur, recherche, saisie. Un rayon plus grand que la demi-hauteur
+    /// donne une capsule.
     static let pill: CGFloat = 999
-    /// Puces d'état, de priorité et de réussite : en capsule, comme toutes les puces.
+    /// Puces sur fond : en capsule.
     static let chip: CGFloat = pill
 }
 
 // MARK: Mouvement
 
-/// Mouvement : durées et courbes de tokens.json, avec leurs équivalents SwiftUI. Le mouvement dit
-/// « c'est fait », il ne décore pas : ce qui arrive ralentit en se posant, ce qui se déplace accélère
-/// puis freine, et seules les réussites rebondissent, une fois. Rien ne bouge sans action de la
-/// personne, sauf l'anneau du minuteur. Avec « Réduire les animations », il ne reste que des fondus :
-/// chaque vue lit `accessibilityReduceMotion` et passe par `DoneMotion.fade`, ou ne bouge pas.
+/// Mouvement : durées et courbes de tokens.json, avec leurs équivalents SwiftUI. Le mouvement dit d'où
+/// vient une chose, ou que c'est fait : ce qui arrive ralentit en se posant, ce qui se déplace ou se
+/// dessine accélère puis freine, ce qui se pose rebondit une fois. L'éclat est réservé aux réussites.
+/// Rien ne bouge sans action de la personne, sauf le minuteur et l'heure courante. Avec « Réduire les
+/// animations », il ne reste que des fondus : chaque vue lit `accessibilityReduceMotion` et passe par
+/// `DoneMotion.motion(_:reduced:)`, ou ne bouge pas.
 enum DoneMotion {
     // Durées, en secondes.
-    /// Appui : un bouton qui s'enfonce, une case qui se tasse.
+    /// Appui : le bouton se tasse.
     static let instant: Double = 0.09
-    /// Survol, coche qui se trace, changement de couleur d'état.
+    /// Survol, couleur d'état, ligne choisie, fiche qui se ferme.
     static let fast: Double = 0.16
-    /// Puces qui apparaissent, segment qui glisse, ligne qui se barre.
+    /// Case cochée, titre barré, sélecteur, chiffre qui change.
     static let base: Double = 0.26
-    /// Cartes, feuilles, fond de la pause, ligne qui part vers « Fait aujourd'hui ».
+    /// Verre qui arrive, barre latérale, changement de contenu, tâche calée.
     static let slow: Double = 0.42
-    /// Éclat des réussites.
+    /// Courbe qui se découvre de gauche à droite.
+    static let drawing: Double = 0.7
+    /// Anneau qui se ferme et éclat des réussites.
     static let celebrate: Double = 0.9
 
     // Animations.
@@ -171,16 +177,22 @@ enum DoneMotion {
     static let press = Animation.easeOut(duration: instant)
     /// ease-out, dur-fast : survol, coche, couleur d'état.
     static let hover = Animation.easeOut(duration: fast)
-    /// ease-out, dur-base : une puce, un encadré ou un trait qui arrive.
+    /// ease-out, dur-base : une puce, un encadré ou un chiffre qui arrive.
     static let appear = Animation.easeOut(duration: base)
-    /// ease-out, dur-slow : une carte, une feuille, un fond qui change.
+    /// ease-out, dur-slow : le contenu qui change, la barre latérale, l'anneau qui passe en gris.
     static let arrive = Animation.smooth(duration: slow)
-    /// ease-in-out, dur-base : ce qui se déplace (segment choisi, section qui se replie, barre latérale).
+    /// ease-in-out, dur-base : ce qui se déplace (segment choisi, section qui se replie, titre barré).
     static let move = Animation.easeInOut(duration: base)
     /// ease-in-out, dur-slow : une ligne qui change de liste.
     static let travel = Animation.easeInOut(duration: slow)
-    /// ease-spring, dur-base : le rebond des réussites (case cochée, puce « Fait », pastille de série).
+    /// ease-spring, dur-base : la case cochée.
     static let pop = Animation.spring(response: 0.3, dampingFraction: 0.55)
+    /// ease-spring, dur-slow : ce qui se pose (verre qui s'ouvre, tâche calée, puces reconnues, compteur de l'Inbox).
+    static let settle = Animation.spring(response: 0.42, dampingFraction: 0.6)
+    /// ease-in-out, dur-draw : une courbe qui se dessine.
+    static let draw = Animation.easeInOut(duration: drawing)
+    /// ease-out, dur-celebrate : l'anneau qui démarre ou se ferme.
+    static let close = Animation.smooth(duration: celebrate)
     /// ease-out, dur-celebrate : l'éclat des réussites.
     static let burst = Animation.easeOut(duration: celebrate)
     /// Ce qui reste d'un mouvement avec « Réduire les animations » : un fondu court.
@@ -196,23 +208,13 @@ enum DoneMotion {
     /// En pause : les chiffres clignotent lentement, un battement de 2,4 s (1,2 s dans chaque sens).
     static let timerBlink = Animation.easeInOut(duration: 1.2)
 
-    // Ambiance : les seuls mouvements sans geste de la personne, avec l'anneau du minuteur et l'heure
-    // courante. Coupés par « Réduire les animations ».
-    /// dur-sun-turn : le soleil de la date fait un tour à l'ouverture de Ma journée.
-    static let sunTurnDuration: Double = 4
-    /// ease-out, dur-sun-turn, après 0,3 s.
-    static let sunTurn = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: sunTurnDuration).delay(0.3)
-    /// dur-halo-drift : chaque halo de la toile trace une petite ellipse, en contretemps.
-    static let haloDriftWarm: Double = 22
-    static let haloDriftPink: Double = 26
-
     /// L'animation demandée, ou un simple fondu si la personne a choisi de réduire les animations.
     static func motion(_ animation: Animation, reduced: Bool) -> Animation {
         reduced ? fade : animation
     }
 }
 
-/// Appui : la cible se tasse en dur-instant (bouton à 0,97, case à 0,88). Rien avec « Réduire les animations ».
+/// Appui : la cible se tasse en dur-instant, à 0,95 pour tous les boutons. Rien avec « Réduire les animations ».
 private struct PressEffect: ViewModifier {
     let isPressed: Bool
     let scale: CGFloat
@@ -225,7 +227,7 @@ private struct PressEffect: ViewModifier {
     }
 }
 
-/// Arrivée à l'apparition : fondu, et pour une carte une montée de 12 (d-rise). Une seule fois.
+/// Arrivée à l'apparition : fondu, et pour un contenu qui change une montée de 8 (d-rise). Une seule fois.
 /// Avec « Réduire les animations », le fondu seul.
 private struct ArriveEffect: ViewModifier {
     let rise: CGFloat
@@ -247,7 +249,7 @@ private struct ArriveEffect: ViewModifier {
 
 extension View {
     /// La vue se tasse tant qu'elle est appuyée.
-    func donePress(_ isPressed: Bool, scale: CGFloat = 0.97) -> some View {
+    func donePress(_ isPressed: Bool, scale: CGFloat = 0.95) -> some View {
         modifier(PressEffect(isPressed: isPressed, scale: scale))
     }
 
@@ -259,7 +261,7 @@ extension View {
 
 /// Bouton sans habillage qui se tasse à l'appui : la case à cocher.
 struct DonePressStyle: ButtonStyle {
-    var scale: CGFloat = 0.88
+    var scale: CGFloat = 0.95
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.donePress(configuration.isPressed, scale: scale)
@@ -279,7 +281,7 @@ struct CheckMarkShape: Shape {
     }
 }
 
-/// Éclat des réussites : un halo accentTint et huit pétales braise, rose et jaune qui partent du centre puis s'effacent,
+/// Éclat des réussites : huit pétales braise, un sur deux plus clair, qui partent du centre puis s'effacent,
 /// une fois chaque fois que `count` augmente. À poser en fond ou en surimpression, centré : il ne
 /// prend pas de place. Rien avec « Réduire les animations ».
 struct SunBurst: View {
@@ -287,7 +289,7 @@ struct SunBurst: View {
     let count: Int
     /// Distance parcourue par les pétales : 24 depuis une case, 44 depuis l'anneau de fin.
     var distance: CGFloat = 24
-    /// Taille des pétales et du halo : 1 pour une case ou un anneau, moins pour une icône.
+    /// Taille des pétales : 1 pour une case ou un anneau, moins pour une icône.
     var scale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -313,127 +315,98 @@ private struct SunBurstFrame: View, Animatable {
 
     var body: some View {
         let t = progress - progress.rounded(.down)
-        // Les pétales apparaissent sur le premier quart, puis s'effacent en s'éloignant.
-        let petalOpacity = t < 0.25 ? t / 0.25 : (1 - t) / 0.75
+        // Les pétales sortent d'un quart de leur trajet, puis s'effacent sur la fin (d-petal).
+        let petalOpacity: Double = t == 0 ? 0 : (t < 0.6 ? 1 : (1 - t) / 0.4)
+        // De 0,25 à 1 : la taille d'un pétale et la part du trajet parcourue.
+        let spread = CGFloat(0.25 + 0.75 * t)
         ZStack {
-            Circle()
-                .fill(DoneColor.accentTint)
-                .frame(width: 56 * scale, height: 56 * scale)
-                .scaleEffect(0.4 + 1.2 * t)
-                .opacity(t == 0 ? 0 : 0.9 * (1 - t))
             ForEach(0..<8, id: \.self) { index in
                 Capsule()
-                    .fill(Self.petalColor(index))
-                    .frame(width: 8 * scale, height: 14 * scale)
-                    .scaleEffect(0.4 + 0.6 * t)
-                    .offset(y: -distance * t)
+                    .fill(DoneColor.accent.opacity(index.isMultiple(of: 2) ? 1 : 0.62))
+                    .frame(width: 5 * scale, height: 10 * scale)
+                    .scaleEffect(spread)
+                    .offset(y: -distance * spread)
                     .rotationEffect(.degrees(Double(index) * 45))
                     .opacity(petalOpacity)
             }
         }
         .frame(width: 0, height: 0)
     }
-
-    /// Un pétale sur trois en braise, puis rose, puis jaune.
-    private static func petalColor(_ index: Int) -> Color {
-        switch index % 3 {
-        case 1: DoneColor.tagPink
-        case 2: DoneColor.tagYellow
-        default: DoneColor.accent
-        }
-    }
 }
 
 // MARK: Typographie
 
-/// Échelle typographique, en trois familles libres (licences OFL dans docs/fonts) :
-/// - Newsreader (Display pour displayXL et displayL, Text pour displayM et noteTitle), Medium, pour les
-///   titres ; l'italique pour la salutation de l'accueil. Jamais sous noteTitle (17), jamais pour un nombre.
-/// - Nunito Sans pour l'interface : Regular pour le texte, SemiBold pour les libellés et les titres de
-///   tâche, Bold pour title et label, Light pour les grands chiffres. Ses chiffres sont à chasse fixe.
-/// - Courier Prime pour noteMono seulement : le corps des notes dans la mosaïque.
-/// Fichiers dans Done/Fonts, chargés par `FontLoader`.
+/// Échelle typographique : une seule famille, la police du système (SF Pro). SF Pro Text et SF Pro Display
+/// se choisissent seules selon la taille, avec leur interlettrage. La hiérarchie vient de la graisse et de
+/// la taille. Pas d'italique, pas de serif, pas de capitales espacées ; les nombres ont une chasse fixe.
 enum DoneTextStyle {
-    /// 46/50 Newsreader Display, titre d'accueil et action proposée en session. Une seule chose forte par écran.
+    /// 30/36 Bold, grand titre d'un écran et prochaine action. Une seule chose forte par écran.
     case displayXL
-    /// 32/38 Newsreader Display, prochaine action, titres d'écran.
+    /// 28/34 Bold, titre d'une note ouverte.
     case displayL
-    /// 22/28 Newsreader Text, titres de feuille et de carte surélevée, note ouverte.
+    /// 17/22 Bold, titre d'une fiche, d'une feuille ou du panneau de détail.
     case displayM
-    /// 17/22 Newsreader Text, titre d'une carte de note dans la mosaïque.
-    case noteTitle
-    /// 16/22 Bold, titre de panneau, tâche parente.
+    /// 15/20 Semibold, titre d'un groupe.
     case title
-    /// 14/20, texte courant.
+    /// 13/18, texte courant, la taille standard de macOS.
     case body
-    /// 14/20 SemiBold, titre de tâche, libellé de pilule.
+    /// 13/18 Medium, titre d'une tâche ou d'une note dans une liste.
     case bodyStrong
-    /// 13/18, texte d'appoint.
+    /// 15/20, phrase sous un grand titre, en textSecondary.
     case callout
-    /// 12/16, métadonnées.
+    /// 15/23, corps d'une note ouverte.
+    case noteBody
+    /// 12/16, métadonnées sous un titre de ligne.
     case caption
-    /// 12/16 Bold, en-tête de carte et étiquette de section, en casse normale.
+    /// 12/16 Semibold, en-tête de colonne et intertitre de liste, en textSecondary.
     case label
-    /// 60/64 Light, minuteur.
+    /// 11/14, heures d'une grille, graduations d'une courbe. Rien de plus petit.
+    case micro
+    /// 38/44 Light, minuteur.
     case numericXL
-    /// 44/48 Light, grand chiffre d'une carte, totaux.
+    /// 22/28 Semibold, chiffres clés de Ma journée et de Stats.
     case numericL
-    /// 14/20 SemiBold, valeurs en ligne.
+    /// 13/18 Medium, heure ou date en bout de ligne.
     case numericM
-    /// 12/16 SemiBold, dates, durées, heures, compteurs.
+    /// 12/16, horaires d'un bloc, compteurs.
     case numericS
-    /// 13/19 Courier Prime, corps des notes rapides et du journal dans la mosaïque. Jamais pour l'interface.
-    case noteMono
 
     var size: CGFloat {
         switch self {
-        case .displayXL: 46
-        case .displayL: 32
-        case .displayM: 22
-        case .noteTitle: 17
-        case .title: 16
-        case .body, .bodyStrong, .numericM: 14
-        case .callout, .noteMono: 13
+        case .displayXL: 30
+        case .displayL: 28
+        case .displayM: 17
+        case .title, .callout, .noteBody: 15
+        case .body, .bodyStrong, .numericM: 13
         case .caption, .label, .numericS: 12
-        case .numericXL: 60
-        case .numericL: 44
+        case .micro: 11
+        case .numericXL: 38
+        case .numericL: 22
         }
     }
 
     var lineHeight: CGFloat {
         switch self {
-        case .displayXL: 50
-        case .displayL: 38
-        case .displayM: 28
-        case .noteTitle, .title: 22
-        case .body, .bodyStrong, .numericM: 20
-        case .callout: 18
-        case .noteMono: 19
+        case .displayXL: 36
+        case .displayL: 34
+        case .displayM: 22
+        case .title, .callout: 20
+        case .noteBody: 23
+        case .body, .bodyStrong, .numericM: 18
         case .caption, .label, .numericS: 16
-        case .numericXL: 64
-        case .numericL: 48
+        case .micro: 14
+        case .numericXL: 44
+        case .numericL: 28
         }
     }
 
-    /// Interlettrage, en em.
-    var tracking: CGFloat {
+    var weight: Font.Weight {
         switch self {
-        case .displayXL, .numericXL, .numericL: -0.02
-        case .displayL: -0.015
-        case .displayM: -0.01
-        default: 0
-        }
-    }
-
-    var fontName: String {
-        switch self {
-        case .displayXL, .displayL: "NewsreaderDisplay-Medium"
-        case .displayM, .noteTitle: "NewsreaderText-Medium"
-        case .title, .label: "NunitoSans-Bold"
-        case .bodyStrong, .numericM, .numericS: "NunitoSans-SemiBold"
-        case .body, .callout, .caption: "NunitoSans-Regular"
-        case .numericXL, .numericL: "NunitoSans-Light"
-        case .noteMono: "CourierPrime-Regular"
+        case .displayXL, .displayL, .displayM: .bold
+        case .title, .label, .numericL: .semibold
+        case .bodyStrong, .numericM: .medium
+        case .body, .callout, .noteBody, .caption, .micro, .numericS: .regular
+        case .numericXL: .light
         }
     }
 
@@ -444,51 +417,33 @@ enum DoneTextStyle {
         }
     }
 
-    /// Les chiffres de Nunito Sans sont déjà à chasse fixe ; `monospacedDigit` le garantit pour les
-    /// styles numériques : les colonnes et le minuteur ne bougent pas en largeur.
+    /// `monospacedDigit` sur les styles numériques : les colonnes et le minuteur ne bougent pas en largeur.
     var font: Font {
-        let font = Font.custom(fontName, fixedSize: size)
+        let font = Font.system(size: size, weight: weight)
         return isNumeric ? font.monospacedDigit() : font
     }
 }
 
 extension Font {
-    /// Graisses hors échelle. Nunito Sans n'a pas de Medium : `medium` et `semibold` donnent SemiBold,
-    /// `bold` donne Bold (navigation active).
-    enum TextWeight {
-        case regular, medium, semibold, bold
-    }
-
     static func done(_ style: DoneTextStyle) -> Font { style.font }
 
-    /// Un titre d'affichage en italique (Newsreader Display Medium Italic) : la salutation de l'accueil.
-    static func doneItalic(_ style: DoneTextStyle) -> Font {
-        .custom("NewsreaderDisplay-MediumItalic", fixedSize: style.size)
+    /// La police du système hors échelle : boutons, puces, blocs. Ajouter `.monospacedDigit()` pour un nombre.
+    static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight)
     }
 
-    /// Nunito Sans hors échelle : boutons, puces, navigation. Ajouter `.monospacedDigit()` pour un nombre.
-    static func sans(_ size: CGFloat, _ weight: TextWeight = .regular) -> Font {
-        let name = switch weight {
-        case .regular: "NunitoSans-Regular"
-        case .medium, .semibold: "NunitoSans-SemiBold"
-        case .bold: "NunitoSans-Bold"
-        }
-        return .custom(name, fixedSize: size)
-    }
-
-    /// Chiffres du minuteur de session (`FocusTimer`) : Oswald SemiBold, seule exception à Nunito Sans
-    /// pour les nombres, et seulement là.
+    /// Chiffres du minuteur de session (`FocusTimer`) : Oswald SemiBold, dernière police embarquée. Elle part
+    /// avec ce minuteur, que l'anneau du design system v8 remplace.
     static func timer(_ size: CGFloat) -> Font {
         .custom("Oswald-SemiBold", fixedSize: size)
     }
 }
 
 extension View {
-    /// Style de texte du design system : police, interlignage et interlettrage.
+    /// Style de texte du design system : police et interlignage. SF Pro occupe environ 1,2 fois sa taille.
     func doneText(_ style: DoneTextStyle) -> some View {
         font(style.font)
-            .tracking(style.size * style.tracking)
-            .lineSpacing(max(0, style.lineHeight - style.size * 1.3))
+            .lineSpacing(max(0, style.lineHeight - style.size * 1.2))
     }
 }
 
@@ -521,21 +476,30 @@ struct Eyebrow: View {
 // MARK: Surfaces
 
 extension View {
-    /// Carte widget : surface, liseré border.subtle et ombre très douce (shadow.card : 0 10 30 et 0 1 2),
-    /// rayon lg. À plat (`flat`), sans ombre : dans une feuille ou dans une autre carte.
-    func doneCard(radius: CGFloat = DoneRadius.lg, flat: Bool = false) -> some View {
+    /// Groupe : l'aplat gris qui porte le contenu, rayon lg. Sans contour, sans ombre, jamais en verre. Un
+    /// groupe se pose sur bgCanvas, pas dans un autre groupe.
+    func doneCard(radius: CGFloat = DoneRadius.lg) -> some View {
         background(DoneColor.surfaceDefault, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(DoneColor.borderSubtle, lineWidth: 1))
-            .shadow(color: flat ? .clear : DoneColor.shadowCard, radius: 15, y: 10)
-            .shadow(color: flat ? .clear : DoneColor.shadowCardNear, radius: 1, y: 1)
     }
 
-    /// Carte surélevée (shadow.raised : 0 20 50 et 0 4 10) : carte de fin de pomodoro, saisie flottante.
-    func doneRaised(radius: CGFloat = DoneRadius.lg) -> some View {
-        background(DoneColor.surfaceDefault, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(DoneColor.borderSubtle, lineWidth: 1))
-            .shadow(color: DoneColor.shadowRaised, radius: 25, y: 20)
-            .shadow(color: DoneColor.shadowRaisedNear, radius: 5, y: 4)
+    /// Verre, pour la navigation et ce qui flotte sur le contenu : recherche, saisie, fiche, fin de
+    /// pomodoro. Depuis macOS 26, le système dessine la teinte, le reflet et l'ombre ; avant, un matériau
+    /// avec un reflet et l'ombre du verre. Jamais sur une carte de contenu, jamais du verre sur du verre.
+    @ViewBuilder
+    func doneGlass<S: InsettableShape>(in shape: S) -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .overlay(shape.strokeBorder(DoneColor.glassRim, lineWidth: 0.5).allowsHitTesting(false))
+                .shadow(color: DoneColor.shadowGlass, radius: 11, y: 6)
+                .shadow(color: DoneColor.shadowGlassNear, radius: 1.5, y: 1)
+        }
+    }
+
+    /// Carte de verre qui flotte sur l'écran : fin de pomodoro (rayon sheet), résultats de la recherche (popover).
+    func doneRaised(radius: CGFloat = DoneRadius.sheet) -> some View {
+        doneGlass(in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
     /// Champ de saisie : hauteur 34, rayon sm, marge 12, contour border.control, contour focus.ring de 2 au focus.
@@ -550,111 +514,6 @@ extension View {
                 RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
                     .strokeBorder(focused ? DoneColor.focusRing : DoneColor.borderControl, lineWidth: focused ? 2 : 1)
             )
-    }
-}
-
-/// Toile de la fenêtre : bgCanvas, réchauffée de deux halos en dégradé radial, haloWarm en haut à droite
-/// et haloPink en bas à gauche (comme `.d-window` du design system). Ils ne bougent pas. Pendant la
-/// pause, le fond passe en pomodoroBreakBg et les halos s'effacent, en dur-slow.
-struct DoneCanvas: View {
-    var isOnBreak = false
-    /// Les halos dérivent lentement, hors session : chacun trace une petite ellipse de 20 à 30 points,
-    /// en 22 et 26 s, en contretemps. Seulement quand la fenêtre est au premier plan, et jamais avec
-    /// « Réduire les animations ».
-    var drifts = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.controlActiveState) private var activeState
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = max(proxy.size.width, 1)
-            let height = max(proxy.size.height, 1)
-            let warmCenter = UnitPoint(x: (width - 210) / width, y: 30 / height)
-            let pinkCenter = UnitPoint(x: 190 / width, y: (height + 110) / height)
-            let moving = drifts && !reduceMotion && activeState != .inactive
-            ZStack {
-                isOnBreak ? DoneColor.pomodoroBreakBg : DoneColor.bgCanvas
-                ZStack {
-                    // Halo chaud : centré à 210 du bord droit et 30 sous le haut, effacé à 377.
-                    RadialGradient(
-                        colors: [DoneColor.haloWarm, DoneColor.haloWarm.opacity(0)],
-                        center: warmCenter,
-                        startRadius: 0,
-                        endRadius: 377
-                    )
-                    .modifier(HaloDrift(orbit: .warm, anchor: warmCenter, isMoving: moving))
-                    // Halo rose : centré à 190 du bord gauche et 110 sous le bas, effacé à 414.
-                    RadialGradient(
-                        colors: [DoneColor.haloPink, DoneColor.haloPink.opacity(0)],
-                        center: pinkCenter,
-                        startRadius: 0,
-                        endRadius: 414
-                    )
-                    .modifier(HaloDrift(orbit: .pink, anchor: pinkCenter, isMoving: moving))
-                }
-                .opacity(isOnBreak ? 0 : 1)
-            }
-            .animation(DoneMotion.arrive, value: isOnBreak)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Dérive d'un halo : quatre étapes d'une petite ellipse (décalage et taille), reprises de la maquette
-/// `docs/design/mymind/maquettes/ambiance-ma-journee.html`, puis retour au départ.
-private struct HaloDrift: ViewModifier {
-    struct Step {
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var scale: CGFloat = 1
-    }
-
-    struct Orbit {
-        let duration: Double
-        /// Départ (0 %), puis 25, 50 et 75 % du tour.
-        let steps: [Step]
-
-        static let warm = Orbit(duration: DoneMotion.haloDriftWarm, steps: [
-            Step(), Step(x: -22, y: 14, scale: 1.04), Step(x: -8, y: 28, scale: 1.07), Step(x: 14, y: 10, scale: 1.03),
-        ])
-        static let pink = Orbit(duration: DoneMotion.haloDriftPink, steps: [
-            Step(scale: 1.03), Step(x: 18, y: -12), Step(x: 30, y: -4, scale: 1.06), Step(x: 8, y: -18, scale: 1.02),
-        ])
-    }
-
-    let orbit: Orbit
-    let anchor: UnitPoint
-    let isMoving: Bool
-
-    func body(content: Content) -> some View {
-        let steps = orbit.steps
-        let quarter = orbit.duration / 4
-        let anchor = anchor
-        content.keyframeAnimator(initialValue: steps[0], repeating: isMoving) { halo, step in
-            halo
-                .scaleEffect(step.scale, anchor: anchor)
-                .offset(x: step.x, y: step.y)
-        } keyframes: { _ in
-            KeyframeTrack(\.x) {
-                CubicKeyframe(steps[1].x, duration: quarter)
-                CubicKeyframe(steps[2].x, duration: quarter)
-                CubicKeyframe(steps[3].x, duration: quarter)
-                CubicKeyframe(steps[0].x, duration: quarter)
-            }
-            KeyframeTrack(\.y) {
-                CubicKeyframe(steps[1].y, duration: quarter)
-                CubicKeyframe(steps[2].y, duration: quarter)
-                CubicKeyframe(steps[3].y, duration: quarter)
-                CubicKeyframe(steps[0].y, duration: quarter)
-            }
-            KeyframeTrack(\.scale) {
-                CubicKeyframe(steps[1].scale, duration: quarter)
-                CubicKeyframe(steps[2].scale, duration: quarter)
-                CubicKeyframe(steps[3].scale, duration: quarter)
-                CubicKeyframe(steps[0].scale, duration: quarter)
-            }
-        }
     }
 }
 
@@ -692,7 +551,7 @@ struct Hatching: View {
 /// (compact 13). Un seul principal par vue.
 struct DoneButtonStyle: ButtonStyle {
     enum Kind {
-        /// action.primary : pilule d'encre, inversée en sombre.
+        /// actionPrimary : le seul bleu plein, un par écran.
         case primary
         /// Surface et contour border.default.
         case secondary
@@ -765,7 +624,6 @@ private struct DoneButtonBody: View {
 }
 
 /// Bouton rond à icône, 34 × 34, icône de 14 : nouvelle tâche, semaine précédente ou suivante.
-/// Se tasse un peu plus qu'un bouton texte à l'appui (0,94).
 struct DoneIconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         DoneIconButtonBody(configuration: configuration)
@@ -786,7 +644,7 @@ private struct DoneIconButtonBody: View {
             .background(isEnabled && (hovered || configuration.isPressed) ? DoneColor.surfaceHover : DoneColor.surfaceDefault, in: shape)
             .overlay(shape.strokeBorder(isEnabled ? DoneColor.borderDefault : DoneColor.borderSubtle, lineWidth: 1))
             .contentShape(shape)
-            .donePress(configuration.isPressed, scale: 0.94)
+            .donePress(configuration.isPressed)
             .animation(DoneMotion.hover, value: hovered)
             .onHover { hovered = $0 }
     }
@@ -835,8 +693,8 @@ struct DoneSegmented<Value: Hashable>: View {
                         .background {
                             if isOn {
                                 Capsule(style: .continuous)
-                                    .fill(DoneColor.surfaceDefault)
-                                    .shadow(color: DoneColor.shadowControl, radius: 1, y: 1)
+                                    .fill(DoneColor.surfaceThumb)
+                                    .shadow(color: DoneColor.shadowControl, radius: 3, y: 2)
                                     .matchedGeometryEffect(id: "segment", in: segment)
                             }
                         }
@@ -1058,7 +916,7 @@ struct TagChip: View {
 /// haut, marge 10, 12 SemiBold. Dans une ligne de tâche, garder TagChip.
 struct TagPill: View {
     let title: String
-    /// Couleur du texte et du contour : celle du type de note, ou textSecondary pour une étiquette.
+    /// Couleur du texte et du contour. Pas de couleur par type de note.
     var color: Color = DoneColor.textSecondary
 
     var body: some View {
@@ -1226,7 +1084,7 @@ struct NavItem: View {
 
 // MARK: Réunions
 
-/// Bloc réunion, rayon sm. Hachuré à venir (temps pris), plein meetingNow (encre) en cours, gris une fois passé.
+/// Bloc réunion, rayon sm. Hachuré à venir (temps pris), plein meetingNow en cours, gris une fois passé.
 /// Une occurrence de réunion récurrente porte une petite flèche devant son titre.
 struct MeetingBlock: View {
     let meeting: Meeting
@@ -1291,7 +1149,7 @@ struct MeetingBlock: View {
 // MARK: Logo et anneaux
 
 /// Icône de l'app : carré arrondi blanc, réchauffé d'un halo braise en haut à droite et d'un halo rose en
-/// bas à gauche ; dessus, un anneau fin en encre (trait de 30 sur 824) ouvert sur 60°, et un point
+/// bas à gauche ; dessus, un anneau fin et sombre (trait de 30 sur 824) ouvert sur 60°, et un point
 /// braise au milieu de l'ouverture. Mêmes proportions que docs/design/icon.svg (carré de 824).
 /// Couleurs fixes : l'icône ne change pas avec le thème.
 struct DoneAppIcon: View {
@@ -1386,7 +1244,7 @@ struct ProgressBar: View {
     }
 }
 
-/// Encadré de message, sans contour, rayon md, marges 14 × 10 : information en cobalt, réussite en braise
+/// Encadré de message, sans contour, rayon md, marges 14 × 10 : information en bleu, réussite en braise
 /// (plan du jour terminé), erreur en rouge sombre. Arrive en fondu (dur-base).
 struct NoticeBox: View {
     enum Tone {
@@ -1402,7 +1260,7 @@ struct NoticeBox: View {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
             Text(text)
-                .doneText(.callout)
+                .doneText(.body)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }

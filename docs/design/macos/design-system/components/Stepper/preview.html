@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=64 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Stepper</title></head>
+<body class="d-preview">
+<div class="d-row">
+  <span>Durée d'une tâche rapide</span>
+  <span style="font-weight:500" id="v">15 min</span>
+  <span class="d-stepper"><button class="d-btn d-btn--compact" aria-label="Diminuer" id="m">−</button><button class="d-btn d-btn--compact" aria-label="Augmenter" id="p">+</button></span>
+</div>
+<script>
+var n = 15, v = document.getElementById('v'), m = document.getElementById('m'), p = document.getElementById('p');
+function maj(d) { n += d; v.textContent = n + ' min'; m.disabled = n <= 5; p.disabled = n >= 30; }
+m.onclick = function () { maj(-5); }; p.onclick = function () { maj(5); };
+</script>
+</body>
+</html>

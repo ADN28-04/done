@@ -1,0 +1,21 @@
+<!-- @dsCard group="Saisie" height=170 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>CaptureBar</title></head>
+<body class="d-preview">
+<div style="position:relative;height:138px;border-radius:16px;overflow:hidden;background:var(--surfaceDefault);"><div class="d-behind" aria-hidden="true">Trois sujets : stock d'hiver, délais de livraison, page d'accueil. Le transporteur confirme ses nouveaux horaires cet après-midi, à 14:00. Deux références à recommander avant vendredi. Les fins de série quittent la page d'accueil. On applique la règle dès aujourd'hui, étiquette par étiquette, en commençant par les produits les plus vus de la semaine. Trois sujets : stock d'hiver, délais de livraison, page d'accueil. Le transporteur confirme ses nouveaux horaires cet après-midi, à 14:00. Deux références à recommander avant vendredi. Les fins de série quittent la page d'accueil. On applique la règle dès aujourd'hui, étiquette par étiquette, en commençant par les produits les plus vus de la semaine. </div><div style="position:absolute;left:0;right:0;bottom:18px;padding:0 20px;display:flex;justify-content:center"><form class="d-capture d-glass" onsubmit="return false"><svg class="d-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input class="d-capture__input" aria-label="Nouvelle tâche" placeholder="Appeler le transporteur demain P2"><span class="d-row" data-puces style="gap:6px"></span><button class="d-iconbtn d-iconbtn--send" aria-label="Capturer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg></button></form></div></div>
+<script>
+document.querySelectorAll('.d-capture').forEach(function (f) {
+  var i = f.querySelector('input'), p = f.querySelector('[data-puces]'), b = f.querySelector('.d-iconbtn--send'), vues = '';
+  function lire() {
+    var t = i.value, m = [], d = t.match(/\b(demain|lundi|mardi|mercredi|jeudi|vendredi)\b/i), q = t.match(/\bP[1-4]\b/i);
+    if (d) m.push(d[0].charAt(0).toUpperCase() + d[0].slice(1).toLowerCase()); if (q) m.push(q[0].toUpperCase());
+    if (m.join() !== vues) { vues = m.join(); p.innerHTML = ''; m.forEach(function (x) { var s = document.createElement('span'); s.className = 'd-chip d-chip--found is-popping'; s.textContent = x; p.appendChild(s); }); }
+    b.classList.toggle('is-ready', !!t.trim());
+  }
+  i.addEventListener('input', lire); lire();
+});
+var c = document.querySelector('.d-capture input'); c.value = 'Appeler le transporteur demain P2'; c.dispatchEvent(new Event('input'));
+</script>
+</body>
+</html>

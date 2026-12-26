@@ -1,0 +1,14 @@
+<!-- @dsCard group="Mouvement" height=268 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Motion</title><style>.mv__l{border:0;color:inherit;text-align:left;font:400 13px/18px var(--font-sans);display:grid;grid-template-columns:260px 1fr;gap:20px;align-items:center;cursor:default}.mv__l b{font-weight:600}.mv__p{display:block;height:28px;margin-right:16px;border-radius:14px;background:var(--bgSunken)}.mv__p i{display:block;width:28px;height:28px;border-radius:50%;background:var(--accent)}@media (prefers-reduced-motion:reduce){.mv__p i{transition:none!important}}</style></head>
+<body class="d-preview">
+<div class="d-col mv" style="gap:10px;max-width:720px"><button class="d-card mv__l" data-e="ease-out" data-d="dur-slow"><span><b>ease-out</b><br><span class="d-legend">Ce qui arrive se pose : contenu, barre latérale</span></span><span class="mv__p"><i></i></span></button><button class="d-card mv__l" data-e="ease-in-out" data-d="dur-base"><span><b>ease-in-out</b><br><span class="d-legend">Ce qui se déplace : segment, titre barré</span></span><span class="mv__p"><i></i></span></button><button class="d-card mv__l" data-e="ease-spring" data-d="dur-slow"><span><b>ease-spring</b><br><span class="d-legend">Verre qui s'ouvre, case cochée, tâche calée</span></span><span class="mv__p"><i></i></span></button></div><p class="d-legend" style="margin-top:12px">Clique sur une ligne pour la rejouer.</p>
+<script>
+document.querySelectorAll('.mv__l').forEach(function (l) {
+  var i = l.querySelector('i'), p = l.querySelector('.mv__p'), a = false;
+  l.onclick = function () { a = !a; i.style.transition = 'transform var(--' + l.dataset.d + ') var(--' + l.dataset.e + ')'; i.style.transform = a ? 'translateX(' + (p.clientWidth - 28) + 'px)' : 'none'; };
+});
+</script>
+</body>
+</html>

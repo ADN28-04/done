@@ -1,0 +1,24 @@
+<!-- @dsCard group="Saisie" height=56 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>TaskCheckbox</title></head>
+<body class="d-preview">
+<div class="d-row">
+  <button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button>
+  <button class="d-check" role="checkbox" aria-checked="true" aria-label="Rouvrir "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button>
+  <button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher " disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button>
+  <span class="d-legend" style="margin-left:8px">Coche la première : elle rebondit, la coche se trace, huit pétales partent.</span>
+</div>
+<script>
+document.querySelectorAll('.d-check:not(:disabled)').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var on = b.getAttribute('aria-checked') !== 'true', l = b.closest('.d-task'), e = b.querySelector('.d-burst');
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (l) { l.classList.toggle('d-task--done', on); var q = l.querySelector('.d-task__when'); if (!q.dataset.q) q.dataset.q = q.textContent; q.textContent = on ? 'Fait' : (q.dataset.q === 'Fait' ? '' : q.dataset.q); }
+    b.classList.remove('is-popping'); if (e) e.classList.remove('is-on'); void b.offsetWidth;
+    if (on) { b.classList.add('is-popping'); if (e) e.classList.add('is-on'); }
+  });
+});
+</script>
+</body>
+</html>

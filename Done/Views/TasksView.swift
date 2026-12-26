@@ -95,7 +95,7 @@ struct TaskListView: View {
                                     }
                                     if group.rows.isEmpty {
                                         Text("Aucune tâche ouverte.")
-                                            .doneText(.callout)
+                                            .doneText(.body)
                                             .foregroundStyle(DoneColor.textSecondary)
                                             .padding(.leading, DoneSpace.s6)
                                     } else {
@@ -228,7 +228,7 @@ struct TaskListView: View {
                 .doneText(.title)
                 .foregroundStyle(DoneColor.textPrimary)
             Text(emptyMessage)
-                .doneText(.callout)
+                .doneText(.body)
                 .foregroundStyle(DoneColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 340)

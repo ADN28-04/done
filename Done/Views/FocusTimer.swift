@@ -11,7 +11,7 @@ struct FocusTimer: View {
         case focus
         /// À l'arrêt : barre grise, chiffres secondaires qui clignotent lentement.
         case paused
-        /// Pause café : barre cobalt.
+        /// Pause café : barre bleue.
         case onBreak
     }
 
@@ -161,7 +161,7 @@ private struct TimerRuler: View {
     }
 
     /// Graduations (en session : 2 × 11 toutes les 5 min, 1,2 × 6 sinon, à 18 sous le haut) et chiffres
-    /// (Nunito Sans SemiBold 12, à 34 sous le haut ; le premier calé à gauche, le dernier à droite). Le
+    /// (12 Semibold, à 34 sous le haut ; le premier calé à gauche, le dernier à droite). Le
     /// panneau de la barre de menus ne garde que les graduations des 5 min, en plus petit.
     private func drawScale(in context: inout GraphicsContext, width: CGFloat) {
         guard total >= 60, width > 0 else { return }

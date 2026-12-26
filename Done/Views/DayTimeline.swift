@@ -12,7 +12,7 @@ struct MeetingRequest: Identifiable {
     var title = ""
 }
 
-/// Colonne d'un jour, de 8 h à 19 h par défaut : réunions hachurées, blocs de travail en cobalt clair,
+/// Colonne d'un jour, de 8 h à 19 h par défaut : réunions hachurées, blocs de travail en bleu clair,
 /// focus déjà fait en braise claire, heure courante en braise. Un clic ouvre une réunion ou un bloc ;
 /// on les glisse pour changer l'heure (ou le jour, au calendrier) et on étire leur bord bas pour la
 /// durée, au quart d'heure, jamais vers le passé. Une tâche déposée sur la grille y prend un bloc de
@@ -488,7 +488,7 @@ struct HourLabels: View {
     }
 }
 
-/// Ce qui rend un élément de la grille modifiable : contour cobalt et ombre pendant le geste, pâle si
+/// Ce qui rend un élément de la grille modifiable : contour focusRing et ombre pendant le geste, pâle si
 /// le geste vise le passé, clic pour l'ouvrir, glisser pour le déplacer, bord bas pour l'étirer.
 private struct EditableBlock<Handle: View>: ViewModifier {
     let shape: RoundedRectangle
@@ -507,7 +507,7 @@ private struct EditableBlock<Handle: View>: ViewModifier {
             }
             // Un geste vers un moment interdit (le passé) : l'élément pâlit et ne bougera pas.
             .opacity(edit.map { $0 ? 1 : 0.5 } ?? 1)
-            .shadow(color: edit == nil ? .clear : DoneColor.shadowRaised, radius: 12, y: 6)
+            .shadow(color: edit == nil ? .clear : DoneColor.shadowControl, radius: 6, y: 2)
             .contentShape(shape)
             .onTapGesture(perform: open)
             .gesture(gesture)
@@ -515,7 +515,7 @@ private struct EditableBlock<Handle: View>: ViewModifier {
     }
 }
 
-/// Bloc de travail dans la grille : cobalt clair, le titre de la tâche et le créneau. Une tâche déjà
+/// Bloc de travail dans la grille : bleu clair, le titre de la tâche et le créneau. Une tâche déjà
 /// faite passe en gris, barrée.
 struct WorkBlockView: View {
     let task: TodoTask

@@ -150,7 +150,7 @@ struct TaskEditorSheet: View {
                 .padding(.horizontal, DoneSpace.s12)
                 .frame(height: 40)
             }
-            .doneCard(radius: DoneRadius.md, flat: true)
+            .doneCard(radius: DoneRadius.md)
         }
     }
 
@@ -246,7 +246,7 @@ struct TaskDetailsCard<Extra: View>: View {
             }
             extra
         }
-        .doneCard(radius: DoneRadius.md, flat: true)
+        .doneCard(radius: DoneRadius.md)
     }
 }
 
@@ -577,7 +577,7 @@ struct CaptureForm: View {
                 .padding(.horizontal, DoneSpace.s12)
                 .frame(height: 36)
             }
-            .doneCard(radius: DoneRadius.md, flat: true)
+            .doneCard(radius: DoneRadius.md)
         }
     }
 

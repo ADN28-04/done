@@ -114,7 +114,7 @@ struct FocusStatsView: View {
             VStack(alignment: .leading, spacing: DoneSpace.s12) {
                 TimerText(text: numbers.total > 0 ? Format.minutes(numbers.total) : "0 min", color: DoneColor.stateActiveText)
                 Text(numbers.comparison)
-                    .doneText(.callout)
+                    .doneText(.body)
                     .foregroundStyle(DoneColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: DoneSpace.s8)
@@ -145,7 +145,7 @@ struct FocusStatsView: View {
                         .doneText(.numericL)
                         .foregroundStyle(DoneColor.textPrimary)
                     Text(numbers.pomodoros > 1 ? "pomodoros" : "pomodoro")
-                        .doneText(.callout)
+                        .doneText(.body)
                         .foregroundStyle(DoneColor.textSecondary)
                 }
                 StreakDots(days: numbers.days, now: numbers.now)
@@ -187,7 +187,7 @@ struct FocusStatsView: View {
             VStack(alignment: .leading, spacing: DoneSpace.s12) {
                 VStack(alignment: .leading, spacing: DoneSpace.s2) {
                     Text(numbers.bestHours.map { "Tu te concentres le mieux de \($0.lowerBound) h à \($0.upperBound) h." } ?? "Pas encore assez de sessions pour le dire.")
-                        .doneText(.callout)
+                        .doneText(.body)
                         .foregroundStyle(DoneColor.textPrimary)
                     Text(numbers.isCurrent ? "Sur les quatre dernières semaines." : "Sur les quatre semaines jusqu'au \(Format.dayAndMonth(numbers.week.end.addingTimeInterval(-1))).")
                         .doneText(.caption)
@@ -208,14 +208,14 @@ struct FocusStatsView: View {
                         .doneText(.numericL)
                         .foregroundStyle(DoneColor.textPrimary)
                     Text(numbers.interruptions > 1 ? "interruptions" : "interruption")
-                        .doneText(.callout)
+                        .doneText(.body)
                         .foregroundStyle(DoneColor.textSecondary)
                 }
                 if numbers.facts.isEmpty {
                     EmptyLine(text: "Pas encore de session cette semaine.")
                 } else {
                     Text("\(numbers.calmSessions) \(numbers.calmSessions > 1 ? "sessions" : "session") sur \(numbers.facts.count) sans interruption.")
-                        .doneText(.callout)
+                        .doneText(.body)
                         .foregroundStyle(DoneColor.textSecondary)
                     let reasons = numbers.reasons.filter { $0.count > 0 }
                     if !reasons.isEmpty {
@@ -313,7 +313,7 @@ private struct StatLine: View {
     var body: some View {
         HStack {
             Text(title)
-                .doneText(.callout)
+                .doneText(.body)
                 .foregroundStyle(DoneColor.textSecondary)
             Spacer()
             Text(value)
@@ -328,7 +328,7 @@ private struct EmptyLine: View {
 
     var body: some View {
         Text(text)
-            .doneText(.callout)
+            .doneText(.body)
             .foregroundStyle(DoneColor.textSecondary)
     }
 }

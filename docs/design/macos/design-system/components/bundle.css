@@ -1,0 +1,243 @@
+/* Done, macOS natif : rendu web des composants SwiftUI de Done et des écrans validés.
+   Écrit à la main. Les valeurs viennent de tokens.css (tokens.json).
+   Le verre est imité ici (flou, saturation, reflet). Dans l'app, c'est .glassEffect(). */
+
+.d-preview { margin: 0; padding: var(--s16); background: var(--bgCanvas); color: var(--textPrimary); font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.d-preview button, .d-preview input { font-family: inherit; letter-spacing: inherit; }
+.d-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s12); }
+.d-col { display: flex; flex-direction: column; gap: var(--s8); }
+.d-tnum { font-variant-numeric: tabular-nums; }
+.d-ico { width: 18px; height: 18px; flex: none; display: block; }
+.d-legend { margin: 0; font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-displayXL { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.022em; text-wrap: balance; }
+.d-displayL { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.022em; }
+.d-displayM { margin: 0; font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.d-title { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; }
+.d-callout { margin: 0; font-size: 15px; line-height: 20px; color: var(--textSecondary); }
+
+/* Mouvement : images clés communes. */
+@keyframes d-pop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
+@keyframes d-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes d-arrive { from { opacity: 0; transform: translateY(40px) scale(.9); } }
+@keyframes d-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes d-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes d-strike { from { background-size: 0 1px; } to { background-size: 100% 1px; } }
+@keyframes d-stretch { 40% { transform: scale(1.12, .92); } }
+@keyframes d-petal { 0% { opacity: 1; transform: rotate(var(--a)) translateY(calc(-.25 * var(--d, 24px))) scale(.25); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d, 24px))) scale(1); } }
+
+/* Verre : navigation et contrôles seulement, jamais une carte de contenu. */
+.d-glass { position: relative; background: var(--glassFill); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: var(--shadowGlass); }
+.d-glass--strong { background: var(--glassFillStrong); }
+.d-glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: conic-gradient(from 300deg, var(--glassRim), transparent 22%, var(--glassRim) 50%, transparent 74%, var(--glassRim)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.d-arrive { animation: d-arrive var(--dur-slow) var(--ease-spring) both; }
+.d-behind { position: absolute; inset: 0; padding: var(--s16) var(--s20); font-size: 15px; line-height: 23px; color: var(--textSecondary); overflow: hidden; }
+
+/* Bouton : pilule sans contour. */
+.d-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--control-height); padding: 0 16px; border: 0; border-radius: var(--pill); background: var(--actionSecondary); color: var(--textPrimary); font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: default; transition: filter var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.d-btn svg { width: 13px; height: 13px; flex: none; }
+.d-btn:hover { filter: brightness(.97); }
+.d-btn:active { transform: scale(.95); }
+.d-btn:focus-visible, .d-iconbtn:focus-visible, .d-check:focus-visible, .d-nav:focus-visible { outline: var(--border-focus) solid var(--focusRing); outline-offset: 1px; }
+.d-btn--primary { background: var(--actionPrimary); color: var(--actionOnPrimary); font-weight: 600; }
+.d-btn--primary:hover { filter: none; background: var(--actionPrimaryHover); }
+.d-btn--primary:active { background: var(--actionPrimaryPressed); }
+.d-btn--compact { height: var(--control-compact); padding: 0 12px; font-size: 12px; line-height: 16px; }
+.d-btn:disabled { transform: none; filter: none; background: var(--actionDisabled); color: var(--textDisabled); }
+.d-btn--full { display: flex; width: 100%; }
+
+/* Bouton d'icône de la barre d'outils : rond de verre de 36. */
+.d-iconbtn { box-sizing: border-box; flex: none; width: var(--control-height); height: var(--control-height); display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: var(--pill); color: var(--textPrimary); cursor: default; transition: transform var(--dur-instant) var(--ease-out), filter var(--dur-fast) var(--ease-out); }
+.d-iconbtn:active { transform: scale(.95); }
+.d-iconbtn:disabled { transform: none; color: var(--textDisabled); }
+.d-iconbtn svg { width: 17px; height: 17px; }
+.d-iconbtn--plain { width: 32px; height: 32px; background: transparent; }
+.d-iconbtn--plain:hover { background: var(--surfaceHover); }
+.d-iconbtn--send { width: 34px; height: 34px; background: var(--actionSecondary); }
+.d-iconbtn--send.is-ready { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+
+.d-stepper { display: inline-flex; border-radius: var(--pill); background: var(--actionSecondary); }
+.d-stepper .d-btn { background: transparent; width: 36px; padding: 0; font-size: 15px; }
+.d-stepper .d-btn + .d-btn { box-shadow: -1px 0 0 -0.5px var(--borderDefault); }
+
+/* Sélecteur : piste en pilule, segment choisi qui glisse et s'étire. */
+.d-seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: var(--pill); background: var(--bgSunken); }
+.d-seg.d-glass { padding: 4px; background: var(--glassFill); }
+.d-seg__thumb { position: absolute; top: 2px; bottom: 2px; left: 0; width: 0; transition: transform var(--dur-base) var(--ease-in-out), width var(--dur-base) var(--ease-in-out); }
+.d-seg.d-glass .d-seg__thumb { top: 4px; bottom: 4px; }
+.d-seg__thumb::before { content: ""; display: block; height: 100%; border-radius: var(--pill); background: var(--surfaceThumb); box-shadow: var(--shadowControl); }
+.d-seg__thumb.is-stretching::before { animation: d-stretch 300ms var(--ease-spring); }
+.d-seg__opt { position: relative; min-width: 84px; height: var(--segment-height); padding: 0 var(--s12); border: 0; background: transparent; color: var(--textPrimary); font: 400 13px/26px var(--font-sans); cursor: default; white-space: nowrap; }
+.d-seg__opt[aria-pressed="true"] { font-weight: 600; }
+
+/* Champ et recherche. */
+.d-field { box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: var(--sm); border: var(--border-hairline) solid var(--borderControl); background: var(--bgCanvas); color: var(--textPrimary); font: 400 13px/18px var(--font-sans); outline: none; min-width: 0; }
+.d-field::placeholder, .d-capture__input::placeholder { color: var(--textSecondary); opacity: 1; }
+.d-field:focus, .d-field.is-focused { outline: var(--border-focus) solid var(--focusRing); outline-offset: -1px; border-color: transparent; }
+.d-search { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; width: 210px; height: var(--control-height); padding: 0 14px 0 12px; border: 0; border-radius: var(--pill); color: var(--textPrimary); font: 400 13px/18px var(--font-sans); text-align: left; }
+.d-search svg { width: 16px; height: 16px; flex: none; }
+.d-search span { flex: 1; color: var(--textSecondary); }
+.d-search kbd { font: 400 12px/16px var(--font-sans); color: var(--textSecondary); }
+
+/* Groupe : carte de contenu, aplat sans contour ni ombre. */
+.d-card { box-sizing: border-box; padding: 12px 16px 14px; border-radius: var(--lg); background: var(--surfaceDefault); }
+.d-card--rows { padding: 12px 8px 8px; }
+.d-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 30px; }
+.d-card--rows .d-card__head { padding: 0 8px 8px; }
+.d-card__head h2 span { font-size: 13px; font-weight: 400; color: var(--textSecondary); }
+.d-hairline { height: 1px; background: var(--borderSubtle); border: 0; margin: 0; }
+.d-eyebrow { font: 600 12px/16px var(--font-sans); color: var(--textSecondary); }
+
+/* Chiffres clés. */
+.d-metrics { display: flex; flex-wrap: wrap; gap: 8px 0; padding: 12px 0; border-radius: var(--lg); background: var(--surfaceDefault); }
+.d-metric { flex: 1 1 100px; padding: 2px 20px; }
+.d-metric + .d-metric { box-shadow: inset 1px 0 0 var(--borderSubtle); }
+.d-metric__label { font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-metric__value { margin-top: 2px; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.015em; }
+.d-metric--risk .d-metric__value { color: var(--stateRiskText); }
+
+/* Case à cocher : ronde. */
+.d-check { position: relative; box-sizing: border-box; width: var(--checkbox-size); height: var(--checkbox-size); flex: none; display: inline-grid; place-items: center; border-radius: 50%; border: var(--border-checkbox) solid var(--borderControl); background: transparent; color: transparent; padding: 0; cursor: default; transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.d-check > svg { width: 13px; height: 13px; }
+.d-check > svg path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.d-check[aria-checked="true"] { border-color: transparent; background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-check.is-popping { animation: d-pop var(--dur-base) var(--ease-spring); }
+.d-check.is-popping > svg path { animation: d-draw var(--dur-base) var(--ease-in-out) both; }
+.d-check:disabled { background: var(--actionDisabled); border-color: var(--borderSubtle); }
+
+/* Puces : du texte et une icône, sans fond. Seule la puce reconnue pendant la saisie a une teinte. */
+.d-chip, .d-info, .d-tag, .d-prio { display: inline-flex; align-items: center; gap: 5px; height: var(--chip-height); font: 400 12px/16px var(--font-sans); color: var(--textSecondary); white-space: nowrap; }
+.d-chip { font-weight: 600; }
+.d-chip svg, .d-info svg, .d-tag svg { width: 14px; height: 14px; flex: none; }
+.d-chip--strong { color: var(--textPrimary); }
+.d-chip--risk, .d-info--alert { color: var(--stateRiskText); }
+.d-info--next { color: var(--stateActiveText); }
+.d-chip--found { height: 24px; padding: 0 10px; border-radius: var(--pill); background: var(--stateActiveTint); color: var(--stateActiveText); }
+.is-popping.d-chip { animation: d-arrive var(--dur-slow) var(--ease-spring); }
+
+/* Barre latérale : verre, posée à 8 du bord de la fenêtre. */
+.d-sidebar { box-sizing: border-box; width: var(--sidebar-width); padding: 52px 10px 12px; border-radius: var(--radius-sidebar); background: var(--sidebarFill); display: flex; flex-direction: column; gap: 1px; }
+.d-sidebar__title { margin: 16px 0 4px; padding: 0 10px; font: 600 11px/14px var(--font-sans); color: var(--textSecondary); }
+.d-lights { position: absolute; left: 16px; top: 15px; display: flex; gap: 9px; }
+.d-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+.d-nav { box-sizing: border-box; display: flex; align-items: center; gap: 9px; height: var(--nav-height); padding: 0 10px; border: 0; border-radius: var(--sm); background: transparent; color: var(--textPrimary); font: 400 13px/18px var(--font-sans); text-align: left; text-decoration: none; cursor: default; }
+.d-nav:hover { background: var(--surfaceHover); }
+.d-nav.is-selected { background: var(--surfaceSelected); color: var(--stateActiveText); font-weight: 600; }
+.d-nav.is-drop { box-shadow: inset 0 0 0 var(--border-focus) var(--focusRing); }
+.d-nav svg { width: 18px; height: 18px; flex: none; }
+.d-nav__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-nav__count { font-size: 12px; font-weight: 400; color: var(--textSecondary); }
+
+/* Barre d'outils. */
+.d-toolbar { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--toolbar-height); padding: 0 12px 0 32px; }
+.d-toolbar__title { font-size: 15px; line-height: 19px; font-weight: 700; }
+.d-toolbar__sub { font-size: 12px; line-height: 15px; color: var(--textSecondary); }
+.d-toolbar__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Barre de saisie : verre, flotte au bas de la fenêtre. */
+.d-capture { box-sizing: border-box; width: 100%; max-width: 560px; height: var(--capture-height); padding: 0 7px 0 16px; border-radius: var(--pill); display: flex; align-items: center; gap: 10px; }
+.d-capture__input { flex: 1 1 0; min-width: 0; height: 34px; padding: 0; border: 0; outline: none; background: transparent; color: var(--textPrimary); font: 400 14px/20px var(--font-sans); }
+
+/* Note : tuile dans Ma journée, ligne dans la liste. */
+.d-note { box-sizing: border-box; min-width: 0; padding: 14px 16px; border-radius: var(--lg); background: var(--surfaceDefault); color: var(--textPrimary); display: flex; flex-direction: column; gap: 4px; }
+.d-note__title { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+.d-note__body { margin: 0; font-size: 13px; line-height: 18px; }
+.d-note__meta { margin-top: auto; padding-top: 8px; font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-noterow { display: block; width: 100%; box-sizing: border-box; padding: 8px 12px; border: 0; border-radius: var(--md); background: transparent; color: var(--textPrimary); text-align: left; font: 400 12px/16px var(--font-sans); }
+.d-noterow b { display: block; font-size: 13px; line-height: 18px; font-weight: 600; }
+.d-noterow span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--textSecondary); }
+.d-noterow:hover { background: var(--surfaceHover); }
+.d-noterow.is-selected { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-noterow.is-selected span { color: var(--actionOnPrimary); }
+
+/* Blocs du calendrier et de la ligne de temps : aplats. */
+.d-block { box-sizing: border-box; padding: 5px 8px; border-radius: var(--sm); overflow: hidden; display: flex; flex-direction: column; }
+.d-block__title { font-size: 12px; line-height: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-block__time { font-size: 11px; line-height: 14px; white-space: nowrap; }
+.d-block--meeting { background: var(--meetingBg); color: var(--textPrimary); }
+.d-block--planned { background: var(--blockPlanned); color: var(--blockPlannedText); }
+.d-block--next { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-block--past { background: var(--stateDone); color: var(--stateOnDone); }
+.d-block--free { border: var(--border-checkbox) dashed var(--stateWaiting); color: var(--textSecondary); }
+.d-block.is-open { outline: var(--border-focus) solid var(--focusRing); outline-offset: 1px; }
+
+/* Ligne de temps de la journée : trois rangs, heures en colonnes. */
+.d-timeline { display: flex; margin-top: 10px; }
+.d-timeline__names { flex: none; width: 84px; padding-top: 22px; display: grid; grid-template-rows: 44px 44px 30px; align-items: center; font-size: 12px; color: var(--textSecondary); }
+.d-timeline__grid { position: relative; flex: 1; min-width: 0; }
+.d-timeline__hours { height: 22px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; font-size: 11px; line-height: 14px; color: var(--textSecondary); }
+.d-timeline__lines { position: absolute; inset: 22px 0 0; background: repeating-linear-gradient(to right, var(--borderSubtle) 0 1px, transparent 1px 10%); }
+.d-timeline__row { position: relative; height: 44px; box-sizing: border-box; border-top: 1px solid var(--borderSubtle); }
+.d-timeline__row--pomo { height: 30px; }
+.d-timeline__row .d-block { position: absolute; top: 4px; height: 35px; padding: 2px 6px; justify-content: center; }
+.d-pomo { position: absolute; top: 11px; height: 8px; border-radius: 4px; background: var(--pomodoroFocus); }
+.d-now { position: absolute; top: 18px; bottom: 0; width: 0; }
+.d-now::before { content: ""; position: absolute; left: -4px; top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.d-now::after { content: ""; position: absolute; left: -0.75px; top: 6px; bottom: 0; width: 1.5px; background: var(--accent); }
+
+/* Anneau du minuteur. */
+.d-ring { position: relative; display: inline-block; flex: none; }
+.d-ring > svg { display: block; transform: rotate(-90deg); overflow: visible; }
+.d-ring__track { fill: none; stroke: var(--pomodoroTrack); }
+.d-ring__fill { fill: none; stroke: var(--pomodoroFocus); stroke-linecap: round; transition: stroke-dashoffset var(--dur-celebrate) var(--ease-out), stroke var(--dur-slow) var(--ease-out); }
+.d-ring--break .d-ring__fill { stroke: var(--pomodoroBreak); }
+.d-ring--paused .d-ring__fill { stroke: var(--pomodoroPaused); }
+.d-ring__center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.d-ring__time { font-size: 38px; line-height: 44px; font-weight: 300; letter-spacing: -0.025em; }
+
+/* Éclat : huit pétales braise, réservé aux réussites. */
+.d-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.d-burst i { position: absolute; left: -2.5px; top: -5px; width: 5px; height: 10px; border-radius: 50%; background: var(--accent); opacity: 0; }
+.d-burst--big i { left: -4px; top: -10px; width: 8px; height: 20px; }
+.d-burst i:nth-child(even) { background: color-mix(in srgb, var(--accent) 62%, white); }
+.d-burst.is-on i { animation: d-petal var(--dur-celebrate) var(--ease-out) both; }
+
+/* Barre de progression. */
+.d-bar { height: 5px; border-radius: 3px; background: var(--pomodoroTrack); overflow: hidden; }
+.d-bar__fill { height: 100%; border-radius: 3px; background: var(--stateActive); transition: width var(--dur-slow) var(--ease-out); }
+
+/* Encadré. */
+.d-notice { box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: var(--row-height); padding: 10px 16px; border-radius: var(--lg); background: var(--surfaceDefault); animation: d-fade-in var(--dur-base) var(--ease-out); }
+.d-notice svg { width: 18px; height: 18px; flex: none; color: var(--textSecondary); }
+.d-notice--error, .d-notice--error svg { color: var(--stateRiskText); }
+
+/* Ligne de tâche. */
+.d-task { box-sizing: border-box; display: flex; align-items: center; gap: var(--s12); min-height: var(--row-height); padding: 0 10px; border-radius: var(--md); color: var(--textPrimary); }
+.d-task:hover, .d-task.is-hover { background: var(--surfaceHover); }
+.d-task__text { flex: 1 1 0; min-width: 0; }
+.d-task__title { font-size: 13px; line-height: 18px; font-weight: 500; background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1px; transition: background-size var(--dur-base) var(--ease-in-out), color var(--dur-base) var(--ease-out); }
+.d-task__meta { display: block; font-size: 12px; line-height: 15px; color: var(--textSecondary); }
+.d-task__col { flex: none; font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-task__when { flex: none; min-width: 48px; text-align: right; font-size: 13px; line-height: 18px; }
+.d-task--step { padding-left: calc(10px + var(--step-indent)); }
+.d-task--done .d-task__title { color: var(--textSecondary); background-size: 100% 1px; }
+.d-task--done .d-task__when { color: var(--textSecondary); }
+.d-task--next .d-task__when { color: var(--stateActiveText); }
+.d-task--late .d-task__when { color: var(--stateRiskText); }
+.d-task.is-selected { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-task.is-selected .d-task__meta, .d-task.is-selected .d-task__col, .d-task.is-selected .d-task__when { color: var(--actionOnPrimary); }
+.d-task.is-selected .d-check { border-color: var(--actionOnPrimary); }
+
+/* Courbe et carte des créneaux. */
+.d-chart { position: relative; margin-left: 40px; height: 150px; }
+.d-chart__grid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.d-chart__grid i { position: relative; height: 1px; background: var(--borderSubtle); }
+.d-chart__grid i span { position: absolute; right: calc(100% + 10px); top: -7px; font: 400 11px/14px var(--font-sans); color: var(--textSecondary); white-space: nowrap; }
+.d-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.d-chart__line { fill: none; stroke: var(--stateActive); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.d-chart__area { fill: var(--stateActive); fill-opacity: .1; }
+.d-chart__dot { position: absolute; width: 12px; height: 12px; margin: -6px; box-sizing: border-box; border: 2.5px solid var(--surfaceDefault); border-radius: 50%; background: var(--stateActive); }
+.d-chart__tip { position: absolute; height: 26px; padding: 0 12px; border-radius: var(--pill); font: 600 12px/26px var(--font-sans); white-space: nowrap; transform: translate(-50%, calc(-100% - 14px)); }
+.d-heat { display: grid; gap: 3px; }
+.d-heat__row { display: grid; grid-template-columns: 30px repeat(10, 1fr); gap: 3px; font-size: 11px; line-height: 26px; color: var(--textSecondary); }
+.d-heat__row i { height: 26px; border-radius: var(--xs); }
+
+/* Fenêtre et fond d'écran des maquettes. */
+.d-wall { background: radial-gradient(60% 70% at 12% 8%, var(--wallA), transparent), radial-gradient(55% 65% at 92% 30%, var(--wallB), transparent), var(--wallC); --wallA: color-mix(in srgb, var(--bgCanvas) 80%, #8fa3bd); --wallB: color-mix(in srgb, var(--bgCanvas) 60%, #7d92ad); --wallC: color-mix(in srgb, var(--bgCanvas) 72%, #8596ab); }
+.d-window { position: relative; overflow: hidden; border-radius: var(--radius-window); background: var(--bgCanvas); box-shadow: var(--shadowWindow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .d-btn, .d-iconbtn { transform: none !important; }
+  .d-check.is-popping, .d-chip.is-popping, .d-arrive { animation: d-fade-in var(--dur-fast) linear; }
+  .d-check.is-popping > svg path, .d-burst.is-on i, .d-seg__thumb.is-stretching::before { animation: none; }
+  .d-ring__fill, .d-seg__thumb { transition: none; }
+}

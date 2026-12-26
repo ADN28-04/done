@@ -4,13 +4,13 @@ App macOS personnelle qui réunit une liste de tâches et un minuteur Pomodoro. 
 
 Tout reste sur le Mac : pas de compte, pas de synchro, pas de service tiers.
 
-Le cadrage est dans `docs/` : `vision.md` (le problème), `spec.md` (fonctionnalités, écrans, données) et `questions.md` (ce qui reste ouvert). Le design est décrit dans `design-system.md` (v7 « Mymind »), avec sa référence dans `docs/design/mymind/` et les versions précédentes dans `docs/design/` (dont la v6 « Jardin » dans `docs/design/jardin/`).
+Le cadrage est dans `docs/` : `vision.md` (le problème), `spec.md` (fonctionnalités, écrans, données) et `questions.md` (ce qui reste ouvert). Le design est décrit dans `design-system.md` (v8 « macOS natif », mise en place étape par étape), avec sa référence dans `docs/design/macos/` et les versions précédentes dans `docs/design/` (la v7 dans `mymind/`, la v6 dans `jardin/`).
 
 Pour faire évoluer l'app : `docs/guide-du-projet.md` (méthode, recettes, pièges connus), `docs/dependances.md` (frameworks, fichiers de données, réglages, connecteur), `docs/ia-locale.md` (maintenance avec une IA qui tourne sur le Mac). `AGENTS.md`, à la racine, est le point d'entrée de toute IA de code ; `CLAUDE.md` porte les règles d'architecture.
 
 ## Lancer l'app
 
-Il faut un Mac sous macOS 14 ou plus récent, et Xcode 16 ou plus récent.
+Il faut un Mac sous macOS 14 ou plus récent, et Xcode 26 ou plus récent.
 
 1. Ouvrir `Done.xcodeproj` dans Xcode.
 2. Dans la cible **Done**, onglet **Signing & Capabilities**, choisir son équipe (un Apple ID gratuit, « Personal Team », suffit). Sans équipe, Xcode signe en local, ce qui marche aussi, mais macOS peut bloquer les notifications.
@@ -106,8 +106,8 @@ Done/
   Data/       modèles SwiftData (plan du jour, sessions, interruptions)
   Services/   fichiers des tâches et des notes, connecteur Claude, notifications, « Ne pas déranger », Rappels, appels AppKit
   State/      AppModel (tâches, réunions, plan) et FocusEngine (minuteur)
-  Views/      écrans SwiftUI (Ma journée dans HomeView), Theme.swift pour les tokens, le mouvement et les composants du design system v7 « Mymind », HomeComponents.swift pour le rail, la salutation, la recherche et la barre de saisie
-  Fonts/      Newsreader pour les titres, Nunito Sans pour le reste, Courier Prime pour les notes en mosaïque, Oswald pour les chiffres du minuteur (licences OFL dans docs/fonts/)
+  Views/      écrans SwiftUI (Ma journée dans HomeView), Theme.swift pour les tokens, le mouvement et les composants du design system v8 « macOS natif », HomeComponents.swift pour le rail, la salutation, la recherche et la barre de saisie
+  Fonts/      Oswald pour les chiffres du minuteur (licence OFL dans docs/fonts/) ; le reste est la police du système
   Assets.xcassets/  icône de l'app, couleur d'accent et glyphe de la barre de menus
 Tests/
   DoneCoreTests/    tests de la logique pure, lancés par `swift test` (Package.swift compile Done/Core seul)

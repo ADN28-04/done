@@ -161,7 +161,7 @@ struct MeetingSheet: View {
                                     .labelsHidden()
                             } else {
                                 Text("Sans fin")
-                                    .doneText(.callout)
+                                    .doneText(.body)
                                     .foregroundStyle(DoneColor.textSecondary)
                             }
                         }

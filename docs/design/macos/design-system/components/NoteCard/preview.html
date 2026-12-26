@@ -1,0 +1,11 @@
+<!-- @dsCard group="Notes" height=370 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>NoteCard</title></head>
+<body class="d-preview">
+<style>.nr{max-width:312px}</style><section aria-label="Notes récentes" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px"><article class="d-note"><h3 class="d-note__title">Point hebdo</h3><p class="d-note__body">Trois sujets : stock d'hiver, délais de livraison, page d'accueil.</p><div class="d-note__meta">Réunion, auj. 10:00</div></article><article class="d-note"><h3 class="d-note__title">Une seule étiquette par saison</h3><p class="d-note__body">Fini les doublons « Hiver » et « Saison hiver ».</p><div class="d-note__meta">Décision, hier</div></article><article class="d-note"><h3 class="d-note__title">Lundi 4 janvier</h3><p class="d-note__body">Bonne journée, cinq pomodoros au total.</p><div class="d-note__meta">Journal, hier 18:05</div></article><article class="d-note"><h3 class="d-note__title">Tailles d'images</h3><p class="d-note__body">Carré, fond clair, 200 Ko au plus par photo.</p><div class="d-note__meta">Référence, sam. 2 janv.</div></article></section><div class="nr d-col" style="gap:2px;margin-top:20px"><button class="d-noterow is-selected"><b>Point hebdo</b><span>10:00 &nbsp;Vingt minutes de plus que prévu, surtout à cause des délais</span><span>Réunion, Boutique</span></button><button class="d-noterow"><b>Une seule étiquette par saison</b><span>16:40 &nbsp;On arrête les doublons « Hiver » et « Saison hiver »</span><span>Décision, Boutique</span></button></div>
+<script>
+document.querySelectorAll('.d-noterow').forEach(function (r, i, t) { r.onclick = function () { t.forEach(function (x) { x.classList.toggle('is-selected', x === r); }); }; });
+</script>
+</body>
+</html>

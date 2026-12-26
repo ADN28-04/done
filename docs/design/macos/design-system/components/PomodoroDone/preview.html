@@ -1,0 +1,17 @@
+<!-- @dsCard group="Pomodoro" height=356 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>PomodoroDone</title></head>
+<body class="d-preview">
+<div style="position:relative;height:324px;border-radius:16px;overflow:hidden;background:var(--surfaceDefault);"><div class="d-behind" aria-hidden="true">Trois sujets : stock d'hiver, délais de livraison, page d'accueil. Le transporteur confirme ses nouveaux horaires cet après-midi, à 14:00. Deux références à recommander avant vendredi. Les fins de série quittent la page d'accueil. On applique la règle dès aujourd'hui, étiquette par étiquette, en commençant par les produits les plus vus de la semaine. Trois sujets : stock d'hiver, délais de livraison, page d'accueil. Le transporteur confirme ses nouveaux horaires cet après-midi, à 14:00. Deux références à recommander avant vendredi. Les fins de série quittent la page d'accueil. On applique la règle dès aujourd'hui, étiquette par étiquette, en commençant par les produits les plus vus de la semaine. </div><div style="position:absolute;inset:0;display:grid;place-items:center"><div class="d-glass d-glass--strong d-arrive" id="fin" role="dialog" aria-label="Pomodoro terminé" style="box-sizing:border-box;width:300px;padding:26px 18px 18px;border-radius:var(--radius-sheet);text-align:center"><div style="position:relative;width:64px;height:64px;margin:0 auto"><div class="d-ring" style="width:64px;height:64px"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle class="d-ring__track" cx="32.0" cy="32.0" r="28" stroke-width="4.5"/><circle class="d-ring__fill" cx="32.0" cy="32.0" r="28" stroke-width="4.5" stroke-dasharray="175.9" stroke-dashoffset="0.0"/></svg><div class="d-ring__center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--textPrimary)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="tr" pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500" style="stroke-dasharray:1"/></svg></div></div><span class="d-burst d-burst--big" style="--d:84px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></div><h2 class="d-displayM" style="margin-top:14px">Pomodoro terminé</h2><p style="margin:4px 0 0;text-wrap:balance">50 min sur « Créer l'étiquette Saison hiver »</p><div class="d-col" style="margin-top:18px"><button class="d-btn d-btn--primary d-btn--full">Faire une pause de 5 min</button><button class="d-btn d-btn--full">Cocher la tâche</button></div></div></div><button class="d-btn d-btn--compact" id="re" style="position:absolute;left:14px;bottom:14px">Rejouer</button></div>
+<script>
+var fin = document.getElementById('fin'), tr = document.getElementById('tr'), ec = fin.querySelector('.d-burst');
+function jouer() {
+  fin.classList.remove('d-arrive'); ec.classList.remove('is-on'); tr.style.animation = 'none'; void fin.offsetWidth;
+  fin.classList.add('d-arrive'); tr.style.animation = 'd-draw 260ms cubic-bezier(0.65, 0, 0.35, 1) 260ms both';
+  setTimeout(function () { ec.classList.add('is-on'); }, 300);
+}
+document.getElementById('re').onclick = jouer; jouer();
+</script>
+</body>
+</html>

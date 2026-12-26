@@ -1,0 +1,24 @@
+<!-- @dsCard group="Actions" height=144 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Segmented</title></head>
+<body class="d-preview">
+<div class="d-col" style="gap:14px">
+<div class="d-row">
+  <div class="d-seg" role="group" aria-label="Jour affiché"><span class="d-seg__thumb" aria-hidden="true"></span><button class="d-seg__opt" aria-pressed="false">Hier</button><button class="d-seg__opt" aria-pressed="true">Aujourd'hui</button><button class="d-seg__opt" aria-pressed="false">Demain</button></div>
+  <div class="d-seg" role="group" aria-label="Liste affichée"><span class="d-seg__thumb" aria-hidden="true"></span><button class="d-seg__opt" aria-pressed="true">Plan du jour</button><button class="d-seg__opt" aria-pressed="false">Inbox</button></div>
+</div>
+<div class="d-card" style="padding:14px;width:fit-content"><div class="d-seg d-glass" role="group" aria-label="Vue du calendrier"><span class="d-seg__thumb" aria-hidden="true"></span><button class="d-seg__opt" aria-pressed="false">Jour</button><button class="d-seg__opt" aria-pressed="true">Semaine</button><button class="d-seg__opt" aria-pressed="false">Mois</button></div></div>
+</div>
+<script>
+document.querySelectorAll('.d-seg').forEach(function (seg) {
+  var th = seg.querySelector('.d-seg__thumb'), os = seg.querySelectorAll('.d-seg__opt');
+  function pose(o) { th.style.width = o.offsetWidth + 'px'; th.style.transform = 'translateX(' + o.offsetLeft + 'px)'; }
+  os.forEach(function (o) {
+    if (o.getAttribute('aria-pressed') === 'true') { th.style.transition = 'none'; pose(o); void th.offsetWidth; th.style.transition = ''; }
+    o.addEventListener('click', function () { os.forEach(function (x) { x.setAttribute('aria-pressed', x === o ? 'true' : 'false'); }); th.classList.remove('is-stretching'); void th.offsetWidth; th.classList.add('is-stretching'); pose(o); });
+  });
+});
+</script>
+</body>
+</html>

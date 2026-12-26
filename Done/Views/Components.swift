@@ -307,7 +307,7 @@ struct TaskPickerView: View {
                 }
                 .padding(6)
             }
-            .doneCard(radius: DoneRadius.md, flat: true)
+            .doneCard(radius: DoneRadius.md)
             HStack {
                 Spacer()
                 Button("Annuler") { dismiss() }

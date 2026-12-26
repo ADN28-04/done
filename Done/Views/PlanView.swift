@@ -107,7 +107,7 @@ struct PlanView: View {
                         .doneText(.title)
                         .foregroundStyle(DoneColor.textPrimary)
                     Text(model.index.all.isEmpty ? "Ajoute-les dans l'Inbox, ou avec ⌘N." : "Les tâches P1 et P2 et celles qui arrivent à échéance sont déjà dans le plan. Les autres sont dans « Chercher une autre tâche ».")
-                        .doneText(.callout)
+                        .doneText(.body)
                         .foregroundStyle(DoneColor.textSecondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 280)
@@ -283,7 +283,7 @@ struct PlanView: View {
         HStack(spacing: DoneSpace.s12) {
             NumberTile(position: position, isFilled: false)
             Text("Emplacement libre : ajoute une \(position == 1 ? "1re" : "\(position)e") tâche depuis la liste")
-                .doneText(.callout)
+                .doneText(.body)
                 .foregroundStyle(DoneColor.textSecondary)
             Spacer(minLength: 0)
         }
@@ -352,9 +352,9 @@ struct NumberTile: View {
         let shape = RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
         Text("\(position)")
             .font(.sans(13, .semibold).monospacedDigit())
-            .foregroundStyle(isFilled ? DoneColor.stateOnActive : DoneColor.textSecondary)
+            .foregroundStyle(isFilled ? DoneColor.actionOnPrimary : DoneColor.textSecondary)
             .frame(width: 24, height: 24)
-            .background(isFilled ? DoneColor.stateActive : Color.clear, in: shape)
+            .background(isFilled ? DoneColor.actionPrimary : Color.clear, in: shape)
             .overlay {
                 if !isFilled {
                     shape.strokeBorder(DoneColor.borderDefault, lineWidth: 1)

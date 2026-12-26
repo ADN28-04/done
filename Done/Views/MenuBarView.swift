@@ -64,7 +64,7 @@ private struct MiniRing: View {
 }
 
 /// Panneau ouvert au clic sur l'icône (maquette validée : `docs/design/mymind/maquettes/panneau-barre-de-menus.html`).
-/// 320 de large, sur la toile et deux halos discrets. La date ; la capture en pilule ; une carte qui dit
+/// 320 de large, sur bgCanvas. La date ; la capture en pilule ; une carte qui dit
 /// quoi faire maintenant (prochaine action ou bloc en cours, session, pause, fin de pomodoro) ; la
 /// journée en une ligne ; Ouvrir Done et Quitter.
 struct MenuBarView: View {
@@ -98,7 +98,7 @@ struct MenuBarView: View {
         }
         .frame(width: 320)
         .foregroundStyle(DoneColor.textPrimary)
-        .background(PanelCanvas())
+        .background(DoneColor.bgCanvas)
         .onAppear { captureFocused = true }
         .onDisappear { addedTo = nil }
     }
@@ -112,7 +112,7 @@ struct MenuBarView: View {
         return HStack(spacing: DoneSpace.s6) {
             Image(systemName: "sun.max")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DoneColor.accent)
+                .foregroundStyle(DoneColor.textSecondary)
             Text("\(capitalized) · semaine \(week)")
                 .font(.sans(12, .semibold))
                 .foregroundStyle(DoneColor.textSecondary)
@@ -149,8 +149,6 @@ struct MenuBarView: View {
                 Capsule(style: .continuous)
                     .strokeBorder(captureFocused ? DoneColor.focusRing : DoneColor.borderSubtle, lineWidth: captureFocused ? 2 : 1)
             )
-            .shadow(color: DoneColor.shadowCard, radius: 15, y: 10)
-            .shadow(color: DoneColor.shadowCardNear, radius: 1, y: 1)
             QuickEntryHint(entry: QuickEntry.parse(title))
                 .padding(.leading, 14)
             HStack(spacing: DoneSpace.s8) {
@@ -165,7 +163,7 @@ struct MenuBarView: View {
                         }
                     } label: {
                         Text("Dans : \(model.projectName(projectID))")
-                            .font(.done(.callout))
+                            .font(.done(.body))
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
@@ -391,10 +389,10 @@ struct MenuBarView: View {
         return "En pause"
     }
 
-    /// Pause : fond cobalt pâle, le minuteur en cobalt, ce qui vient ensuite, et « Passer la pause »
+    /// Pause : le minuteur en bleu, ce qui vient ensuite, et « Passer la pause »
     /// quand elle n'est pas obligatoire.
     private func breakCard(now: Date) -> some View {
-        PanelCard(fill: DoneColor.pomodoroBreakBg) {
+        PanelCard {
             Eyebrow(text: engine.breakIsMandatory ? "Pause avant la tâche suivante" : "Pause")
             FocusTimer(
                 remaining: engine.breakRemaining,
@@ -564,13 +562,12 @@ struct MenuBarView: View {
     }
 }
 
-/// Carte du panneau : comme une carte widget, en plus serré (rayon md, marges 16 × 14).
+/// Carte du panneau : un groupe surfaceDefault sur la toile, sans contour ni ombre (rayon lg, marges 16 × 14).
 private struct PanelCard<Content: View>: View {
-    var fill: Color = DoneColor.surfaceDefault
     @ViewBuilder let content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: DoneRadius.lg, style: .continuous)
         VStack(alignment: .leading, spacing: 10) {
             content
         }
@@ -578,14 +575,11 @@ private struct PanelCard<Content: View>: View {
         .padding(.top, 14)
         .padding(.bottom, DoneSpace.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(fill, in: shape)
-        .overlay(shape.strokeBorder(DoneColor.borderSubtle, lineWidth: 1))
-        .shadow(color: DoneColor.shadowCard, radius: 15, y: 10)
-        .shadow(color: DoneColor.shadowCardNear, radius: 1, y: 1)
+        .background(DoneColor.surfaceDefault, in: shape)
     }
 }
 
-/// Puce de 22 à côté de l'en-tête : la position dans le plan (braise) ou la fin du bloc (cobalt).
+/// Puce de 22 à côté de l'en-tête : la position dans le plan (braise) ou la fin du bloc (bleu).
 private struct PanelChip: View {
     enum Tone {
         case accent, info
@@ -650,29 +644,6 @@ private struct SendButtonStyle: ButtonStyle {
                 in: Circle()
             )
             .contentShape(Circle())
-            .donePress(configuration.isPressed, scale: 0.94)
-    }
-}
-
-/// Fond du panneau : la toile, avec les deux halos de la fenêtre en plus petit et plus discrets.
-private struct PanelCanvas: View {
-    var body: some View {
-        ZStack {
-            DoneColor.bgCanvas
-            RadialGradient(
-                colors: [DoneColor.haloWarm.opacity(0.75), DoneColor.haloWarm.opacity(0)],
-                center: UnitPoint(x: 1.03, y: -0.04),
-                startRadius: 0,
-                endRadius: 130
-            )
-            RadialGradient(
-                colors: [DoneColor.haloPink.opacity(0.7), DoneColor.haloPink.opacity(0)],
-                center: UnitPoint(x: -0.03, y: 1.06),
-                startRadius: 0,
-                endRadius: 140
-            )
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+            .donePress(configuration.isPressed)
     }
 }

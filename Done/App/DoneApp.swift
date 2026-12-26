@@ -58,7 +58,7 @@ struct DoneApp: App {
                 .environment(engine)
                 .font(.done(.body))
                 .foregroundStyle(DoneColor.textPrimary)
-                .tint(DoneColor.stateActive)
+                .tint(DoneColor.actionPrimary)
                 .frame(minWidth: 1100, minHeight: 680)
         }
         .modelContainer(container)
@@ -72,7 +72,7 @@ struct DoneApp: App {
                 .environment(engine)
                 .font(.done(.body))
                 .foregroundStyle(DoneColor.textPrimary)
-                .tint(DoneColor.stateActive)
+                .tint(DoneColor.actionPrimary)
                 // Pomodoros et focus du jour, sur la ligne « Aujourd'hui ».
                 .modelContainer(container)
         } label: {

@@ -29,7 +29,7 @@ struct WorkBlockSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, DoneSpace.s8)
                 Text(details(task))
-                    .doneText(.callout)
+                    .doneText(.body)
                     .foregroundStyle(DoneColor.textSecondary)
                     .padding(.top, DoneSpace.s4)
                 HStack(alignment: .top, spacing: DoneSpace.s20) {

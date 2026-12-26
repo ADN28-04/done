@@ -73,7 +73,7 @@ struct NotesView: View {
                     }
                 } label: {
                     Text("Type : \(filter?.plural.lowercased() ?? "tous")")
-                        .font(.done(.callout))
+                        .font(.done(.body))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -86,7 +86,7 @@ struct NotesView: View {
                 ScrollView {
                     if filtered.isEmpty && !(filter == nil && query.isEmpty) {
                         Text("Aucune note ne correspond.")
-                            .doneText(.callout)
+                            .doneText(.body)
                             .foregroundStyle(DoneColor.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -151,9 +151,8 @@ struct MasonryLayout: Layout {
     }
 }
 
-/// Carte de note de la mosaïque : étiquette du type en pilule, titre en serif, extrait sur trois lignes
-/// et jusqu'à trois cases, cliquables. Teinte de carte selon le type ; le journal et les notes simples
-/// montrent leur texte en noteMono, comme un brouillon. Rayon md, marges 16 × 14.
+/// Carte de note de la mosaïque : étiquette du type, titre en bodyStrong, extrait sur trois lignes et
+/// jusqu'à trois cases, cliquables. Pas de couleur par type. Rayon lg, marges 16 × 14.
 struct NoteCard: View {
     let note: Note
     let open: () -> Void
@@ -170,22 +169,21 @@ struct NoteCard: View {
     private var book: NoteBook { NoteBook.shared }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: DoneRadius.lg, style: .continuous)
         let blocks = MarkdownBlocks.parse(note.body)
         let todos = Array(blocks.compactMap(Self.todo).prefix(3))
         let excerpt = Self.excerpt(blocks)
-        let isMono = note.kind == .journal || note.kind == .note
         VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            TagPill(title: note.kind.label, color: note.kind.tagColor)
+            TagPill(title: note.kind.label)
             Text(note.title)
-                .doneText(.noteTitle)
+                .doneText(.bodyStrong)
                 .foregroundStyle(DoneColor.textPrimary)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             if !excerpt.isEmpty {
                 Text(excerpt)
-                    .doneText(isMono ? .noteMono : .callout)
-                    .foregroundStyle(isMono ? DoneColor.textPrimary : DoneColor.textSecondary)
+                    .doneText(.body)
+                    .foregroundStyle(DoneColor.textPrimary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -205,12 +203,7 @@ struct NoteCard: View {
         .padding(.horizontal, DoneSpace.s16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(note.kind.cardTint, in: shape)
-        .overlay {
-            if !note.kind.isTinted || hovered {
-                shape.strokeBorder(hovered ? DoneColor.borderDefault : DoneColor.borderSubtle, lineWidth: 1)
-            }
-        }
+        .background(hovered ? DoneColor.surfaceHover : DoneColor.surfaceDefault, in: shape)
         .contentShape(shape)
         .onTapGesture(perform: open)
         .onHover { hovered = $0 }
@@ -257,7 +250,7 @@ struct NewNoteTile: View {
     @State private var hovered = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: DoneRadius.lg, style: .continuous)
         Button(action: action) {
             Label(title, systemImage: "plus")
                 .font(.sans(13, .semibold))
@@ -270,39 +263,6 @@ struct NewNoteTile: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(DoneMotion.hover, value: hovered)
-    }
-}
-
-extension NoteKind {
-    /// Carte teintée, sans liseré ; les autres sont sur surfaceDefault avec un liseré.
-    var isTinted: Bool {
-        switch self {
-        case .note, .decision: false
-        default: true
-        }
-    }
-
-    /// Teinte de la carte de note.
-    var cardTint: Color {
-        switch self {
-        case .journal: DoneColor.cardBlush
-        case .meeting: DoneColor.cardSlate
-        case .person, .progress: DoneColor.cardSage
-        case .reference, .project: DoneColor.cardParchment
-        case .note, .decision: DoneColor.surfaceDefault
-        }
-    }
-
-    /// Couleur de l'étiquette du type (TagPill) : 4,5:1 sur la teinte de la carte.
-    var tagColor: Color {
-        switch self {
-        case .note: DoneColor.accentText
-        case .meeting: DoneColor.stateActiveText
-        case .decision: DoneColor.tagPink
-        case .journal: DoneColor.tagYellow
-        case .person, .progress: DoneColor.successText
-        case .reference, .project: DoneColor.textSecondary
-        }
     }
 }
 
@@ -323,7 +283,7 @@ struct NewNoteMenu: View {
         } label: {
             if let title {
                 Label(title, systemImage: "plus")
-                    .font(.done(.callout))
+                    .font(.done(.body))
             } else {
                 Image(systemName: "plus")
                     .font(.system(size: 13, weight: .semibold))
@@ -478,7 +438,7 @@ struct NoteDetailView: View {
             }
             TextField("Titre", text: note.title)
                 .textFieldStyle(.plain)
-                .font(.done(.displayM))
+                .font(.done(.displayL))
                 .foregroundStyle(DoneColor.textPrimary)
                 .onSubmit(saveNow)
                 .padding(.top, DoneSpace.s12)
@@ -563,7 +523,7 @@ struct NoteDetailView: View {
                 }
             }
         }
-        .doneCard(radius: DoneRadius.md, flat: true)
+        .doneCard(radius: DoneRadius.md)
     }
 
     private func taskToken(_ id: String, note: Binding<Note>) -> some View {
@@ -607,7 +567,7 @@ struct NoteDetailView: View {
                         }
                     } label: {
                         Label("Lier une note", systemImage: "link")
-                            .font(.done(.callout))
+                            .font(.done(.body))
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
@@ -688,7 +648,7 @@ struct NoteDetailView: View {
                                     openLink(title)
                                 } label: {
                                     Label("Créer « \(title) »", systemImage: "plus")
-                                        .font(.done(.callout))
+                                        .font(.done(.body))
                                 }
                                 .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
                             }
@@ -885,7 +845,7 @@ struct TaskNotesList: View {
                     }
                 }
                 .padding(DoneSpace.s6)
-                .doneCard(radius: DoneRadius.md, flat: true)
+                .doneCard(radius: DoneRadius.md)
             }
             .sheet(item: $opened) { ref in
                 NoteSheet(noteID: ref.id)

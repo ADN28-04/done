@@ -47,7 +47,7 @@ struct RootView: View {
                     }
                 if revealRail {
                     rail
-                        .shadow(color: DoneColor.shadowRaised, radius: 14, x: 4)
+                        .shadow(color: DoneColor.shadowGlass, radius: 11, x: 4)
                         .onHover { inside in
                             if !inside { revealRail = false }
                         }
@@ -196,15 +196,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            // La lumière change en dur-slow, en même temps que l'anneau de la pause arrive.
-            DoneCanvas(isOnBreak: isOnBreak, drifts: engine.phase == .idle)
-        }
-    }
-
-    /// Fond bleuté pendant la pause, sans halos : on sait dans quelle phase on est sans lire.
-    private var isOnBreak: Bool {
-        screen == .home && engine.phase == .onBreak
+        .background(DoneColor.bgCanvas)
     }
 
     /// L'écran choisi. Changer d'écran se fait en fondu léger (`DoneMotion.screen`), gardé avec

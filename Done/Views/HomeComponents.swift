@@ -1,52 +1,31 @@
 import SwiftUI
 
-// Composants de l'écran Ma journée (design system Mymind) : salutation, recherche ⌘K, barre de
+// Composants de l'écran Ma journée : salutation, recherche ⌘K, barre de
 // saisie et rail de navigation. La recherche sert déjà dans la barre du haut ; le reste prend place
 // avec l'écran Ma journée.
 
 // MARK: Salutation
 
-/// En-tête de Ma journée : la date, puis une phrase qui résume la journée, en grand. La salutation
-/// (« Bonjour Adnan, ») est en italique textSecondary, le résumé en textPrimary, en displayXL ;
-/// deux lignes au plus, 820 de large au plus.
+/// En-tête de Ma journée : une phrase qui résume la journée, en displayM, puis la date. La chose forte de
+/// l'écran est la prochaine action, pas la salutation. Deux lignes au plus, 820 de large au plus.
 struct Greeting: View {
     let date: Date
     /// « Salut Adnan, », « Un café d'abord ? » : `DayGreeting.salutation`.
     let salutation: String
     /// « trois tâches et deux réunions aujourd'hui. » : `DaySummary.sentence`.
     let summary: String
-    /// Tours du soleil de la date : un de plus à chaque ouverture de Ma journée.
-    @State private var sunTurns = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let style = DoneTextStyle.displayXL
-        VStack(alignment: .leading, spacing: DoneSpace.s12) {
-            HStack(spacing: DoneSpace.s6) {
-                Image(systemName: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(DoneColor.accent)
-                    // À l'ouverture, le soleil fait un tour lent (dur-sun-turn). Immobile avec « Réduire les animations ».
-                    .rotationEffect(.degrees(sunTurns * 360))
-                    .onAppear {
-                        guard !reduceMotion else { return }
-                        withAnimation(DoneMotion.sunTurn) { sunTurns += 1 }
-                    }
-                Text("\(Self.capitalized(Format.longDay(date))) · semaine \(Calendar(identifier: .iso8601).component(.weekOfYear, from: date))")
-                    .font(.sans(13, .semibold))
-                    .foregroundStyle(DoneColor.textSecondary)
-            }
-            (Text(salutation)
-                .font(.doneItalic(style))
-                .foregroundStyle(DoneColor.textSecondary)
-                + Text(" " + summary)
-                .font(.done(style))
-                .foregroundStyle(DoneColor.textPrimary))
-                .tracking(style.size * style.tracking)
-                .lineSpacing(max(0, style.lineHeight - style.size * 1.3))
+        VStack(alignment: .leading, spacing: DoneSpace.s4) {
+            Text(verbatim: "\(salutation) \(summary)")
+                .doneText(.displayM)
+                .foregroundStyle(DoneColor.textPrimary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 820, alignment: .leading)
+            Text("\(Self.capitalized(Format.longDay(date))) · semaine \(Calendar(identifier: .iso8601).component(.weekOfYear, from: date))")
+                .doneText(.caption)
+                .foregroundStyle(DoneColor.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -231,7 +210,7 @@ struct GlobalSearchBox: View {
         VStack(alignment: .leading, spacing: DoneSpace.s4) {
             if results.isEmpty {
                 Text("Aucun résultat")
-                    .doneText(.callout)
+                    .doneText(.body)
                     .foregroundStyle(DoneColor.textSecondary)
                     .padding(DoneSpace.s12)
             } else {
@@ -263,7 +242,7 @@ struct GlobalSearchBox: View {
         }
         .padding(DoneSpace.s8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .doneCard(radius: DoneRadius.md)
+        .doneRaised(radius: DoneRadius.popover)
     }
 
     private func group(_ title: String) -> some View {
@@ -420,8 +399,6 @@ struct CaptureBar: View {
             .frame(height: 54)
             .background(DoneColor.surfaceDefault, in: Capsule(style: .continuous))
             .overlay(Capsule(style: .continuous).strokeBorder(DoneColor.borderSubtle, lineWidth: 1))
-            .shadow(color: DoneColor.shadowCard, radius: 15, y: 10)
-            .shadow(color: DoneColor.shadowCardNear, radius: 1, y: 1)
         }
     }
 
@@ -467,7 +444,7 @@ struct CaptureBar: View {
                     in: Circle()
                 )
                 .contentShape(Circle())
-                .donePress(configuration.isPressed, scale: 0.94)
+                .donePress(configuration.isPressed)
         }
     }
 }
@@ -584,7 +561,7 @@ enum RailDestination: String, CaseIterable, Identifiable {
 /// sur bgSunken à 70 % avec flou et un trait borderSubtle à droite. En haut, sous les feux de la
 /// fenêtre, « Capturer » en braise ; puis les cinq écrans ; en bas, les Réglages et le logo, qui
 /// montre le minuteur pendant une session. L'écran affiché est plein actionPrimary, les autres sur
-/// surfaceDefault avec shadowCard. Listes porte une pastille braise : les tâches de l'Inbox à trier.
+/// surfaceDefault. Listes porte une pastille braise : les tâches de l'Inbox à trier.
 struct Rail: View {
     let selection: RailDestination?
     /// Tâches de l'Inbox à trier : la pastille de Listes, cachée à zéro.
@@ -604,7 +581,7 @@ struct Rail: View {
                 Image(systemName: "plus")
                     .font(.system(size: 19, weight: .medium))
             }
-            .buttonStyle(RailButtonStyle(fill: DoneColor.accent, foreground: DoneColor.onAccent, hasShadow: true))
+            .buttonStyle(RailButtonStyle(fill: DoneColor.accent, foreground: DoneColor.onAccent))
             .help("Capturer (⌘N)")
             .accessibilityLabel("Capturer")
             .padding(.bottom, DoneSpace.s6)
@@ -639,8 +616,7 @@ struct Rail: View {
         }
         .buttonStyle(RailButtonStyle(
             fill: isSelected ? DoneColor.actionPrimary : DoneColor.surfaceDefault,
-            foreground: isSelected ? DoneColor.actionOnPrimary : DoneColor.textPrimary,
-            hasShadow: !isSelected
+            foreground: isSelected ? DoneColor.actionOnPrimary : DoneColor.textPrimary
         ))
         .overlay(alignment: .topTrailing) {
             if destination == .lists && inboxCount > 0 {
@@ -688,7 +664,6 @@ struct Rail: View {
     private struct RailButtonStyle: ButtonStyle {
         let fill: Color
         let foreground: Color
-        let hasShadow: Bool
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
@@ -696,10 +671,8 @@ struct Rail: View {
                 .frame(width: 44, height: 44)
                 .background(fill, in: Circle())
                 .overlay(Circle().fill(DoneColor.textPrimary.opacity(configuration.isPressed ? 0.08 : 0)))
-                .shadow(color: hasShadow ? DoneColor.shadowCard : .clear, radius: 15, y: 10)
-                .shadow(color: hasShadow ? DoneColor.shadowCardNear : .clear, radius: 1, y: 1)
                 .contentShape(Circle())
-                .donePress(configuration.isPressed, scale: 0.94)
+                .donePress(configuration.isPressed)
         }
     }
 }
@@ -717,7 +690,7 @@ struct Rail: View {
     )
     .padding(36)
     .frame(width: 1000)
-    .background(DoneCanvas())
+    .background(DoneColor.bgCanvas)
 }
 
 /// La barre de saisie seule, avec son propre état, pour l'aperçu.
@@ -734,11 +707,11 @@ private struct CaptureBarPreview: View {
     CaptureBarPreview()
         .padding(36)
         .frame(width: 760)
-        .background(DoneCanvas())
+        .background(DoneColor.bgCanvas)
 }
 
 #Preview("Rail") {
     Rail(selection: .home, inboxCount: 4, onCapture: {}, onSelect: { _ in })
         .frame(height: 760)
-        .background(DoneCanvas())
+        .background(DoneColor.bgCanvas)
 }

@@ -13,10 +13,10 @@ struct SessionView: View {
             let paused = engine.phase == .paused
             VStack(spacing: 0) {
                 Text(context(current))
-                    .doneText(.callout)
+                    .doneText(.body)
                     .foregroundStyle(DoneColor.textSecondary)
                 Text(current.action.title)
-                    .doneText(.displayM)
+                    .doneText(.displayXL)
                     .foregroundStyle(DoneColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 620)
@@ -28,7 +28,7 @@ struct SessionView: View {
                 }
                 if let note = model.resumeNote(for: current.action.id) {
                     Text("Où tu en étais : \(note.text)")
-                        .doneText(.callout)
+                        .doneText(.body)
                         .foregroundStyle(DoneColor.textSecondary)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -106,7 +106,7 @@ private struct ReasonMenu: View {
             ForEach(InterruptionReason.allCases) { reason in
                 Button { onPick(reason) } label: {
                     Text(reason.label)
-                        .doneText(.callout)
+                        .doneText(.body)
                         .foregroundStyle(hovered == reason ? DoneColor.actionOnPrimary : DoneColor.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, DoneSpace.s8)
@@ -198,7 +198,7 @@ struct OutcomeView: View {
             .padding(DoneSpace.s24)
             .frame(width: 520)
             .doneRaised()
-            .doneArrive(rise: 12)
+            .doneArrive(rise: 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -212,7 +212,7 @@ struct OutcomeView: View {
                     .doneText(.displayM)
                     .foregroundStyle(DoneColor.textPrimary)
                 Text(subtitle)
-                    .doneText(.callout)
+                    .doneText(.body)
                     .foregroundStyle(DoneColor.textSecondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -507,7 +507,7 @@ struct BlockedSheet: View {
     }
 }
 
-/// Pause : fond pomodoro.breakBg (posé par RootView) et minuteur cobalt. Entre deux tâches
+/// Pause : le minuteur en bleu. Entre deux tâches
 /// principales, elle ne se passe pas.
 struct BreakView: View {
     @Environment(AppModel.self) private var model
@@ -516,7 +516,7 @@ struct BreakView: View {
     var body: some View {
         VStack(spacing: 0) {
             Eyebrow(text: engine.breakIsMandatory ? "Pause avant la tâche suivante" : "Pause")
-            // Les mêmes grands chiffres, barre cobalt.
+            // Les mêmes grands chiffres, barre bleue.
             FocusTimer(
                 remaining: engine.breakRemaining,
                 total: engine.breakDuration,
@@ -540,7 +540,7 @@ struct BreakView: View {
             }
             if engine.breakIsMandatory {
                 Text("Tu changes de tâche : la pause va jusqu'au bout.")
-                    .doneText(.callout)
+                    .doneText(.body)
                     .foregroundStyle(DoneColor.textSecondary)
                     .padding(.top, DoneSpace.s24)
             } else {

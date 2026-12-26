@@ -246,7 +246,7 @@ struct CalendarView: View {
         return HStack(spacing: DoneSpace.s4) {
             PriorityChip(priority: task.priority)
             Text(task.title)
-                .doneText(.callout)
+                .doneText(.body)
                 .lineLimit(1)
         }
         .foregroundStyle(isLate ? DoneColor.stateRiskText : DoneColor.textPrimary)

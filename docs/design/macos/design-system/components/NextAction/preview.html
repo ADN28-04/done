@@ -1,0 +1,19 @@
+<!-- @dsCard group="Ma journée" height=220 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>NextAction</title></head>
+<body class="d-preview">
+<div style="padding:8px 12px"><section aria-label="Prochaine action" style="display:flex;align-items:center;justify-content:space-between;gap:32px"><div style="flex:1;min-width:0"><div style="font-weight:600;color:var(--textSecondary)" id="sur">Prochaine action, à 11:30</div><h1 class="d-displayXL" style="margin-top:2px">Créer l'étiquette Saison hiver</h1><p class="d-callout" style="margin-top:4px">Deepwork, 50 min, dans Catalogue</p><div class="d-row" style="gap:8px;margin-top:18px" id="actes"><button class="d-btn d-btn--primary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.600c0-1.200 1.300-2 2.400-1.300l11.800 7.200c1 .6 1 2.100 0 2.700L8.400 20.700c-1.100.7-2.400-.1-2.400-1.300z"/></svg>Lancer le focus</button><button class="d-btn">Découper…</button></div></div><div class="d-ring " id="an" style="width:172px;height:172px"><svg width="172" height="172" viewBox="0 0 172 172" aria-hidden="true"><circle class="d-ring__track" cx="86.0" cy="86.0" r="80" stroke-width="6"/><circle class="d-ring__fill" cx="86.0" cy="86.0" r="80" stroke-width="6" stroke-dasharray="502.7" stroke-dashoffset="502.7" stroke-opacity="0"/></svg><div class="d-ring__center"><span class="d-ring__time">50:00</span><span class="d-legend">Prêt</span></div></div></section></div>
+<script>
+(function () {
+  var an = document.getElementById('an'); if (!an) return;
+  var f = an.querySelector('.d-ring__fill'), t = an.querySelector('.d-ring__time'), e = an.querySelector('.d-legend'), s = document.getElementById('sur'), a = document.getElementById('actes'), C = 502.7, reste = 3000, etat = 0, h, repos = a.innerHTML;
+  function deux(n) { return (n < 10 ? '0' : '') + n; }
+  function peindre() { t.textContent = deux(Math.floor(reste / 60)) + ':' + deux(reste % 60); f.style.strokeDashoffset = C * reste / 3000; f.style.strokeOpacity = etat && reste < 3000 ? 1 : 0; an.classList.toggle('d-ring--paused', etat === 2); e.textContent = ['Prêt', 'Focus', 'En pause'][etat]; s.textContent = ['Prochaine action, à 11:30', 'En focus', 'En pause'][etat]; s.style.color = etat === 1 ? 'var(--accentText)' : 'var(--textSecondary)'; }
+  function actes() { if (!etat) { a.innerHTML = repos; a.firstElementChild.onclick = function () { aller(1); }; return; } a.innerHTML = '<button class="d-btn d-btn--primary">' + (etat === 1 ? 'Pause' : 'Reprendre') + '</button><button class="d-btn">Abandonner</button>'; a.children[0].onclick = function () { aller(etat === 1 ? 2 : 1); }; a.children[1].onclick = function () { reste = 3000; aller(0); }; }
+  function aller(n) { etat = n; clearInterval(h); if (n === 1) h = setInterval(function () { reste--; peindre(); }, 1000); actes(); peindre(); }
+  aller(0);
+})();
+</script>
+</body>
+</html>

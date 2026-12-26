@@ -15,7 +15,7 @@ Les règles d'architecture détaillées sont dans `CLAUDE.md`, à la racine. Ce 
 | `docs/spec.md` | Fonctionnalités actuelles, plus tard, hors périmètre ; écrans et parcours | Avant de proposer une fonctionnalité |
 | `docs/questions.md` | Les règles à valider à l'usage, et ce qui a été tranché | Avant de changer une règle de comportement |
 | `docs/design-system.md` | Couleurs, typographie, mesures, mouvement, composants, écrans | Avant toute modification d'interface |
-| `docs/design/mymind/` | La référence du design (tokens, fiches, écran cible) et les maquettes validées | Pour une nouvelle interface |
+| `docs/design/macos/` | La référence du design (tokens, fiches, écran cible) et les maquettes validées ; `mymind/` et `jardin/` gardent les versions précédentes | Pour une nouvelle interface |
 | `docs/dependances.md` | Tout ce dont Done dépend : système, frameworks, fichiers, réglages, outils | Pour installer, déboguer ou migrer |
 | `docs/ia-locale.md` | Faire tourner la maintenance avec une IA locale | Pour travailler sans IA dans le cloud |
 
@@ -41,7 +41,7 @@ Done/
   State/      AppModel (tâches, plan, notes de reprise…), FocusEngine (minuteur), NoteBook, IdleWatcher
   Services/   fichiers, notifications, Rappels, raccourci global, « Ne pas déranger », appels AppKit
   Views/      écrans SwiftUI ; Theme.swift porte tout le design system
-  Fonts/      polices embarquées (licences dans docs/fonts/)
+  Fonts/      police du minuteur (licence dans docs/fonts/)
   Assets.xcassets/  icône, couleur d'accent, glyphe de la barre de menus
 ```
 
@@ -68,7 +68,7 @@ App ──► tout (assemble l'app au lancement)
 
 ## Construire, lancer, installer
 
-Il faut un Mac sous macOS 14 ou plus récent et Xcode 16 ou plus récent (détails dans `dependances.md`).
+Il faut un Mac sous macOS 14 ou plus récent et Xcode 26 ou plus récent (détails dans `dependances.md`).
 
 Toutes les commandes se lancent à la racine du dépôt, le dossier qui contient `Done.xcodeproj`. Ce dossier peut être déplacé librement : aucun fichier du projet ne contient de chemin absolu. Sur le Mac de développement, il est dans `~/Documents/Projets Perso/Done` ; le chemin contient une espace, donc des guillemets :
 
@@ -103,7 +103,7 @@ C'est la méthode suivie depuis le début du projet. Elle vaut pour une personne
 
 1. **Cadrer.** Relire `vision.md` et `spec.md`. Une idée hors périmètre se discute avant de se coder.
 2. **Proposer un plan, puis attendre l'accord.** Le plan liste les étapes, les choix à trancher avec une recommandation, et ce qui ne sera pas fait. Rien n'est codé avant l'accord.
-3. **Pour une interface nouvelle, une maquette d'abord.** Une page HTML interactive, en clair et en sombre, aux couleurs et polices du design system, rangée ensuite dans `docs/design/mymind/maquettes/` avec une ligne dans son `README.md`. On code seulement la version validée.
+3. **Pour une interface nouvelle, une maquette d'abord.** Une page HTML interactive, en clair et en sombre, aux couleurs et polices du design system, rangée ensuite dans `docs/design/macos/maquettes/` avec une ligne dans son `README.md`. On code seulement la version validée.
 4. **Une étape, un commit.** Chaque étape du plan se compile, se vérifie et se commite à part, avec un message en français : un titre court, puis ce qui change et pourquoi.
 5. **Mettre la documentation à jour dans le même commit** (voir plus bas).
 6. **S'arrêter pour le test.** Après une étape visible, on pousse et on attend le retour d'usage avant la suivante.
@@ -144,8 +144,10 @@ Un retour (« c'est coupé », « ce n'est pas harmonieux ») se traite comme un
 4. Textes en français, courts, sans point d'exclamation.
 
 ### Ajouter une police
+Le design system n'utilise que la police du système : une police embarquée se discute avant de se coder.
+
 1. Le fichier `.ttf` statique dans `Done/Fonts` (chargé seul par `FontLoader`).
-2. Sa licence dans `docs/fonts/`, et la copie dans `docs/design/mymind/fonts/`.
+2. Sa licence dans `docs/fonts/`.
 3. Un accès nommé dans `Theme.swift`, documenté dans `design-system.md` et `CLAUDE.md`.
 
 ### Ajouter un test
@@ -193,7 +195,7 @@ Ces problèmes sont déjà arrivés ; les reconnaître fait gagner du temps.
 | Une fonctionnalité | `docs/spec.md` (et `README.md` si l'usage change) |
 | Une règle à valider à l'usage | `docs/questions.md` |
 | Une règle de `Core` | Son test dans `Tests/DoneCoreTests/` |
-| Une interface | `docs/design-system.md`, la maquette dans `docs/design/mymind/maquettes/` |
+| Une interface | `docs/design-system.md`, la maquette dans `docs/design/macos/maquettes/` |
 | Un fichier, un type ou une règle d'architecture | `CLAUDE.md` |
 | Une dépendance, un emplacement de données, un réglage | `docs/dependances.md` |
 | La façon de travailler avec une IA | `AGENTS.md`, `docs/ia-locale.md` |

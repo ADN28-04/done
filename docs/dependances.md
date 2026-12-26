@@ -7,7 +7,7 @@ Tout ce dont Done a besoin pour se construire, tourner et parler aux autres apps
 | Élément | Version | Où c'est réglé |
 |---|---|---|
 | macOS (pour lancer l'app) | 14 Sonoma ou plus récent | `MACOSX_DEPLOYMENT_TARGET = 14.0` dans `project.pbxproj` |
-| Xcode | 16 ou plus récent | Le projet utilise les dossiers synchronisés (format 77), apparus avec Xcode 16 |
+| Xcode | 26 ou plus récent | Le verre du système (`glassEffect`) demande le SDK de macOS 26 ; l'app tourne quand même à partir de macOS 14. Le projet utilise aussi les dossiers synchronisés (format 77) |
 | Langage | Swift 5 (mode de langage) | `SWIFT_VERSION = 5.0` |
 | Gestionnaire de paquets | aucun | Pas de Swift Package Manager, CocoaPods ni Carthage |
 
@@ -64,17 +64,12 @@ Rien de tout cela n'est obligatoire : Done fonctionne sans, avec moins de confor
 | Rappels (iCloud) | Capturer depuis l'iPhone | Une liste nommée `Done` (nom réglable), même compte iCloud sur le Mac et l'iPhone |
 | Automatisation | Fermer Done pendant l'installation | macOS demande une fois au Terminal le droit de contrôler Done |
 
-## Polices embarquées
+## Polices
 
-Dans `Done/Fonts`, chargées au lancement par `FontLoader`. Licences SIL Open Font License dans `docs/fonts/` ; copies des fichiers et des licences dans `docs/design/mymind/fonts/` pour les maquettes.
+L'interface est en SF Pro, la police du système : rien à installer. Une seule police reste embarquée dans `Done/Fonts`, chargée au lancement par `FontLoader`, avec sa licence SIL Open Font License dans `docs/fonts/`. Elle partira avec le minuteur actuel (`docs/design-system.md`, « Passage à la v8 »).
 
 | Fichier | Usage |
 |---|---|
-| `NewsreaderDisplay-Medium.ttf` | Grands titres (`displayXL`, `displayL`) |
-| `NewsreaderDisplay-MediumItalic.ttf` | Salutation de Ma journée |
-| `NewsreaderText-Medium.ttf` | Titres moyens (`displayM`, `noteTitle`) |
-| `NunitoSans-Regular.ttf`, `-SemiBold`, `-Bold`, `-Light` | Tout le reste, nombres compris |
-| `CourierPrime-Regular.ttf` | Corps des notes simples et du journal dans la mosaïque (`noteMono`) |
 | `Oswald-SemiBold.ttf` | Chiffres du minuteur de session seulement (`Font.timer`) |
 
 `Assets.xcassets` contient l'icône de l'app (`AppIcon`), la couleur d'accent (`AccentColor`) et le glyphe de la barre de menus (`DoneGlyph`).

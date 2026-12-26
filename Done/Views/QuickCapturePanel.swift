@@ -200,7 +200,7 @@ private struct QuickCaptureLine: View {
                     }
                 } label: {
                     Text("Dans : \(model.projectName(draft.projectID))")
-                        .font(.done(.callout))
+                        .font(.done(.body))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()

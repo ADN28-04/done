@@ -1,0 +1,13 @@
+<!-- @dsCard group="Surfaces" height=250 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Popover</title></head>
+<body class="d-preview">
+<div style="position:relative;height:218px;border-radius:16px;overflow:hidden;background:var(--surfaceDefault)"><div class="d-block d-block--planned is-open" id="b" role="button" tabindex="0" style="position:absolute;left:24px;top:24px;width:150px;height:90px"><span class="d-block__title">Landing hiver</span><span class="d-block__time">16:00 à 17:30</span></div><div class="d-block d-block--meeting" style="position:absolute;left:396px;top:60px;width:150px;height:110px"><span class="d-block__title">Transporteur</span><span class="d-block__time">14:00 à 15:30</span></div><div class="d-glass d-glass--strong d-arrive" role="dialog" aria-label="Détail" style="position:absolute;left:186px;top:24px;transform-origin:0 30%;box-sizing:border-box;width:252px;padding:16px;border-radius:var(--radius-popover)"><div class="d-legend" style="color:var(--textPrimary)">Travail, Boutique</div><h2 class="d-displayM" style="margin-top:2px">Landing hiver</h2><p style="margin:4px 0 0">Mardi 5 janvier, 16:00 à 17:30</p><div style="display:flex;gap:8px;margin-top:14px"><button class="d-btn d-btn--primary" style="flex:1;height:32px;font-size:13px">Voir la tâche</button><button class="d-btn" id="f" style="height:32px;padding:0 14px;font-size:13px">Fermer</button></div></div></div>
+<script>
+var b = document.getElementById('b'), f = document.querySelector('[role=dialog]');
+b.onclick = function () { f.hidden = false; f.style.display = ''; b.classList.add('is-open'); f.classList.remove('d-arrive'); void f.offsetWidth; f.classList.add('d-arrive'); };
+document.getElementById('f').onclick = function () { f.style.display = 'none'; b.classList.remove('is-open'); };
+</script>
+</body>
+</html>

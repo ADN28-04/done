@@ -1,0 +1,18 @@
+<!-- @dsCard group="Ma journée" height=240 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>DayTimeline</title><style>@media(max-width:791px){.d-preview{zoom:.74}}</style></head>
+<body class="d-preview">
+<div style="overflow-x:auto"><div style="min-width:760px"><section class="d-card" aria-label="Déroulé de la journée"><div class="d-card__head"><h2 class="d-title">Mardi 5 janvier <span>prochaine réunion à 14:00</span></h2><div class="d-seg" role="group" aria-label="Jour affiché"><span class="d-seg__thumb" aria-hidden="true"></span><button class="d-seg__opt" aria-pressed="false">Hier</button><button class="d-seg__opt" aria-pressed="true">Aujourd'hui</button><button class="d-seg__opt" aria-pressed="false">Demain</button></div></div><div class="d-timeline"><div class="d-timeline__names"><span>Réunions</span><span>Travail</span><span>Pomodoros</span></div><div class="d-timeline__grid"><div class="d-timeline__hours"><span>8:00</span><span>9:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span><span>16:00</span><span>17:00</span></div><div class="d-timeline__lines" aria-hidden="true"></div><div class="d-timeline__row"><div class="d-block d-block--past" style="left:20.00%;width:calc(13.30% - 2px)"><span class="d-block__title">Point hebdo</span><span class="d-block__time">10:00 à 11:20</span></div><div class="d-block d-block--meeting" style="left:60.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Transporteur</span><span class="d-block__time">14:00 à 15:30</span></div></div><div class="d-timeline__row"><div class="d-block d-block--past" style="left:5.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Bilan semaine</span><span class="d-block__time">8:30 à 10:00</span></div><div class="d-block d-block--next" style="left:35.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Saison hiver</span><span class="d-block__time">11:30 à 13:00</span></div><div class="d-block d-block--planned" style="left:80.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Landing hiver</span><span class="d-block__time">16:00 à 17:30</span></div></div><div class="d-timeline__row d-timeline__row--pomo"><span class="d-pomo" style="left:5.20%;width:3.8%" title="25 min"></span><span class="d-pomo" style="left:10.20%;width:3.8%" title="25 min"></span><span class="d-pomo" style="left:15.20%;width:3.8%" title="25 min"></span></div><div class="d-now" role="img" aria-label="Il est 11:24" style="left:34%"></div></div></div></section></div></div>
+<script>
+document.querySelectorAll('.d-seg').forEach(function (seg) {
+  var th = seg.querySelector('.d-seg__thumb'), os = seg.querySelectorAll('.d-seg__opt');
+  function pose(o) { th.style.width = o.offsetWidth + 'px'; th.style.transform = 'translateX(' + o.offsetLeft + 'px)'; }
+  os.forEach(function (o) {
+    if (o.getAttribute('aria-pressed') === 'true') { th.style.transition = 'none'; pose(o); void th.offsetWidth; th.style.transition = ''; }
+    o.addEventListener('click', function () { os.forEach(function (x) { x.setAttribute('aria-pressed', x === o ? 'true' : 'false'); }); th.classList.remove('is-stretching'); void th.offsetWidth; th.classList.add('is-stretching'); pose(o); });
+  });
+});
+</script>
+</body>
+</html>
