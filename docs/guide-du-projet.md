@@ -94,7 +94,7 @@ Le projet Xcode utilise un **dossier synchronisé** : un fichier ajouté dans `D
 Une modification se vérifie en trois temps. Les deux premiers tiennent en une commande, `./scripts/verifier.sh`, qui vérifie aussi deux règles d'or (`Core` n'importe que Foundation, aucun appel réseau) et garde ses journaux dans `build/verifier/`. Aucune modification ne part sans « Tout est vert ».
 
 1. **La compilation**, avec la commande `xcodebuild` ci-dessus. Sous Linux, le script la saute : elle demande un Mac.
-2. **Les tests**, avec `swift test` à la racine. `Package.swift` compile `Done/Core` seul, sans l'app, et lance les tests de `Tests/DoneCoreTests` : tâches (`TaskStore`), choix (`Planner`), stats, saisie rapide, répétitions, express, notes d'avancement et connecteur. Ils tournent sur le Mac (Xcode installé) comme sous Linux, ce qui permet aux sessions dans le cloud de les lancer. Une règle de `Core` ajoutée ou changée vient avec son test.
+2. **Les tests**, avec `swift test` à la racine. `Package.swift` compile `Done/Core` seul, sans l'app, et lance les tests de `Tests/DoneCoreTests` : tâches (`TaskStore`), choix (`Planner`), blocs de travail (`TaskStore.nextWorkBlock`), stats, saisie rapide, répétitions, express, notes d'avancement et connecteur. Ils tournent sur le Mac (Xcode installé) comme sous Linux, ce qui permet aux sessions dans le cloud de les lancer. Une règle de `Core` ajoutée ou changée vient avec son test.
 3. **L'usage réel**, sur le Mac : refaire le parcours touché (cocher, lancer une session, ouvrir la feuille modifiée), en clair et en sombre, et en petite fenêtre (1100 × 680) pour une interface.
 
 ## La méthode de travail
@@ -179,7 +179,7 @@ Ces problèmes sont déjà arrivés ; les reconnaître fait gagner du temps.
 - **« 'Done.xcodeproj' does not exist ».** La commande est lancée hors de la racine du dépôt. Faire d'abord le `cd` ci-dessus, avec les guillemets.
 - **Un chemin avec une espace.** Toujours entre guillemets dans le Terminal (`"$PWD/build"`, `"$HOME/Documents/Projets Perso/Done"`). Les scripts de `scripts/` le font déjà ; un nouveau script doit faire de même.
 
-- **Des puces qui écrasent un titre.** Dans une carte ou une feuille étroite, une rangée de puces qui ne rétrécit pas pousse le titre à zéro et élargit la carte. Utiliser `TaskRowContent(stacked: true)` et `FlowLayout`, qui fait passer les puces à la ligne.
+- **Des puces qui écrasent un titre.** Dans une carte ou une feuille étroite, une rangée de puces qui ne rétrécit pas pousse le titre à zéro et élargit la carte. Dans ces endroits, `TaskRowContent` garde sa disposition `compact` : priorité, type et durée suivent la liste dans une phrase qui se coupe, et seule l'échéance reste à droite. Les colonnes fixes (`columns`) sont pour l'écran Listes, qui a la place.
 - **Une carte qui déborde de sa colonne.** Un `.frame(width:)` ne coupe pas son contenu : un enfant trop large dépasse des deux côtés. Chercher l'enfant qui ne peut pas rétrécir.
 - **Une ligne choisie d'office.** Une sélection au clavier posée à l'ouverture colore une ligne sans action de la personne. La sélection n'apparaît qu'après une flèche ou un clic.
 - **`@State` lu dans `App.init`.** Lire l'état d'une vue hors de son corps renvoie une valeur figée. Créer l'objet dans une variable locale, puis le passer.

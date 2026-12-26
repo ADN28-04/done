@@ -61,9 +61,9 @@ struct MarkdownView: View {
             .padding(.leading, CGFloat(indent) * 18)
         case .task(let checked, let indent, let text, let line):
             HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
-                TaskCheckbox(isDone: checked) { onToggle(line) }
-                    // Case de 18 centrée sur la hauteur des capitales du texte.
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
+                TaskCheckbox(isDone: checked, size: 16) { onToggle(line) }
+                    // Centrée sur la hauteur des capitales du texte.
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
                 Text(Self.inline(text))
                     .doneText(.body)
                     .strikethrough(checked, color: DoneColor.stateOnDone)

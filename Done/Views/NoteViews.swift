@@ -189,9 +189,7 @@ struct NoteCard: View {
             }
             ForEach(todos) { todo in
                 HStack(spacing: DoneSpace.s8) {
-                    TaskCheckbox(isDone: todo.checked) { toggle(todo.line) }
-                        .scaleEffect(14.0 / 18.0)
-                        .frame(width: 14, height: 14)
+                    TaskCheckbox(isDone: todo.checked, size: 14) { toggle(todo.line) }
                     Text(MarkdownView.inline(todo.text))
                         .font(.sans(12))
                         .strikethrough(todo.checked, color: DoneColor.stateOnDone)

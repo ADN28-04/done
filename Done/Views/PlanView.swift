@@ -144,20 +144,20 @@ struct PlanView: View {
         let isFull = draft.count >= Rules.maxPlanSize
         // Deux étages, comme sur Ma journée : le titre sur toute la largeur, puis la liste et les puces.
         return HStack(spacing: DoneSpace.s12) {
-            TaskRowContent(task: task, stacked: true)
+            TaskRowContent(task: task)
             Button {
                 add(task.id)
             } label: {
                 Image(systemName: "plus")
             }
-            .buttonStyle(DoneIconButtonStyle())
+            .buttonStyle(DoneIconButtonStyle(compact: true))
             .disabled(isFull)
             .help(isFull ? "Le plan compte déjà \(Rules.maxPlanSize) tâches" : "Ajouter au plan")
         }
-        .padding(.horizontal, DoneSpace.s12)
-        .padding(.vertical, DoneSpace.s8)
-        .frame(minHeight: 48)
-        .background(hovered == task.id ? DoneColor.surfaceHover : Color.clear, in: RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, DoneSpace.s6)
+        .frame(minHeight: 46)
+        .doneRow(RowState(hovered: hovered == task.id))
         .contentShape(Rectangle())
         .onHover { inside in setHovered(task.id, inside) }
         .draggable(task.id)
@@ -200,30 +200,14 @@ struct PlanView: View {
     private func planRow(_ id: String, position: Int) -> some View {
         let isHovered = hovered == id
         let isSecondary = position > planSize
-        // Deux étages : le titre sur toute la largeur, puis la liste et les puces, qui passent à la ligne.
+        // Deux lignes de texte : le titre, puis la liste et les détails.
         // La tuile, la croix et la poignée restent sur la première ligne du titre.
         HStack(alignment: .top, spacing: DoneSpace.s12) {
             NumberTile(position: position, isFilled: !isSecondary)
                 .frame(height: 20)
-            VStack(alignment: .leading, spacing: DoneSpace.s4) {
+            Group {
                 if let task = model.index[id] {
-                    Text(task.title)
-                        .doneText(.bodyStrong)
-                        .foregroundStyle(DoneColor.textPrimary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: DoneSpace.s6) {
-                        Text(model.listName(for: task))
-                            .foregroundStyle(DoneColor.textSecondary)
-                            .lineLimit(1)
-                        if model.carriedOverIDs.contains(id) {
-                            Text("· Reportée")
-                                .foregroundStyle(DoneColor.stateActiveText)
-                                .fixedSize()
-                        }
-                    }
-                    .doneText(.caption)
-                    TaskChips(task: task, wraps: true)
+                    TaskRowContent(task: task, flag: model.carriedOverIDs.contains(id) ? "Reportée" : nil)
                 } else {
                     Text("Tâche terminée ou introuvable")
                         .doneText(.body)
@@ -343,18 +327,21 @@ struct PlanView: View {
     }
 }
 
-/// Tuile numérotée de 24, rayon xs : la place dans le plan. Pleine pour les tâches retenues, en contour sinon.
+/// Tuile numérotée de 24, rayon xs : la place dans le plan. Pleine pour les tâches retenues, en contour
+/// sinon ; sur une ligne choisie, déjà bleue, le fond et le chiffre s'échangent.
 struct NumberTile: View {
     let position: Int
     var isFilled = true
+    @Environment(\.rowState) private var rowState
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
+        let isSelected = rowState == .selected
         Text("\(position)")
             .font(.sans(13, .semibold).monospacedDigit())
-            .foregroundStyle(isFilled ? DoneColor.actionOnPrimary : DoneColor.textSecondary)
+            .foregroundStyle(isFilled ? (isSelected ? DoneColor.actionPrimary : DoneColor.actionOnPrimary) : DoneColor.textSecondary)
             .frame(width: 24, height: 24)
-            .background(isFilled ? DoneColor.actionPrimary : Color.clear, in: shape)
+            .background(isFilled ? (isSelected ? DoneColor.actionOnPrimary : DoneColor.actionPrimary) : Color.clear, in: shape)
             .overlay {
                 if !isFilled {
                     shape.strokeBorder(DoneColor.borderDefault, lineWidth: 1)

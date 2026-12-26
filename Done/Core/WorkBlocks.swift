@@ -53,6 +53,14 @@ extension TaskStore {
         workBlocks.removeAll { $0.id == id }
     }
 
+    /// Le bloc en cours, sinon le prochain, dont la tâche reste à faire. Un seul, tous jours confondus :
+    /// c'est lui qui ressort dans la grille.
+    func nextWorkBlock(now: Date) -> WorkBlock? {
+        workBlocks
+            .filter { $0.end > now && self[$0.taskID]?.isOpen == true }
+            .min { $0.start < $1.start }
+    }
+
     /// Blocs d'un jour, par heure de début.
     func workBlocks(on day: Date, calendar: Calendar = .current) -> [WorkBlock] {
         workBlocks

@@ -308,7 +308,7 @@ struct SettingsView: View {
             Text(title)
         } trailing: {
             TextField(title, text: text)
-                .doneField(focused: false, height: 28)
+                .doneField(focused: false)
                 .frame(maxWidth: 220)
         }
     }

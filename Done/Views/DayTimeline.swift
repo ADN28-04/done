@@ -12,13 +12,14 @@ struct MeetingRequest: Identifiable {
     var title = ""
 }
 
-/// Colonne d'un jour, de 8 h à 19 h par défaut : réunions hachurées, blocs de travail en bleu clair,
-/// focus déjà fait en braise claire, heure courante en braise. Un clic ouvre une réunion ou un bloc ;
+/// Colonne d'un jour, de 8 h à 19 h par défaut, en aplats : réunions en gris, blocs de travail en bleu
+/// clair (le prochain en bleu plein), focus déjà fait en gris avec une pastille braise, heure courante
+/// en braise. Un clic ouvre une réunion ou un bloc ;
 /// on les glisse pour changer l'heure (ou le jour, au calendrier) et on étire leur bord bas pour la
 /// durée, au quart d'heure, jamais vers le passé. Une tâche déposée sur la grille y prend un bloc de
 /// travail d'un pomodoro. Aujourd'hui, les créneaux libres de 30 min ou plus peuvent s'afficher en
 /// pointillé, avec les pomodoros qui y tiennent. Un clic ailleurs, aujourd'hui ou plus tard, propose
-/// une réunion ou un bloc. Blocs au rayon sm ; un bloc de moins de 30 min tient sur une ligne.
+/// une réunion ou un bloc. Blocs au rayon sm ; un bloc trop bas pour deux lignes tient sur une.
 /// Partagée par le calendrier et Ma journée.
 struct DayTimeline: View {
     static let firstHour = 8
@@ -170,30 +171,26 @@ struct DayTimeline: View {
     @ViewBuilder
     private func blockView(_ block: Block, width: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
-        let isShort = block.end.timeIntervalSince(block.start) < 30 * 60
         let edit = editing(block)
         // Le créneau visé pendant le geste, ou celui de l'élément.
         let shown = edit.map(\.range) ?? DateInterval(start: block.start, end: max(block.start, block.end))
+        let detail = Format.range(shown.start, shown.end)
+        // Deux lignes demandent 38 de haut.
+        let singleLine = CGFloat(shown.duration / 3600) * hourHeight < 40
         switch block.kind {
         case .meeting(let meeting):
-            MeetingBlock(
-                meeting: meeting,
-                now: now,
-                detail: "\(Format.time(shown.start))–\(Format.time(shown.end))",
-                fillsHeight: true,
-                singleLine: shown.duration < 30 * 60
-            )
-            .clipShape(shape)
-            .modifier(EditableBlock(
-                shape: shape,
-                edit: edit.map { ($0.isAllowed) },
-                gesture: moveGesture(block, width: width),
-                handle: resizeHandle(block),
-                open: { onMeeting(meeting) }
-            ))
-            .help("\(meeting.title), \(Format.time(meeting.start))–\(Format.time(meeting.end)). Glisser pour déplacer, étirer le bas pour la durée.")
+            MeetingBlock(meeting: placed(meeting, at: shown), now: now, detail: detail, fillsHeight: true, singleLine: singleLine)
+                .clipShape(shape)
+                .modifier(EditableBlock(
+                    shape: shape,
+                    edit: edit.map { ($0.isAllowed) },
+                    gesture: moveGesture(block, width: width),
+                    handle: resizeHandle(block),
+                    open: { onMeeting(meeting) }
+                ))
+                .help("\(meeting.title), \(Format.range(meeting.start, meeting.end)). Glisser pour déplacer, étirer le bas pour la durée.")
         case .work(let workBlock, let task):
-            WorkBlockView(task: task, detail: "\(Format.time(shown.start))–\(Format.time(shown.end))", singleLine: shown.duration < 30 * 60)
+            DayBlock(tone: tone(of: workBlock, task: task), title: task.title, detail: detail, isStruck: !task.isOpen, fillsHeight: true, singleLine: singleLine)
                 .clipShape(shape)
                 .modifier(EditableBlock(
                     shape: shape,
@@ -202,23 +199,28 @@ struct DayTimeline: View {
                     handle: resizeHandle(block),
                     open: { onWorkBlock(workBlock) }
                 ))
-                .help("Bloc de travail : \(task.title), \(Format.time(workBlock.start))–\(Format.time(workBlock.end)). Glisser pour déplacer, étirer le bas pour la durée.")
+                .help("Bloc de travail : \(task.title), \(Format.range(workBlock.start, workBlock.end)). Glisser pour déplacer, étirer le bas pour la durée.")
         case .focus(let title, let minutes):
-            shape
-                .fill(DoneColor.accentTint)
-                .overlay(alignment: .topLeading) {
-                    Text(title)
-                        .font(.sans(11, .semibold))
-                        .foregroundStyle(DoneColor.accentText)
-                        .lineLimit(1)
-                        .padding(.horizontal, DoneSpace.s8)
-                        .padding(.top, isShort ? 1 : DoneSpace.s4)
-                }
+            DayBlock(tone: .past, title: title, detail: Format.minutes(minutes), isFocus: true, fillsHeight: true, singleLine: singleLine)
                 .clipShape(shape)
                 .accessibilityLabel("\(title) : \(Format.minutes(minutes)) de focus")
                 // Un clic sur du focus passé tombe sur la colonne, comme un créneau libre.
                 .allowsHitTesting(false)
         }
+    }
+
+    /// La réunion au créneau visé pendant un geste : sa fin et son état suivent la souris.
+    private func placed(_ meeting: Meeting, at range: DateInterval) -> Meeting {
+        var moved = meeting
+        moved.start = range.start
+        moved.end = range.end
+        return moved
+    }
+
+    /// Le bloc en cours ou le prochain, un seul, ressort en bleu plein ; passé ou fait, il s'efface.
+    private func tone(of block: WorkBlock, task: TodoTask) -> DayBlock.Tone {
+        if !task.isOpen || block.end <= now { return .past }
+        return model.store.nextWorkBlock(now: now)?.id == block.id ? .next : .planned
     }
 
     // MARK: Glisser et étirer
@@ -502,7 +504,7 @@ private struct EditableBlock<Handle: View>: ViewModifier {
         content
             .overlay {
                 if let edit {
-                    shape.strokeBorder(DoneColor.focusRing, lineWidth: edit ? 2 : 0)
+                    shape.strokeBorder(DoneColor.focusRing, lineWidth: edit ? 3 : 0)
                 }
             }
             // Un geste vers un moment interdit (le passé) : l'élément pâlit et ne bougera pas.
@@ -512,52 +514,5 @@ private struct EditableBlock<Handle: View>: ViewModifier {
             .onTapGesture(perform: open)
             .gesture(gesture)
             .overlay(alignment: .bottom) { handle }
-    }
-}
-
-/// Bloc de travail dans la grille : bleu clair, le titre de la tâche et le créneau. Une tâche déjà
-/// faite passe en gris, barrée.
-struct WorkBlockView: View {
-    let task: TodoTask
-    let detail: String
-    var singleLine = false
-
-    var body: some View {
-        let done = !task.isOpen
-        let title = Text(Image(systemName: "checkmark.square")) + Text(" ") + Text(task.title)
-        Group {
-            if singleLine {
-                HStack(spacing: DoneSpace.s6) {
-                    title
-                        .font(.sans(12, .semibold))
-                        .strikethrough(done)
-                        .lineLimit(1)
-                    Text(detail)
-                        .font(.done(.numericS))
-                        .lineLimit(1)
-                        .opacity(0.85)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    title
-                        .font(.sans(13, .semibold))
-                        .strikethrough(done)
-                        .lineLimit(2)
-                    Text(detail)
-                        .font(.done(.numericS))
-                        .opacity(0.85)
-                }
-            }
-        }
-        .foregroundStyle(done ? DoneColor.textDisabled : DoneColor.stateActiveText)
-        .padding(.horizontal, DoneSpace.s8)
-        .padding(.vertical, singleLine ? 1 : DoneSpace.s6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(done ? DoneColor.stateDone : DoneColor.stateActiveTint)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(done ? DoneColor.borderDefault : DoneColor.stateActive)
-                .frame(width: 3)
-        }
     }
 }

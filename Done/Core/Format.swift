@@ -141,9 +141,14 @@ enum Format {
         minutes == 0 ? "0" : "\(Int((minutes / 60).rounded())) h"
     }
 
-    /// Créneau d'une réunion : « 10:00–11:00 », précédé du jour quand ce n'est pas aujourd'hui.
+    /// Une plage horaire : « 14:00 à 15:30 ».
+    static func range(_ start: Date, _ end: Date) -> String {
+        "\(time(start)) à \(time(end))"
+    }
+
+    /// Créneau d'une réunion : « 10:00 à 11:00 », précédé du jour quand ce n'est pas aujourd'hui.
     static func slot(_ meeting: Meeting, now: Date = .now) -> String {
-        let range = "\(time(meeting.start))–\(time(meeting.end))"
+        let range = Self.range(meeting.start, meeting.end)
         let calendar = Calendar.current
         if calendar.isDate(meeting.start, inSameDayAs: now) { return range }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(meeting.start, inSameDayAs: tomorrow) {

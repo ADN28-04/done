@@ -1,116 +1,110 @@
 import SwiftUI
 
-/// Puces d'une tâche, à droite de sa ligne : priorité, blocage, échéance, puis durée.
-struct TaskChips: View {
+/// Contenu d'une ligne de tâche, sur deux lignes de texte : le titre, puis sa liste et ce qui la distingue.
+/// À droite, « Bloquée » s'il y a lieu, puis l'échéance, que « Fait » remplace une fois la tâche cochée.
+/// Une tâche normale en P4, sans échéance, ne montre que sa liste.
+struct TaskRowContent: View {
+    enum Layout {
+        /// Cartes étroites et feuilles : priorité, type et durée à la suite de la liste.
+        case compact
+        /// Listes : priorité (24), type et durée (112) et échéance en colonnes, pour descendre à l'œil.
+        case columns
+        /// Le plan de Ma journée : l'ordre et le titre suffisent, sans échéance ni durée.
+        case minimal
+    }
+
     @Environment(AppModel.self) private var model
+    @Environment(\.rowState) private var rowState
     let task: TodoTask
+    var layout = Layout.compact
+    var isFinishing = false
+    /// Un mot en tête de la deuxième ligne : « Reportée ».
+    var flag: String?
+    /// Inutile dans la vue d'un projet ou de l'Inbox : toutes ses lignes ont la même liste.
+    var showsList = true
+    /// Dans Listes, « Dans le plan » pour une tâche du plan du jour.
+    var showsPlan = false
     /// L'étiquette de la vue en cours : inutile de la répéter sur chaque ligne.
     var hiding: String?
-    /// Dans une carte étroite, les puces passent à la ligne au lieu de pousser le titre.
-    var wraps = false
 
     var body: some View {
-        let layout = wraps ? AnyLayout(FlowLayout()) : AnyLayout(HStackLayout(spacing: DoneSpace.s12))
-        layout {
-            PriorityChip(priority: task.priority)
-            if task.isBlocked {
-                StateChip(kind: .blocked, title: "Bloquée")
-            }
-            ForEach(task.tags.filter { $0 != hiding }, id: \.self) { tag in
-                TagChip(name: tag)
-            }
-            if let due = task.due {
-                InfoChip(symbol: "calendar", text: Format.chipDate(due), isAlert: Format.isOverdue(due))
-            }
-            if let recurrence = task.recurrence {
-                InfoChip(symbol: "arrow.clockwise", text: recurrence.label)
-                    .help("Revient \(recurrence.label.lowercased()), une fois cochée")
-            }
-            if task.kind == .express {
-                InfoChip(symbol: "bolt", text: "Express")
-                    .help("Moins de 5 min, sans minuteur : elle se coche sur Ma journée")
-            } else if let minutes = sessionMinutes {
-                InfoChip(symbol: "clock", text: Format.minutes(Double(minutes)))
-            }
-        }
-    }
-
-    /// Durée de session d'une tâche rapide ou Deepwork. Une tâche normale n'affiche rien.
-    private var sessionMinutes: Int? {
-        switch task.kind {
-        case .quick: model.rules.quickMinutes
-        case .deepwork: model.rules.deepworkMinutes
-        case .normal, .express: nil
-        }
-    }
-}
-
-/// Contenu d'une ligne de tâche : titre (body.strong), métadonnées (caption) et puces à droite.
-/// Tout juste cochée (`isFinishing`), le titre se barre et « Fait » remplace les puces.
-/// Dans une carte étroite (`stacked`), le titre prend toute la largeur et les puces passent dessous,
-/// à la ligne si la place manque : elles ne poussent jamais le titre.
-struct TaskRowContent: View {
-    @Environment(AppModel.self) private var model
-    let task: TodoTask
-    var showDetails = true
-    var isFinishing = false
-    var stacked = false
-    /// Sans puces (le plan de Ma journée) : seul « Fait » apparaît, une fois cochée.
-    var showsChips = true
-
-    var body: some View {
-        if stacked {
-            VStack(alignment: .leading, spacing: DoneSpace.s4) {
-                TaskTitle(title: task.title, isFinishing: isFinishing)
-                if showDetails, !details.isEmpty {
-                    Text(details)
-                        .doneText(.caption)
-                        .foregroundStyle(DoneColor.textSecondary)
-                        .lineLimit(1)
-                }
-                TaskRowTrailing(isFinishing: isFinishing, alignment: .leading) {
-                    if showsChips {
-                        TaskChips(task: task, wraps: true)
+        HStack(spacing: DoneSpace.s12) {
+            VStack(alignment: .leading, spacing: 0) {
+                TaskTitle(title: task.title, isFinishing: isFinishing, isMuted: task.isBlocked)
+                if !details.isEmpty || !tags.isEmpty {
+                    HStack(spacing: DoneSpace.s8) {
+                        if !details.isEmpty {
+                            Text(details)
+                                .doneText(.caption)
+                                .foregroundStyle(rowState.secondary)
+                                .lineLimit(1)
+                                .help(details)
+                        }
+                        ForEach(tags, id: \.self) { tag in
+                            TagChip(name: tag)
+                        }
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .help(details)
-        } else {
-            inline
-        }
-    }
-
-    private var inline: some View {
-        HStack(spacing: DoneSpace.s12) {
-            VStack(alignment: .leading, spacing: DoneSpace.s2) {
-                TaskTitle(title: task.title, isFinishing: isFinishing)
-                if showDetails, !details.isEmpty {
-                    Text(details)
-                        .doneText(.caption)
-                        .foregroundStyle(DoneColor.textSecondary)
-                        .lineLimit(1)
+            if !isFinishing {
+                if task.isBlocked {
+                    StateChip(kind: .blocked, title: "Bloquée")
+                }
+                if showsPlan, model.planIDs.contains(task.id) {
+                    StateChip(kind: .inPlan, title: "Dans le plan")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            TaskRowTrailing(isFinishing: isFinishing) {
-                TaskChips(task: task)
+            if layout == .columns {
+                // ZStack : une colonne vide garde sa largeur.
+                ZStack(alignment: .leading) { PriorityChip(priority: task.priority) }
+                    .frame(width: 24, alignment: .leading)
+                ZStack(alignment: .leading) {
+                    if let kind { InfoChip(text: kind) }
+                }
+                .frame(width: 112, alignment: .leading)
             }
+            TaskWhen(due: layout == .minimal ? nil : task.due, isFinishing: isFinishing)
+                .frame(minWidth: layout == .columns ? 88 : nil, alignment: .trailing)
         }
-        .help(details)
     }
 
-    var details: String {
-        var parts = [model.listName(for: task)]
+    /// « Boutique › Catalogue, P2, Deepwork, 50 min, 2 étapes ».
+    private var details: String {
+        var parts: [String] = []
+        if let flag { parts.append(flag) }
+        if showsList { parts.append(model.listName(for: task)) }
+        if layout == .compact {
+            if task.priority <= 3 { parts.append("P\(task.priority)") }
+            if let kind { parts.append(kind) }
+        }
         let steps = model.index.children(of: task.id).count
         if steps > 0 { parts.append("\(steps) étape\(steps > 1 ? "s" : "")") }
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+        if layout != .minimal, let recurrence = task.recurrence { parts.append(recurrence.label.lowercased()) }
+        if layout == .columns, !task.notes.isEmpty { parts.append("notes") }
+        let line = parts.filter { !$0.isEmpty }.joined(separator: ", ")
+        return line.prefix(1).uppercased() + line.dropFirst()
+    }
+
+    /// Les étiquettes ne s'affichent que dans Listes.
+    private var tags: [String] {
+        layout == .columns ? task.tags.filter { $0 != hiding } : []
+    }
+
+    /// Type et durée de session. Une tâche normale n'affiche rien : c'est le cas de départ.
+    private var kind: String? {
+        switch task.kind {
+        case .quick: "\(task.kind.label), \(Format.minutes(Double(model.rules.quickMinutes)))"
+        case .deepwork: "\(task.kind.label), \(Format.minutes(Double(model.rules.deepworkMinutes)))"
+        case .express: task.kind.label
+        case .normal: nil
+        }
     }
 }
 
-/// Titre d'une ligne de tâche (body.strong, deux lignes au plus). Quand la tâche vient d'être cochée,
-/// le trait se dessine de gauche à droite, 80 ms après la coche (dur-base), et le titre passe en texte
-/// secondaire. Avec « Réduire les animations », le trait arrive en fondu.
+/// Titre d'une ligne de tâche (bodyStrong, deux lignes au plus). Quand la tâche vient d'être cochée, le
+/// trait se dessine de gauche à droite pendant que la coche se trace (dur-base, ease-in-out), et le titre
+/// passe en texte secondaire. Avec « Réduire les animations », le trait arrive en fondu.
 struct TaskTitle: View {
     let title: String
     var isFinishing = false
@@ -118,15 +112,17 @@ struct TaskTitle: View {
     var isMuted = false
     /// `bodyStrong` pour une tâche, `body` pour une express, plus légère.
     var style: DoneTextStyle = .bodyStrong
+    @Environment(\.rowState) private var rowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let color = isFinishing || isMuted ? rowState.secondary : rowState.primary
         text
-            .foregroundStyle(isFinishing || isMuted ? DoneColor.textSecondary : DoneColor.textPrimary)
+            .foregroundStyle(color)
             .overlay {
                 // Le trait seul : le même texte, transparent et barré, découvert de gauche à droite.
                 text
-                    .strikethrough(true, color: DoneColor.textSecondary)
+                    .strikethrough(true, color: color)
                     .foregroundStyle(Color.clear)
                     .mask(alignment: .leading) {
                         GeometryReader { proxy in
@@ -136,7 +132,7 @@ struct TaskTitle: View {
                     }
                     .opacity(isFinishing ? 1 : 0)
             }
-            .animation(reduceMotion ? DoneMotion.fade : DoneMotion.appear.delay(0.08), value: isFinishing)
+            .animation(DoneMotion.motion(DoneMotion.move, reduced: reduceMotion), value: isFinishing)
     }
 
     private var text: some View {
@@ -147,82 +143,24 @@ struct TaskTitle: View {
     }
 }
 
-/// Bout droit d'une ligne de tâche : ses puces, que « Fait » remplace en rebondissant quand la tâche
+/// Bout droit d'une ligne de tâche : son échéance, que « Fait » remplace en rebondissant quand la tâche
 /// vient d'être cochée (DoneMotion.pop). Avec « Réduire les animations », un fondu.
-struct TaskRowTrailing<Chips: View>: View {
+struct TaskWhen: View {
+    var due: Date?
     let isFinishing: Bool
-    /// À droite de la ligne, ou sous le titre (`.leading`) dans une ligne à deux étages.
-    var alignment: Alignment = .trailing
-    @ViewBuilder let chips: Chips
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: alignment) {
+        ZStack(alignment: .trailing) {
             if isFinishing {
-                StateChip(kind: .doneToday, title: "Fait")
+                StateChip(kind: .done, title: "Fait")
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
-            } else {
-                chips
+            } else if let due {
+                InfoChip(text: Format.chipDate(due), isAlert: Format.isOverdue(due))
                     .transition(.opacity)
             }
         }
         .animation(DoneMotion.motion(DoneMotion.pop, reduced: reduceMotion), value: isFinishing)
-    }
-}
-
-/// Puces qui passent à la ligne quand la place manque, de gauche à droite, centrées sur chaque ligne.
-/// Une puce vide (P3, P4) ne prend ni place ni écart.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = DoneSpace.s12
-    var lineSpacing: CGFloat = DoneSpace.s4
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let lines = arrange(width: proposal.width ?? .infinity, subviews: subviews)
-        let width = lines.map(\.width).max() ?? 0
-        let height = lines.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(lines.count - 1, 0))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        var placed = Set<Int>()
-        for line in arrange(width: bounds.width, subviews: subviews) {
-            var x = bounds.minX
-            for index in line.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
-                placed.insert(index)
-                x += size.width + spacing
-            }
-            y += line.height + lineSpacing
-        }
-        for index in subviews.indices where !placed.contains(index) {
-            subviews[index].place(at: bounds.origin, proposal: .zero)
-        }
-    }
-
-    private struct Line {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Line] {
-        var lines: [Line] = []
-        var line = Line()
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            guard size.width > 0, size.height > 0 else { continue }
-            if !line.indices.isEmpty, line.width + spacing + size.width > width {
-                lines.append(line)
-                line = Line()
-            }
-            line.width += (line.indices.isEmpty ? 0 : spacing) + size.width
-            line.height = max(line.height, size.height)
-            line.indices.append(index)
-        }
-        if !line.indices.isEmpty { lines.append(line) }
-        return lines
     }
 }
 
@@ -233,38 +171,36 @@ func taskRowTransition(reduced: Bool) -> AnyTransition {
 }
 
 /// Ce que Done a compris à la fin du titre saisi (`QuickEntry`), montré avant l'ajout : échéance,
-/// priorité, étiquettes. Rien quand il n'y a rien à lire.
+/// priorité, étiquettes. Chaque puce arrive en rebondissant. Rien quand il n'y a rien à lire.
 struct QuickEntryHint: View {
     let entry: QuickEntry
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if !entry.pieces.isEmpty {
-            HStack(spacing: DoneSpace.s12) {
+            HStack(spacing: DoneSpace.s6) {
                 Text("Compris")
                     .doneText(.caption)
                     .foregroundStyle(DoneColor.textSecondary)
+                    .padding(.trailing, DoneSpace.s2)
                 ForEach(Array(entry.pieces.enumerated()), id: \.offset) { _, piece in
                     chip(piece)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
                 }
             }
+            .animation(DoneMotion.motion(DoneMotion.settle, reduced: reduceMotion), value: entry.pieces)
             .transition(.opacity)
             .help("Lu à la fin du titre, retiré du titre à l'ajout")
         }
     }
 
-    @ViewBuilder
-    private func chip(_ piece: QuickEntry.Piece) -> some View {
+    private func chip(_ piece: QuickEntry.Piece) -> FoundChip {
         switch piece {
-        case .due(let date):
-            InfoChip(symbol: "calendar", text: Format.chipDate(date))
-        case .priority(let value):
-            InfoChip(symbol: "flag", text: "P\(value)")
-        case .tag(let name):
-            TagChip(name: name)
-        case .recurrence(let recurrence):
-            InfoChip(symbol: "arrow.clockwise", text: recurrence.label)
-        case .express:
-            InfoChip(symbol: "bolt", text: "Express")
+        case .due(let date): FoundChip(symbol: "calendar", text: Format.chipDate(date))
+        case .priority(let value): FoundChip(symbol: "flag", text: "P\(value)")
+        case .tag(let name): FoundChip(symbol: "tag", text: name)
+        case .recurrence(let recurrence): FoundChip(symbol: "arrow.clockwise", text: recurrence.label)
+        case .express: FoundChip(symbol: "bolt", text: "Express")
         }
     }
 }
@@ -294,11 +230,11 @@ struct TaskPickerView: View {
                             dismiss()
                             onPick(task)
                         } label: {
-                            TaskRowContent(task: task, stacked: true)
-                                .padding(.horizontal, DoneSpace.s12)
-                                .padding(.vertical, DoneSpace.s8)
-                                .frame(minHeight: 48)
-                                .background(hovered == task.id ? DoneColor.surfaceHover : Color.clear, in: RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous))
+                            TaskRowContent(task: task)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, DoneSpace.s6)
+                                .frame(minHeight: 46)
+                                .doneRow(RowState(hovered: hovered == task.id))
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

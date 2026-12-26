@@ -301,45 +301,33 @@ private struct ShortcutKeys: View {
     }
 }
 
-/// Pastille de réunion : pleine (meeting.now) pendant une réunion, hachurée pour la prochaine.
+/// Pastille de réunion, en meetingBg : la réunion en cours et sa fin, ou la prochaine.
 struct MeetingPill: View {
     struct Content {
         let text: String
-        let isOngoing: Bool
         let help: String
     }
 
     let content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
         Text(content.text)
             .font(.sans(13, .medium))
-            .foregroundStyle(content.isOngoing ? DoneColor.meetingOnNow : DoneColor.textPrimary)
+            .foregroundStyle(DoneColor.textPrimary)
             .lineLimit(1)
             .padding(.horizontal, DoneSpace.s12)
             .frame(height: 28)
-            .background {
-                if content.isOngoing {
-                    shape.fill(DoneColor.meetingNow)
-                } else {
-                    ZStack {
-                        DoneColor.meetingBg
-                        Hatching()
-                    }
-                    .clipShape(shape)
-                }
-            }
+            .background(DoneColor.meetingBg, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
             .help(content.help)
     }
 
     static func make(meetings: [Meeting], now: Date, includeNext: Bool) -> Content? {
         if let ongoing = meetings.first(where: { $0.contains(now) }) {
-            return Content(text: "\(ongoing.title) · fin \(Format.time(ongoing.end))", isOngoing: true, help: "Réunion en cours")
+            return Content(text: "\(ongoing.title), fin \(Format.time(ongoing.end))", help: "Réunion en cours")
         }
         guard includeNext, let next = meetings.first(where: { $0.start > now }) else { return nil }
         let minutes = Format.minutes(next.start.timeIntervalSince(now) / 60)
-        return Content(text: "\(next.title) à \(Format.time(next.start)) · dans \(minutes)", isOngoing: false, help: "Prochaine réunion")
+        return Content(text: "\(next.title) à \(Format.time(next.start)), dans \(minutes)", help: "Prochaine réunion")
     }
 }
 

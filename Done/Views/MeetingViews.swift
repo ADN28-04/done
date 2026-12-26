@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Réunions saisies à la main, du jour et à venir. Done raccourcit les sessions avant elles
-/// et prévient quelques minutes avant. Hachurées : le temps est pris.
+/// et prévient quelques minutes avant.
 struct MeetingsCard: View {
     @Environment(AppModel.self) private var model
     /// Nombre de réunions à venir montrées.
@@ -57,7 +57,7 @@ struct MeetingsCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(meeting.contains(now) ? DoneColor.meetingOnNow : DoneColor.textSecondary)
+                .foregroundStyle(meeting.end <= now ? DoneColor.stateOnDone : DoneColor.textPrimary)
                 .padding(.trailing, DoneSpace.s6)
                 .opacity(hovered == meeting.id ? 1 : 0)
                 .help("Supprimer la réunion")

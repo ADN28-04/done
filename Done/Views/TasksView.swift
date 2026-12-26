@@ -243,42 +243,33 @@ struct TaskListView: View {
 
     // MARK: Lignes
 
-    /// Ligne de tâche : hauteur 48, rayon md. Au survol, fond surface.hover et poignée de déplacement.
+    /// Ligne de tâche : hauteur 46, rayon md, priorité, type et échéance en colonnes. Au survol, fond
+    /// surfaceHover et poignée de déplacement ; choisie au clavier, plein actionPrimary.
     private func taskRow(_ task: TodoTask, depth: Int) -> some View {
         let isHovered = hovered == task.id
-        let inPlan = model.planIDs.contains(task.id)
         let finishing = model.finishing.contains(task.id)
+        let state = RowState(hovered: isHovered, selected: listFocused && selectedID == task.id)
         return HStack(spacing: DoneSpace.s12) {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(DoneColor.textDisabled)
+                .foregroundStyle(state.color(DoneColor.textDisabled))
                 .frame(width: 10)
                 .opacity(isHovered ? 1 : 0)
-            TaskCheckbox(isDone: finishing, bursts: true) { toggle(task) }
-            VStack(alignment: .leading, spacing: DoneSpace.s2) {
-                TaskTitle(title: task.title, isFinishing: finishing, isMuted: task.isBlocked)
-                if let line = details(task) {
-                    Text(line)
-                        .doneText(.caption)
-                        .foregroundStyle(DoneColor.textSecondary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            TaskRowTrailing(isFinishing: finishing) {
-                HStack(spacing: DoneSpace.s12) {
-                    if inPlan {
-                        StateChip(kind: .active, title: "Aujourd'hui")
-                            .help("Dans le plan du jour")
-                    }
-                    TaskChips(task: task, hiding: currentTag)
-                }
-            }
+            TaskCheckbox(isDone: finishing, bursts: true, title: task.title) { toggle(task) }
+            TaskRowContent(
+                task: task,
+                layout: .columns,
+                isFinishing: finishing,
+                showsList: currentTag != nil && task.projectID != nil,
+                showsPlan: true,
+                hiding: currentTag
+            )
         }
         .padding(.leading, DoneSpace.s4 + CGFloat(depth) * 28)
-        .padding(.trailing, DoneSpace.s12)
-        .frame(minHeight: 48)
-        .background(rowBackground(task.id, hovered: isHovered), in: RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous))
+        .padding(.trailing, 10)
+        .padding(.vertical, DoneSpace.s4)
+        .frame(minHeight: 46)
+        .doneRow(state)
         .overlay(
             RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
                 .strokeBorder(DoneColor.focusRing, lineWidth: dropTarget == task.id ? 2 : 0)
@@ -304,12 +295,6 @@ struct TaskListView: View {
         .transition(taskRowTransition(reduced: reduceMotion))
     }
 
-    /// Ligne choisie au clavier (liste avec le focus) en surface.selected, survol en surface.hover.
-    private func rowBackground(_ id: String, hovered: Bool) -> Color {
-        if listFocused, selectedID == id { return DoneColor.surfaceSelected }
-        return hovered ? DoneColor.surfaceHover : Color.clear
-    }
-
     /// Cocher laisse une seconde à la ligne pour le montrer ; recliquer pendant ce temps annule.
     private func toggle(_ task: TodoTask) {
         if model.finishing.contains(task.id) {
@@ -317,15 +302,6 @@ struct TaskListView: View {
         } else {
             model.completeSoon(task)
         }
-    }
-
-    /// Étapes et notes, en une ligne. L'échéance, la durée et le blocage sont dans les puces.
-    private func details(_ task: TodoTask) -> String? {
-        var parts: [String] = []
-        let steps = model.index.children(of: task.id).count
-        if steps > 0 { parts.append("\(steps) étape\(steps > 1 ? "s" : "")") }
-        if !task.notes.isEmpty { parts.append("Notes") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -404,7 +380,7 @@ struct TaskListView: View {
                 VStack(spacing: DoneSpace.s2) {
                     ForEach(tasks) { task in
                         HStack(spacing: DoneSpace.s12) {
-                            TaskCheckbox(isDone: true) { model.reopen(task) }
+                            TaskCheckbox(isDone: true, title: task.title) { model.reopen(task) }
                             Text(task.title)
                                 .doneText(.bodyStrong)
                                 .strikethrough(true, color: DoneColor.stateOnDone)
@@ -417,8 +393,8 @@ struct TaskListView: View {
                                     .foregroundStyle(DoneColor.textSecondary)
                             }
                         }
-                        .padding(.horizontal, DoneSpace.s12)
-                        .frame(minHeight: 44)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 46)
                     }
                 }
                 .padding(DoneSpace.s6)

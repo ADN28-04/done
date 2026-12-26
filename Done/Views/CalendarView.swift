@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// Semaine de travail, du lundi au vendredi. En haut de chaque jour, les tâches à échéance, à glisser
-/// d'un jour à l'autre ; dessous, la grille de 8 h à 19 h avec les réunions (hachurées), le focus déjà
+/// d'un jour à l'autre ; dessous, la grille de 8 h à 19 h avec les réunions, le focus déjà
 /// fait et l'heure courante. Le menu d'un jour ajoute une réunion ou marque une absence.
 struct CalendarView: View {
     @Environment(AppModel.self) private var model

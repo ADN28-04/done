@@ -311,7 +311,8 @@ struct HomeView: View {
                     }
                 }
                 if plan.isEmpty, model.isPlanFinished {
-                    NoticeBox(text: "Plan du jour terminé. Tout ce qui était prévu est fait.", tone: .success)
+                    // Du texte simple : un encadré dans la carte serait un groupe dans un groupe.
+                    emptyLine("Plan du jour terminé. Tout ce qui était prévu est fait.")
                 }
                 if total == 0 {
                     emptyLine("Pas encore de plan : choisis les tâches du jour.")
@@ -319,7 +320,7 @@ struct HomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: DoneSpace.s2) {
                         ForEach(doneTasks) { task in
-                            doneRow(task)
+                            finishedRow(task)
                         }
                         ForEach(Array(plan.enumerated()), id: \.element.id) { index, task in
                             row(task, number: index + 1)
@@ -376,11 +377,11 @@ struct HomeView: View {
             if hidden > 0 {
                 Button("+ \(hidden) autre\(hidden > 1 ? "s" : "")") { showAllExpress = true }
                     .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
-                    .padding(.leading, 30)
+                    .padding(.leading, DoneSpace.s32)
             } else if showAllExpress && express.count > Self.expressShown {
                 Button("Moins") { showAllExpress = false }
                     .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
-                    .padding(.leading, 30)
+                    .padding(.leading, DoneSpace.s32)
             }
         }
     }
@@ -389,20 +390,17 @@ struct HomeView: View {
     private func expressRow(_ task: TodoTask, now: Date) -> some View {
         let finishing = model.finishing.contains(task.id)
         return HStack(spacing: DoneSpace.s12) {
-            TaskCheckbox(isDone: finishing, bursts: true) { toggle(task) }
+            TaskCheckbox(isDone: finishing, bursts: true, title: task.title) { toggle(task) }
             TaskTitle(title: task.title, isFinishing: finishing, style: .body)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let age = DayAgenda.expressAge(task, now: now) {
-                Text(age)
-                    .doneText(.numericS)
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .fixedSize()
+                InfoChip(text: age)
             }
         }
-        .padding(.horizontal, DoneSpace.s12)
+        .padding(.horizontal, 10)
         .padding(.vertical, DoneSpace.s6)
-        .frame(minHeight: 34)
-        .background(rowBackground(task.id), in: RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous))
+        .frame(minHeight: 36)
+        .doneRow(rowState(task.id))
         .contentShape(Rectangle())
         .onTapGesture {
             selectedID = task.id
@@ -447,14 +445,14 @@ struct HomeView: View {
         }
     }
 
-    private func doneRow(_ task: TodoTask) -> some View {
+    private func finishedRow(_ task: TodoTask) -> some View {
         HStack(spacing: DoneSpace.s12) {
-            TaskCheckbox(isDone: true) { model.reopen(task) }
+            TaskCheckbox(isDone: true, title: task.title) { model.reopen(task) }
             TaskTitle(title: task.title, isFinishing: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            StateChip(kind: .doneToday, title: "Fait")
+            StateChip(kind: .done, title: "Fait")
         }
-        .padding(.horizontal, DoneSpace.s12)
+        .padding(.horizontal, 10)
         .frame(minHeight: 40)
     }
 
@@ -465,19 +463,19 @@ struct HomeView: View {
         // Deux étages : le titre sur toute la largeur de la carte, puis sa liste. La case et le numéro
         // restent sur la première ligne du titre.
         return HStack(alignment: .top, spacing: DoneSpace.s12) {
-            TaskCheckbox(isDone: finishing, bursts: true) { toggle(task) }
+            TaskCheckbox(isDone: finishing, bursts: true, title: task.title) { toggle(task) }
                 .frame(height: 20)
             if let number {
                 NumberTile(position: number)
                     .frame(height: 20)
             }
             // Sans puces : dans le plan, l'ordre et le titre suffisent.
-            TaskRowContent(task: task, isFinishing: finishing, stacked: true, showsChips: false)
+            TaskRowContent(task: task, layout: .minimal, isFinishing: finishing)
         }
-        .padding(.horizontal, DoneSpace.s12)
-        .padding(.vertical, DoneSpace.s8)
-        .frame(minHeight: 48)
-        .background(rowBackground(task.id), in: RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, DoneSpace.s6)
+        .frame(minHeight: 46)
+        .doneRow(rowState(task.id))
         .contentShape(Rectangle())
         .onTapGesture {
             selectedID = task.id
@@ -496,10 +494,8 @@ struct HomeView: View {
         .transition(taskRowTransition(reduced: reduceMotion))
     }
 
-    /// Ligne choisie au clavier en surface.selected, survol en surface.hover.
-    private func rowBackground(_ id: String) -> Color {
-        if listFocused, selectedID == id { return DoneColor.surfaceSelected }
-        return hovered == id ? DoneColor.surfaceHover : Color.clear
+    private func rowState(_ id: String) -> RowState {
+        RowState(hovered: hovered == id, selected: listFocused && selectedID == id)
     }
 
     /// Cocher laisse une seconde à la ligne pour le montrer ; recliquer pendant ce temps annule.

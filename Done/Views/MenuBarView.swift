@@ -153,7 +153,7 @@ struct MenuBarView: View {
                 .padding(.leading, 14)
             HStack(spacing: DoneSpace.s8) {
                 if let addedTo {
-                    StateChip(kind: .doneToday, title: "Ajoutée dans \(addedTo)")
+                    StateChip(kind: .done, title: "Ajoutée dans \(addedTo)")
                         .lineLimit(1)
                 } else {
                     Menu {
@@ -328,11 +328,9 @@ struct MenuBarView: View {
 
     private func meetingRow(_ text: String) -> some View {
         HStack(spacing: DoneSpace.s8) {
-            Hatching()
-                .frame(width: 12, height: 12)
-                .background(DoneColor.meetingBg, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(DoneColor.borderDefault, lineWidth: 1))
+            Image(systemName: "calendar")
+                .font(.system(size: 11, weight: .regular))
+                .foregroundStyle(DoneColor.textSecondary)
             Text(text)
                 .doneText(.caption)
                 .foregroundStyle(DoneColor.textSecondary)

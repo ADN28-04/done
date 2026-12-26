@@ -355,7 +355,7 @@ struct CaptureBar: View {
         let isEmpty = text.trimmingCharacters(in: .whitespaces).isEmpty
         VStack(alignment: .leading, spacing: DoneSpace.s8) {
             if let confirmation {
-                StateChip(kind: .doneToday, title: confirmation)
+                StateChip(kind: .done, title: confirmation)
                     .padding(.leading, DoneSpace.s16)
                     .transition(.opacity)
             }
@@ -431,16 +431,16 @@ struct CaptureBar: View {
         }
     }
 
-    /// Bouton d'envoi : rond de 38, actionPrimary.
+    /// Bouton d'envoi : rond de 34, gris tant que le champ est vide, actionPrimary dès qu'il y a un texte.
     private struct SendButtonStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .foregroundStyle(isEnabled ? DoneColor.actionOnPrimary : DoneColor.textDisabled)
-                .frame(width: 38, height: 38)
+                .frame(width: 34, height: 34)
                 .background(
-                    isEnabled ? (configuration.isPressed ? DoneColor.actionPrimaryPressed : DoneColor.actionPrimary) : DoneColor.actionDisabled,
+                    isEnabled ? (configuration.isPressed ? DoneColor.actionPrimaryPressed : DoneColor.actionPrimary) : DoneColor.actionSecondary,
                     in: Circle()
                 )
                 .contentShape(Circle())

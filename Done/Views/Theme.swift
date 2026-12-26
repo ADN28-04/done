@@ -86,12 +86,6 @@ enum DoneColor {
     // Rôles de la v7 encore cités par des composants à refaire (docs/design-system.md, « Passage à la v8 »).
     // Ne pas s'en servir ailleurs : chacun part avec le dernier composant qui le cite.
     static let accentTint = dynamic(0xFFECE4, 0x3A1D14)
-    static let successTint = dynamic(0xE4EFDC, 0x1B2B1D)
-    static let successText = dynamic(0x2D6B33, 0x9FD6A5)
-    static let stateRiskTint = dynamic(0xFDEAEA, 0x3A1B1E)
-    static let meetingHatch = dynamic(0x1D1D1F, 0xF5F5F7, lightAlpha: 0.08, darkAlpha: 0.08)
-    static let meetingNow = dynamic(0x1D1D1F, 0xF5F5F7)
-    static let meetingOnNow = dynamic(0xFFFFFF, 0x1C1C1E)
 
     static func dynamic(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -167,6 +161,8 @@ enum DoneMotion {
     static let base: Double = 0.26
     /// Verre qui arrive, barre latérale, changement de contenu, tâche calée.
     static let slow: Double = 0.42
+    /// Segment choisi : le temps de s'étirer et de revenir, pendant qu'il glisse.
+    static let stretch: Double = 0.3
     /// Courbe qui se découvre de gauche à droite.
     static let drawing: Double = 0.7
     /// Anneau qui se ferme et éclat des réussites.
@@ -502,18 +498,23 @@ extension View {
         doneGlass(in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
-    /// Champ de saisie : hauteur 34, rayon sm, marge 12, contour border.control, contour focus.ring de 2 au focus.
-    func doneField(focused: Bool, height: CGFloat? = 34) -> some View {
-        textFieldStyle(.plain)
+    /// Champ de saisie : hauteur 32, rayon sm, marge 10, fond bgCanvas, contour borderControl ; au focus,
+    /// un contour focusRing de 3 qui déborde un peu.
+    func doneField(focused: Bool, height: CGFloat? = 32) -> some View {
+        let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
+        return textFieldStyle(.plain)
             .font(.done(.body))
             .foregroundStyle(DoneColor.textPrimary)
-            .padding(.horizontal, DoneSpace.s12)
+            .padding(.horizontal, 10)
             .frame(height: height)
-            .background(DoneColor.surfaceDefault, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
-                    .strokeBorder(focused ? DoneColor.focusRing : DoneColor.borderControl, lineWidth: focused ? 2 : 1)
-            )
+            .background(DoneColor.bgCanvas, in: shape)
+            .overlay {
+                if focused {
+                    shape.inset(by: -2).strokeBorder(DoneColor.focusRing, lineWidth: 3)
+                } else {
+                    shape.strokeBorder(DoneColor.borderControl, lineWidth: 1)
+                }
+            }
     }
 }
 
@@ -526,42 +527,23 @@ struct Hairline: View {
     }
 }
 
-/// Hachures « temps pris » : traits à 45° tous les 6 points, sur le fond de réunion.
-struct Hatching: View {
-    var color: Color = DoneColor.meetingHatch
-
-    var body: some View {
-        Canvas { context, size in
-            var path = Path()
-            var x = -size.height
-            while x < size.width {
-                path.move(to: CGPoint(x: x, y: size.height))
-                path.addLine(to: CGPoint(x: x + size.height, y: 0))
-                x += 6
-            }
-            context.stroke(path, with: .color(color), lineWidth: 1.5)
-        }
-        .allowsHitTesting(false)
-    }
-}
-
 // MARK: Boutons
 
-/// Boutons, toujours en pilule : hauteur 34 (compact 28), marge 16 (compact 12), texte 14 SemiBold
-/// (compact 13). Un seul principal par vue.
+/// Boutons, en pilule et sans contour : hauteur 36 (compact 28), marge 16 (compact 12). Texte 14 Semibold
+/// en principal, 14 Medium sinon, 12 Medium en compact. Un seul principal par écran.
 struct DoneButtonStyle: ButtonStyle {
     enum Kind {
-        /// actionPrimary : le seul bleu plein, un par écran.
+        /// actionPrimary : le seul bleu plein, l'action qui fait avancer l'écran.
         case primary
-        /// Surface et contour border.default.
+        /// actionSecondary, en gris : tout le reste.
         case secondary
-        /// Texte seul, discret.
+        /// Texte seul, discret : annuler, ou une action de second rang.
         case plain
     }
 
     var kind: Kind = .secondary
     var fullWidth = false
-    /// 28 de haut, pour les lignes de réglages et les puces d'action.
+    /// 28 de haut, dans une ligne ou à côté d'un titre.
     var compact = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -581,18 +563,13 @@ private struct DoneButtonBody: View {
     var body: some View {
         let shape = Capsule(style: .continuous)
         configuration.label
-            .font(.sans(compact ? 13 : 14, .semibold))
+            .font(.sans(compact ? 12 : 14, kind == .primary ? .semibold : .medium))
             .lineLimit(1)
             .foregroundStyle(foreground)
             .padding(.horizontal, kind == .plain ? 10 : (compact ? 12 : 16))
-            .frame(height: compact ? 28 : 34)
+            .frame(height: compact ? 28 : 36)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .background(background, in: shape)
-            .overlay {
-                if kind == .secondary {
-                    shape.strokeBorder(isEnabled ? DoneColor.borderDefault : DoneColor.borderSubtle, lineWidth: 1)
-                }
-            }
             .contentShape(shape)
             .donePress(configuration.isPressed)
             .animation(DoneMotion.hover, value: hovered)
@@ -600,16 +577,17 @@ private struct DoneButtonBody: View {
     }
 
     private var background: Color {
+        let isActive = configuration.isPressed || hovered
         switch kind {
         case .primary:
             guard isEnabled else { return DoneColor.actionDisabled }
             if configuration.isPressed { return DoneColor.actionPrimaryPressed }
             return hovered ? DoneColor.actionPrimaryHover : DoneColor.actionPrimary
         case .secondary:
-            guard isEnabled else { return .clear }
-            return configuration.isPressed || hovered ? DoneColor.surfaceHover : DoneColor.surfaceDefault
+            guard isEnabled else { return DoneColor.actionDisabled }
+            return isActive ? DoneColor.surfaceSelected : DoneColor.actionSecondary
         case .plain:
-            return configuration.isPressed ? DoneColor.surfaceHover : .clear
+            return isEnabled && isActive ? DoneColor.surfaceHover : .clear
         }
     }
 
@@ -623,121 +601,268 @@ private struct DoneButtonBody: View {
     }
 }
 
-/// Bouton rond à icône, 34 × 34, icône de 14 : nouvelle tâche, semaine précédente ou suivante.
+/// Bouton rond qui ne porte qu'une icône, sur actionSecondary : 36, icône de 15 ; dans une ligne
+/// (`compact`), 28 et 12. Toujours avec une aide au survol qui dit ce qu'il fait.
 struct DoneIconButtonStyle: ButtonStyle {
+    var compact = false
+
     func makeBody(configuration: Configuration) -> some View {
-        DoneIconButtonBody(configuration: configuration)
+        DoneIconButtonBody(configuration: configuration, compact: compact)
     }
 }
 
 private struct DoneIconButtonBody: View {
     let configuration: ButtonStyleConfiguration
+    let compact: Bool
     @Environment(\.isEnabled) private var isEnabled
     @State private var hovered = false
 
     var body: some View {
-        let shape = Circle()
+        let side: CGFloat = compact ? 28 : 36
         configuration.label
-            .font(.system(size: 14, weight: .medium))
+            .font(.system(size: compact ? 12 : 15, weight: .medium))
             .foregroundStyle(isEnabled ? DoneColor.textPrimary : DoneColor.textDisabled)
-            .frame(width: 34, height: 34)
-            .background(isEnabled && (hovered || configuration.isPressed) ? DoneColor.surfaceHover : DoneColor.surfaceDefault, in: shape)
-            .overlay(shape.strokeBorder(isEnabled ? DoneColor.borderDefault : DoneColor.borderSubtle, lineWidth: 1))
-            .contentShape(shape)
+            .frame(width: side, height: side)
+            .background(background, in: Circle())
+            .contentShape(Circle())
             .donePress(configuration.isPressed)
             .animation(DoneMotion.hover, value: hovered)
             .onHover { hovered = $0 }
     }
+
+    private var background: Color {
+        guard isEnabled else { return DoneColor.actionDisabled }
+        return hovered || configuration.isPressed ? DoneColor.surfaceSelected : DoneColor.actionSecondary
+    }
 }
 
-/// Stepper « − | + » des réglages.
+/// Stepper des réglages : « − » et « + » dans une même pilule de 28, 36 de large chacun, avec un trait
+/// borderDefault entre les deux. La valeur est à gauche, posée par l'appelant.
 struct DoneStepper: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
     var step = 1
 
     var body: some View {
-        HStack(spacing: DoneSpace.s4) {
-            Button("−") { value = max(range.lowerBound, value - step) }
-                .disabled(value <= range.lowerBound)
-            Button("+") { value = min(range.upperBound, value + step) }
-                .disabled(value >= range.upperBound)
+        HStack(spacing: 0) {
+            half("minus", label: "Diminuer", isOff: value <= range.lowerBound) {
+                value = max(range.lowerBound, value - step)
+            }
+            Rectangle()
+                .fill(DoneColor.borderDefault)
+                .frame(width: 1, height: 16)
+            half("plus", label: "Augmenter", isOff: value >= range.upperBound) {
+                value = min(range.upperBound, value + step)
+            }
         }
-        .buttonStyle(DoneButtonStyle(kind: .secondary, compact: true))
+        .background(DoneColor.actionSecondary, in: Capsule(style: .continuous))
+        .fixedSize()
+    }
+
+    private func half(_ symbol: String, label: String, isOff: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(isOff ? DoneColor.textDisabled : DoneColor.textPrimary)
+                .frame(width: 36, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DonePressStyle())
+        .disabled(isOff)
+        .accessibilityLabel(label)
     }
 }
 
-/// Choix exclusif : piste bg.sunken en pilule, marge 3 ; segment choisi de 26, en pilule sur une surface
-/// avec shadow.control, qui glisse vers la nouvelle option (dur-base, ease-in-out). Avec « Réduire les
-/// animations », il change de place sans glisser.
+/// Choix exclusif : piste bgSunken en pilule, marge 2, segments de 26 à largeurs égales. Le segment choisi
+/// (surfaceThumb, shadowControl) glisse vers la nouvelle option et s'étire un peu en route. Avec « Réduire
+/// les animations », il change de place sans glisser.
 struct DoneSegmented<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, title: String)]
-    @Namespace private var segment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: DoneSpace.s2) {
+        let chosen = options.firstIndex { $0.value == selection }
+        EqualWidthLayout {
             ForEach(options.indices, id: \.self) { index in
-                let option = options[index]
-                let isOn = selection == option.value
-                Button {
-                    withAnimation(reduceMotion ? nil : DoneMotion.move) { selection = option.value }
-                } label: {
-                    Text(option.title)
-                        .font(.sans(13, .semibold))
-                        .foregroundStyle(isOn ? DoneColor.textPrimary : DoneColor.textSecondary)
-                        .lineLimit(1)
-                        .padding(.horizontal, DoneSpace.s12)
-                        .frame(height: 26)
-                        .background {
-                            if isOn {
-                                Capsule(style: .continuous)
-                                    .fill(DoneColor.surfaceThumb)
-                                    .shadow(color: DoneColor.shadowControl, radius: 3, y: 2)
-                                    .matchedGeometryEffect(id: "segment", in: segment)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                segment(options[index].title, isOn: index == chosen) { selection = options[index].value }
             }
         }
-        .padding(3)
+        .background(alignment: .topLeading) {
+            if let chosen {
+                thumb(at: chosen)
+            }
+        }
+        .padding(2)
         .background(DoneColor.bgSunken, in: Capsule(style: .continuous))
         .fixedSize()
+    }
+
+    private func segment(_ title: String, isOn: Bool, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            // Le libellé en Semibold réserve sa place : la largeur ne bouge pas quand le choix change.
+            Text(title)
+                .font(.sans(13, .semibold))
+                .hidden()
+                .overlay {
+                    Text(title)
+                        .font(.sans(13, isOn ? .semibold : .regular))
+                        .foregroundStyle(DoneColor.textPrimary)
+                }
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, DoneSpace.s12)
+                .frame(maxWidth: .infinity, minHeight: 26, maxHeight: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func thumb(at index: Int) -> some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width / CGFloat(max(options.count, 1))
+            Capsule(style: .continuous)
+                .fill(DoneColor.surfaceThumb)
+                .shadow(color: DoneColor.shadowControl, radius: 3, y: 2)
+                .keyframeAnimator(initialValue: ThumbStretch(), trigger: reduceMotion ? 0 : index) { content, stretch in
+                    content.scaleEffect(x: 1 + 0.12 * stretch.amount, y: 1 - 0.08 * stretch.amount)
+                } keyframes: { _ in
+                    KeyframeTrack(\.amount) {
+                        CubicKeyframe(1, duration: DoneMotion.stretch * 0.4)
+                        CubicKeyframe(0, duration: DoneMotion.stretch * 0.6)
+                    }
+                }
+                .frame(width: width, height: proxy.size.height)
+                .offset(x: width * CGFloat(index))
+                .animation(reduceMotion ? nil : DoneMotion.move, value: index)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Étirement du segment choisi pendant qu'il glisse : 0 au repos, 1 au plus long.
+private struct ThumbStretch {
+    var amount: CGFloat = 0
+}
+
+/// Des vues côte à côte, toutes de la largeur de la plus large (48 au moins).
+private struct EqualWidthLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = max(sizes.map(\.width).max() ?? 0, 48)
+        return CGSize(width: width * CGFloat(subviews.count), height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = bounds.width / CGFloat(max(subviews.count, 1))
+        for (index, subview) in subviews.enumerated() {
+            subview.place(
+                at: CGPoint(x: bounds.minX + width * CGFloat(index), y: bounds.minY),
+                proposal: ProposedViewSize(width: width, height: bounds.height)
+            )
+        }
+    }
+}
+
+// MARK: Lignes
+
+/// État d'une ligne de liste : son fond, et les couleurs de ce qu'elle contient. Posé par `doneRow`, lu
+/// par les titres, les puces et les cases dans l'environnement (`\.rowState`).
+enum RowState {
+    case rest
+    /// surfaceHover ; les métadonnées passent en textPrimary, textSecondary ne s'y lisant pas assez.
+    case hovered
+    /// Ligne choisie au clavier : plein actionPrimary, tout le texte en actionOnPrimary.
+    case selected
+
+    init(hovered: Bool, selected: Bool = false) {
+        self = selected ? .selected : (hovered ? .hovered : .rest)
+    }
+
+    var fill: Color {
+        switch self {
+        case .rest: .clear
+        case .hovered: DoneColor.surfaceHover
+        case .selected: DoneColor.actionPrimary
+        }
+    }
+
+    /// Titre de la ligne.
+    var primary: Color { color(DoneColor.textPrimary) }
+
+    /// Métadonnées de la ligne.
+    var secondary: Color {
+        switch self {
+        case .rest: DoneColor.textSecondary
+        case .hovered: DoneColor.textPrimary
+        case .selected: DoneColor.actionOnPrimary
+        }
+    }
+
+    /// Une couleur qui porte un sens (retard), sauf sur la ligne choisie, où tout est en actionOnPrimary.
+    func color(_ color: Color) -> Color {
+        self == .selected ? DoneColor.actionOnPrimary : color
+    }
+}
+
+private struct RowStateKey: EnvironmentKey {
+    static let defaultValue = RowState.rest
+}
+
+extension EnvironmentValues {
+    var rowState: RowState {
+        get { self[RowStateKey.self] }
+        set { self[RowStateKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Fond d'une ligne de liste, rayon md, et son état pour ce qu'elle contient. Le fond change en dur-fast.
+    func doneRow(_ state: RowState) -> some View {
+        environment(\.rowState, state)
+            .background {
+                RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
+                    .fill(state.fill)
+                    .animation(DoneMotion.hover, value: state)
+            }
     }
 }
 
 // MARK: Tâches
 
-/// Case à cocher de tâche : carré de 18, rayon xs, contour 1,5. La coche apparaît en filigrane au
-/// survol ; cochée, plein action.primary. Au moment où l'on coche, la case se tasse, rebondit et la
-/// coche se trace ; dans une ligne de tâche (`bursts`), huit pétales partent aussi. Rouvrir ne rejoue
-/// rien. Avec « Réduire les animations », la case change en fondu.
+/// Case à cocher ronde de 20, contour 1,5 en borderControl, sans fond ; cochée, plein actionPrimary et
+/// coche actionOnPrimary. Au moment où l'on coche, la case se tasse et rebondit pendant que la coche se
+/// trace ; dans une ligne de tâche (`bursts`), huit pétales partent aussi. Rouvrir ne rejoue rien. Avec
+/// « Réduire les animations », la case change en fondu. On clique dans une zone de 36.
 struct TaskCheckbox: View {
     let isDone: Bool
     /// Ligne de tâche : l'éclat accompagne la coche.
     var bursts = false
+    /// 20 dans une ligne de tâche ; plus petite dans le texte d'une note, où la zone de clic se resserre.
+    var size: CGFloat = 20
+    /// Le titre de la tâche, pour VoiceOver : « Cocher Relire trois fiches produit ».
+    var title: String?
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.rowState) private var rowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hovered = false
     /// Augmente à chaque coche faite ici : rejoue le rebond, le tracé et l'éclat.
     @State private var celebrations = 0
 
     var body: some View {
+        let verb = isDone ? "Rouvrir" : "Cocher"
         Button {
             // Seule une coche faite ici se fête : une case qui arrive déjà cochée ne bouge pas.
             if !isDone, !reduceMotion { celebrations += 1 }
             action()
         } label: {
-            CheckboxFace(progress: Double(celebrations), isDone: isDone, isEnabled: isEnabled, hovered: hovered)
+            CheckboxFace(progress: Double(celebrations), isDone: isDone, isEnabled: isEnabled, isSelected: rowState == .selected, size: size)
                 .animation(.linear(duration: DoneMotion.base), value: celebrations)
                 .animation(DoneMotion.motion(DoneMotion.hover, reduced: reduceMotion), value: isDone)
-                .frame(width: 18, height: 18)
-                .contentShape(Rectangle())
+                .frame(width: size, height: size)
+                .contentShape(Rectangle().inset(by: size < 20 ? -2 : -8))
         }
         .buttonStyle(DonePressStyle())
         .background {
@@ -745,18 +870,20 @@ struct TaskCheckbox: View {
                 SunBurst(count: celebrations)
             }
         }
-        .onHover { hovered = $0 }
-        .help(isDone ? "Rouvrir" : "Cocher")
+        .help(verb)
+        .accessibilityLabel(title.map { "\(verb) \($0)" } ?? verb)
     }
 }
 
 /// Une image de la case. `progress` avance d'un entier par coche fêtée ; sa partie décimale est
-/// l'avancée du rebond (0,6, puis 1,14, puis 1) et du tracé de la coche (60 ms après, en dur-fast).
+/// l'avancée du rebond (de 0,7 à 1, en dépassant un peu) et du tracé de la coche, en même temps.
 private struct CheckboxFace: View, Animatable {
     var progress: Double
     let isDone: Bool
     let isEnabled: Bool
-    let hovered: Bool
+    /// Sur la ligne choisie, en bleu : contour blanc, et la coche en bleu sur blanc.
+    let isSelected: Bool
+    let size: CGFloat
 
     var animatableData: Double {
         get { progress }
@@ -764,202 +891,178 @@ private struct CheckboxFace: View, Animatable {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
         let t = progress - progress.rounded(.down)
         let celebrating = isDone && t > 0
-        shape
-            .fill(isDone ? DoneColor.actionPrimary : (isEnabled ? DoneColor.surfaceDefault : DoneColor.actionDisabled))
+        Circle()
+            .fill(fill)
             .overlay {
                 if !isDone {
-                    shape.strokeBorder(isEnabled ? DoneColor.borderControl : DoneColor.borderSubtle, lineWidth: 1.5)
+                    Circle().strokeBorder(outline, lineWidth: 1.5)
                 }
             }
             .overlay {
-                if isDone || (hovered && isEnabled) {
-                    // Coche de 10, en gras.
+                if isDone {
                     CheckMarkShape()
                         .trim(from: 0, to: celebrating ? Self.drawn(t) : 1)
-                        .stroke(isDone ? DoneColor.actionOnPrimary : DoneColor.borderControl, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                        .frame(width: 10, height: 10)
+                        .stroke(
+                            isSelected ? DoneColor.actionPrimary : DoneColor.actionOnPrimary,
+                            style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round, lineJoin: .round)
+                        )
+                        .frame(width: size * 0.55, height: size * 0.55)
                 }
             }
             .scaleEffect(celebrating ? Self.scale(t) : 1)
     }
 
-    /// Rebond d-pop : de 0,6 à 1,14 sur 60 % du temps, puis retour à 1.
+    private var fill: Color {
+        if isDone { return isSelected ? DoneColor.actionOnPrimary : DoneColor.actionPrimary }
+        return isEnabled ? .clear : DoneColor.actionDisabled
+    }
+
+    private var outline: Color {
+        guard isEnabled else { return DoneColor.borderSubtle }
+        return isSelected ? DoneColor.actionOnPrimary : DoneColor.borderControl
+    }
+
+    /// Rebond d-pop : de 0,7 à 1 sur la courbe ease-spring (0.34, 1.56, 0.64, 1).
     private static func scale(_ t: Double) -> CGFloat {
-        t < 0.6 ? 0.6 + 0.54 * easeOut(t / 0.6) : 1.14 - 0.14 * easeOut((t - 0.6) / 0.4)
+        let back = t - 1
+        let eased = 1 + 2.70158 * back * back * back + 1.70158 * back * back
+        return CGFloat(0.7 + 0.3 * eased)
     }
 
-    /// Part de la coche tracée : de 60 ms à 220 ms sur les 260 ms du rebond.
+    /// Part de la coche tracée, sur la même durée, en ease-in-out.
     private static func drawn(_ t: Double) -> CGFloat {
-        let elapsed = t * DoneMotion.base
-        return easeOut(min(max((elapsed - 0.06) / DoneMotion.fast, 0), 1))
-    }
-
-    private static func easeOut(_ x: Double) -> Double {
-        1 - (1 - x) * (1 - x) * (1 - x)
+        CGFloat(t * t * (3 - 2 * t))
     }
 }
 
-/// Puce d'état : pilule de 22, marge 8, icône 10, texte 12 SemiBold. Une icône double toujours la
-/// couleur ; fond léger, jamais de plein ni de contour, pour que la ligne reste calme.
+/// État d'une tâche : une icône et un mot, 12 Semibold, sans fond ni contour. L'icône double toujours la
+/// couleur. Sur la ligne choisie, tout passe en actionOnPrimary.
 struct StateChip: View {
     enum Kind {
-        /// « Aujourd'hui », tâche du plan du jour : soleil, accentText sur accentTint.
-        case active
-        /// Ne peut pas avancer.
+        /// Dans le plan du jour : soleil.
+        case inPlan
+        /// Ne peut pas avancer : interdit, en textPrimary.
         case blocked
-        /// Échéance dépassée : teinte d'alerte.
-        case risk
-        /// Fait un autre jour : coche et texte seuls, recule visuellement.
+        /// Faite : coche.
         case done
-        /// « Fait », tout juste coché : coche, successText sur successTint. L'appelant la fait arriver
-        /// en rebondissant (DoneMotion.pop).
-        case doneToday
     }
 
     let kind: Kind
     let title: String
+    @Environment(\.rowState) private var rowState
 
     var body: some View {
         HStack(spacing: 5) {
-            icon
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
             Text(title)
         }
         .font(.sans(12, .semibold))
-        .foregroundStyle(foreground)
-        .padding(.horizontal, kind == .done ? 0 : DoneSpace.s8)
+        .foregroundStyle(kind == .blocked ? rowState.primary : rowState.secondary)
         .frame(height: 22)
-        .background(background, in: RoundedRectangle(cornerRadius: DoneRadius.chip, style: .continuous))
         .fixedSize()
     }
 
-    @ViewBuilder
-    private var icon: some View {
+    private var symbol: String {
         switch kind {
-        case .active:
-            Image(systemName: "sun.max").font(.system(size: 10, weight: .semibold))
-        case .doneToday:
-            Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
-        case .blocked:
-            Image(systemName: "nosign").font(.system(size: 10, weight: .semibold))
-        case .risk:
-            Image(systemName: "exclamationmark.triangle").font(.system(size: 10, weight: .semibold))
-        case .done:
-            Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold))
-        }
-    }
-
-    private var background: Color {
-        switch kind {
-        case .active: DoneColor.accentTint
-        case .doneToday: DoneColor.successTint
-        case .blocked: DoneColor.stateBlocked
-        case .risk: DoneColor.stateRiskTint
-        case .done: .clear
-        }
-    }
-
-    private var foreground: Color {
-        switch kind {
-        case .active: DoneColor.accentText
-        case .doneToday: DoneColor.successText
-        case .blocked: DoneColor.stateOnBlocked
-        case .risk: DoneColor.stateRiskText
-        case .done: DoneColor.stateOnDone
+        case .inPlan: "sun.max"
+        case .blocked: "nosign"
+        case .done: "checkmark"
         }
     }
 }
 
-/// Date ou durée : icône et texte secondaires, chiffres tabulaires, sans fond. Une échéance
-/// dépassée passe en texte d'alerte.
+/// Date, durée ou type : du texte de 12, chiffres à chasse fixe, avec une icône quand le contexte ne suffit
+/// pas. Une échéance dépassée passe en stateRiskText, avec le triangle.
 struct InfoChip: View {
-    /// Symbole SF : « calendar » pour une date, « clock » pour une durée.
-    let symbol: String
+    var symbol: String?
     let text: String
     var isAlert = false
+    @Environment(\.rowState) private var rowState
 
     var body: some View {
-        HStack(spacing: DoneSpace.s4) {
-            Image(systemName: symbol)
-                .font(.system(size: 10, weight: .medium))
+        HStack(spacing: 5) {
+            if let symbol = isAlert ? "exclamationmark.triangle" : symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .regular))
+            }
             Text(text)
         }
         .font(.done(.numericS))
-        .foregroundStyle(isAlert ? DoneColor.stateRiskText : DoneColor.textSecondary)
+        .foregroundStyle(isAlert ? rowState.color(DoneColor.stateRiskText) : rowState.secondary)
         .frame(height: 22)
         .fixedSize()
     }
 }
 
-/// Étiquette : icône et nom en texte secondaire, sans fond, comme les dates et les durées.
+/// Étiquette : icône et nom, en texte, comme les dates et les durées.
 struct TagChip: View {
     let name: String
+    @Environment(\.rowState) private var rowState
 
     var body: some View {
         HStack(spacing: DoneSpace.s4) {
             Image(systemName: "tag")
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: 10, weight: .regular))
             Text(name)
                 .lineLimit(1)
         }
-        .font(.sans(12, .medium))
-        .foregroundStyle(DoneColor.textSecondary)
-        .frame(height: 22)
+        .doneText(.caption)
+        .foregroundStyle(rowState.secondary)
         .fixedSize()
     }
 }
 
-/// Étiquette en pilule à contour coloré, comme les mots de l'accueil de mymind : le type d'une note, ou
-/// une étiquette de tâche dans une carte. Texte et contour de la même couleur, fond transparent ; 22 de
-/// haut, marge 10, 12 SemiBold. Dans une ligne de tâche, garder TagChip.
-struct TagPill: View {
-    let title: String
-    /// Couleur du texte et du contour. Pas de couleur par type de note.
-    var color: Color = DoneColor.textSecondary
+/// Priorité, « P1 » à « P3 », en texte simple : l'ordre de la liste dit déjà ce qui presse. Rien pour P4,
+/// la priorité de départ.
+struct PriorityChip: View {
+    let priority: Int
+    @Environment(\.rowState) private var rowState
 
     var body: some View {
-        Text(title)
-            .font(.sans(12, .semibold))
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .padding(.horizontal, 10)
-            .frame(height: 22)
-            .overlay(Capsule(style: .continuous).strokeBorder(color, lineWidth: 1))
-            .fixedSize()
+        if priority <= 3 {
+            Text("P\(priority)")
+                .font(.done(.numericS))
+                .foregroundStyle(rowState.secondary)
+                .fixedSize()
+                .help("Priorité \(priority)")
+        }
     }
 }
 
-/// Priorité : « P1 » sur teinte active, « P2 » en texte actif seul, rien pour P3 et P4.
-struct PriorityChip: View {
-    let priority: Int
+/// Ce que Done a compris pendant la saisie : la seule puce sur teinte, en pilule de 24.
+struct FoundChip: View {
+    let symbol: String
+    let text: String
 
     var body: some View {
-        if priority <= 2 {
-            Text("P\(priority)")
-                .font(.sans(12, priority == 1 ? .semibold : .medium).monospacedDigit())
-                .foregroundStyle(DoneColor.stateActiveText)
-                .padding(.horizontal, priority == 1 ? DoneSpace.s8 : 0)
-                .frame(height: 22)
-                .background(priority == 1 ? DoneColor.stateActiveTint : Color.clear, in: RoundedRectangle(cornerRadius: DoneRadius.chip, style: .continuous))
-                .fixedSize()
-                .help(priority == 1 ? "Priorité 1" : "Priorité 2")
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+            Text(text)
+                .lineLimit(1)
         }
+        .font(.sans(12, .semibold).monospacedDigit())
+        .foregroundStyle(DoneColor.stateActiveText)
+        .padding(.horizontal, 10)
+        .frame(height: 24)
+        .background(DoneColor.stateActiveTint, in: Capsule(style: .continuous))
+        .fixedSize()
     }
 }
 
 // MARK: Raccourcis
 
-/// Touche de raccourci, comme le « ⌘K » d'une recherche : texte seul, 12 SemiBold, à 60 % de la couleur
-/// du texte qui l'entoure. Montre un raccourci sans prendre la parole.
+/// Touche de raccourci, comme le « ⌘K » d'une recherche : texte seul, 12, de la couleur du texte qui
+/// l'entoure. Montre un raccourci sans prendre la parole.
 struct KeyCap: View {
     let key: String
 
     var body: some View {
         Text(key)
-            .font(.sans(12, .semibold).monospacedDigit())
-            .opacity(0.6)
+            .font(.done(.numericS))
             .fixedSize()
     }
 }
@@ -1084,65 +1187,102 @@ struct NavItem: View {
 
 // MARK: Réunions
 
-/// Bloc réunion, rayon sm. Hachuré à venir (temps pris), plein meetingNow en cours, gris une fois passé.
-/// Une occurrence de réunion récurrente porte une petite flèche devant son titre.
+/// Bloc de la grille : un aplat au rayon sm, marge 5 × 8, le titre en 12 Semibold et le créneau en 11.
+/// Quand la hauteur manque (`singleLine`), les deux tiennent sur une ligne.
+struct DayBlock: View {
+    enum Tone {
+        /// Réunion : meetingBg.
+        case meeting
+        /// Travail réservé : blockPlanned.
+        case planned
+        /// Le prochain travail réservé, un seul à la fois : plein actionPrimary.
+        case next
+        /// Passé, ou tâche faite : stateDone.
+        case past
+    }
+
+    let tone: Tone
+    let title: String
+    /// « 14:00 à 15:30 ».
+    let detail: String
+    /// Une occurrence de réunion récurrente porte la flèche de la répétition devant son titre.
+    var repeats = false
+    /// Du focus déjà fait : une pastille braise devant le titre.
+    var isFocus = false
+    var isStruck = false
+    var fillsHeight = false
+    var singleLine = false
+
+    var body: some View {
+        let layout = singleLine
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DoneSpace.s6))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        layout {
+            (mark + Text(title).strikethrough(isStruck))
+                .font(.sans(12, .semibold))
+                .lineLimit(fillsHeight && !singleLine ? 2 : 1)
+                .layoutPriority(1)
+            Text(detail)
+                .font(.done(.micro).monospacedDigit())
+                .lineLimit(1)
+        }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, DoneSpace.s8)
+        .padding(.vertical, singleLine ? 1 : 5)
+        .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
+        .background(background, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
+    }
+
+    /// Le signe devant le titre, dans la même ligne de texte pour passer à la ligne avec lui.
+    private var mark: Text {
+        if isFocus {
+            return Text(Image(systemName: "circle.fill"))
+                .font(.system(size: 7))
+                .baselineOffset(2)
+                .foregroundStyle(DoneColor.pomodoroFocus) + Text(" ")
+        }
+        return repeats ? Text(Image(systemName: "arrow.clockwise")) + Text(" ") : Text("")
+    }
+
+    private var background: Color {
+        switch tone {
+        case .meeting: DoneColor.meetingBg
+        case .planned: DoneColor.blockPlanned
+        case .next: DoneColor.actionPrimary
+        case .past: DoneColor.stateDone
+        }
+    }
+
+    private var foreground: Color {
+        switch tone {
+        case .meeting: DoneColor.textPrimary
+        case .planned: DoneColor.blockPlannedText
+        case .next: DoneColor.actionOnPrimary
+        case .past: DoneColor.stateOnDone
+        }
+    }
+}
+
+/// Une réunion : meetingBg à venir et en cours (« En cours, fin 15:30 »), stateDone une fois passée.
 struct MeetingBlock: View {
     let meeting: Meeting
     let now: Date
-    /// Créneau affiché sous le titre, par exemple « 14:00–15:00 ».
+    /// Créneau affiché sous le titre, par exemple « 14:00 à 15:00 ».
     let detail: String
     /// Remplit toute la hauteur proposée : un créneau de la grille du calendrier.
     var fillsHeight = false
-    /// Moins de 30 min : titre et créneau sur une seule ligne.
+    /// Trop court pour deux lignes : titre et créneau côte à côte.
     var singleLine = false
 
-    private enum Moment { case upcoming, now, past }
-
     var body: some View {
-        let moment: Moment = meeting.contains(now) ? .now : (meeting.end <= now ? .past : .upcoming)
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
-        let detailText = Text(moment == .now ? "En cours · fin \(Format.time(meeting.end))" : detail)
-            .font(.done(.numericS))
-        // Une occurrence de réunion récurrente porte la flèche de la répétition devant son titre.
-        let title = (meeting.seriesID == nil ? Text("") : Text(Image(systemName: "arrow.clockwise")) + Text(" ")) + Text(meeting.title)
-        Group {
-            if singleLine {
-                HStack(spacing: DoneSpace.s6) {
-                    title
-                        .font(.sans(12, .semibold))
-                        .lineLimit(1)
-                    detailText
-                        .lineLimit(1)
-                        .opacity(moment == .now ? 1 : 0.85)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    title
-                        .font(.sans(13, .semibold))
-                        .lineLimit(1)
-                    detailText
-                        .opacity(moment == .now ? 1 : 0.85)
-                }
-            }
-        }
-        .foregroundStyle(moment == .now ? DoneColor.meetingOnNow : (moment == .past ? DoneColor.textDisabled : DoneColor.textPrimary))
-        .padding(.horizontal, DoneSpace.s8)
-        .padding(.vertical, singleLine ? 1 : DoneSpace.s6)
-        .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
-        .background {
-            switch moment {
-            case .now:
-                shape.fill(DoneColor.meetingNow)
-            case .past:
-                shape.fill(DoneColor.stateDone)
-            case .upcoming:
-                ZStack {
-                    DoneColor.meetingBg
-                    Hatching()
-                }
-                .clipShape(shape)
-            }
-        }
+        DayBlock(
+            tone: meeting.end <= now ? .past : .meeting,
+            title: meeting.title,
+            detail: meeting.contains(now) ? "En cours, fin \(Format.time(meeting.end))" : detail,
+            repeats: meeting.seriesID != nil,
+            fillsHeight: fillsHeight,
+            singleLine: singleLine
+        )
     }
 }
 
@@ -1225,11 +1365,10 @@ struct ProgressRing: View {
     }
 }
 
-/// Barre de progression horizontale : piste pomodoro.track, plein state.active.
+/// Barre d'avancement horizontale, 5 de haut : piste pomodoroTrack, plein stateActive.
 struct ProgressBar: View {
     let fraction: Double
     var color: Color = DoneColor.stateActive
-    var height: CGFloat = 6
 
     var body: some View {
         GeometryReader { proxy in
@@ -1240,12 +1379,12 @@ struct ProgressBar: View {
                     .frame(width: proxy.size.width * max(0, min(1, fraction)))
             }
         }
-        .frame(height: height)
+        .frame(height: 5)
     }
 }
 
-/// Encadré de message, sans contour, rayon md, marges 14 × 10 : information en bleu, réussite en braise
-/// (plan du jour terminé), erreur en rouge sombre. Arrive en fondu (dur-base).
+/// Message court dans le contenu : un groupe surfaceDefault de 46 de haut au moins, rayon lg, une icône et
+/// une phrase. Seule l'erreur prend une couleur. Arrive en fondu (dur-base).
 struct NoticeBox: View {
     enum Tone {
         case info, success, error
@@ -1255,43 +1394,28 @@ struct NoticeBox: View {
     var tone: Tone = .info
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
-        HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
+        HStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(tone == .error ? DoneColor.stateRiskText : DoneColor.textSecondary)
             Text(text)
                 .doneText(.body)
+                .foregroundStyle(tone == .error ? DoneColor.stateRiskText : DoneColor.textPrimary)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(foreground)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, DoneSpace.s16)
         .padding(.vertical, 10)
-        .background(background, in: shape)
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        .doneCard()
         .doneArrive(animation: DoneMotion.appear)
     }
 
     private var symbol: String {
         switch tone {
         case .info: "info.circle"
-        case .success: "sun.max"
+        case .success: "checkmark"
         case .error: "exclamationmark.triangle"
-        }
-    }
-
-    private var foreground: Color {
-        switch tone {
-        case .info: DoneColor.stateActiveText
-        case .success: DoneColor.accentText
-        case .error: DoneColor.stateRiskText
-        }
-    }
-
-    private var background: Color {
-        switch tone {
-        case .info: DoneColor.stateActiveTint
-        case .success: DoneColor.accentTint
-        case .error: DoneColor.stateRiskTint
         }
     }
 }

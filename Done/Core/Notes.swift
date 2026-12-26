@@ -241,7 +241,7 @@ enum NoteTemplates {
     }
 
     static func meetingBody(_ meeting: Meeting) -> String {
-        "\(Format.time(meeting.start))–\(Format.time(meeting.end))\n\n## Ordre du jour\n\n## Notes\n\n## Décisions\n\n## Actions\n\n- [ ] "
+        "\(Format.range(meeting.start, meeting.end))\n\n## Ordre du jour\n\n## Notes\n\n## Décisions\n\n## Actions\n\n- [ ] "
     }
 
     static func journalTitle(_ day: Date) -> String {

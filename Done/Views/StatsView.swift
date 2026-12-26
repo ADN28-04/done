@@ -526,7 +526,6 @@ private struct PeriodHeader: View {
             Button { move(1) } label: { Image(systemName: "chevron.right") }
                 .buttonStyle(DoneIconButtonStyle())
                 .disabled(!canGoForward)
-                .opacity(canGoForward ? 1 : 0.4)
                 .help("Période suivante")
         }
     }
@@ -551,7 +550,7 @@ private struct MeterRow: View {
                     .foregroundStyle(DoneColor.textSecondary)
             }
             .doneText(.body)
-            ProgressBar(fraction: grown || reduceMotion ? fraction : 0, height: 8)
+            ProgressBar(fraction: grown || reduceMotion ? fraction : 0)
                 .opacity(grown || !reduceMotion ? 1 : 0)
         }
         .animation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion), value: grown)

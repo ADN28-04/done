@@ -116,7 +116,7 @@ struct TaskEditorSheet: View {
             VStack(spacing: 0) {
                 ForEach(steps) { step in
                     HStack(spacing: DoneSpace.s12) {
-                        TaskCheckbox(isDone: model.finishing.contains(step.id)) {
+                        TaskCheckbox(isDone: model.finishing.contains(step.id), title: step.title) {
                             if model.finishing.contains(step.id) {
                                 model.cancelFinishing(step.id)
                             } else {
@@ -140,7 +140,7 @@ struct TaskEditorSheet: View {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(DoneColor.stateActiveText)
-                        .frame(width: 18)
+                        .frame(width: 20)
                     TextField("Ajouter une étape", text: $newStep)
                         .textFieldStyle(.plain)
                         .font(.done(.body))
@@ -541,7 +541,7 @@ struct CaptureForm: View {
                         Text("\(index + 1)")
                             .font(.done(.numericS))
                             .foregroundStyle(DoneColor.textSecondary)
-                            .frame(width: 18)
+                            .frame(width: 20)
                         Text(step)
                             .doneText(.body)
                             .foregroundStyle(DoneColor.textPrimary)
@@ -567,7 +567,7 @@ struct CaptureForm: View {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(DoneColor.stateActiveText)
-                        .frame(width: 18)
+                        .frame(width: 20)
                     TextField("Ajouter une étape", text: $newStep)
                         .textFieldStyle(.plain)
                         .font(.done(.body))
