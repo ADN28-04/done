@@ -2,7 +2,7 @@ import Foundation
 
 /// Bloc de travail : du temps réservé au calendrier pour une tâche. Il dure par défaut un pomodoro,
 /// selon le type de la tâche (rapide, normale, Deepwork), et se déplace ou s'étire comme une réunion.
-/// Il compte comme du temps pris dans les créneaux libres, mais n'empêche pas de lancer une session
+/// Il réserve du temps dans la journée, mais n'empêche pas de lancer une session
 /// comme une réunion : pendant le bloc, Ma journée propose sa tâche. Gardé jusqu'à la fin de la
 /// semaine, comme les réunions.
 struct WorkBlock: Codable, Identifiable, Hashable {
@@ -66,6 +66,15 @@ extension TaskStore {
         workBlocks
             .filter { calendar.isDate($0.start, inSameDayAs: day) }
             .sorted { $0.start < $1.start }
+    }
+
+    /// L'heure prévue d'une tâche du plan ce jour-là : le début de son premier bloc de travail pas encore
+    /// fini, posé sur elle ou sur une de ses étapes.
+    func plannedStart(of taskID: String, on day: Date, now: Date, calendar: Calendar = .current) -> Date? {
+        workBlocks(on: day, calendar: calendar).first { block in
+            guard block.end > now, let task = self[block.taskID] else { return false }
+            return task.id == taskID || rootTask(of: task).id == taskID
+        }?.start
     }
 
     /// Tâches qui ont un bloc de travail pas encore fini : elles sont planifiées, et quittent les

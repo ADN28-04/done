@@ -1,26 +1,26 @@
 # Design system : Done v8 « macOS natif »
 
-Référence : `docs/design/macos/design-system/`, avec `README.md`, `tokens.json` et, pour chaque composant, `components/<Nom>/README.md` et un aperçu HTML (`preview.html`, classes `d-…` de `components/bundle.css`). L'écran cible est rendu dans `docs/design/macos/ma-journee-clair.png` et `ma-journee-sombre.png`. Dans le code, tout passe par `Done/Views/Theme.swift`, plus `Sidebar.swift` et `Toolbar.swift` pour la fenêtre et `HomeComponents.swift` pour la barre de saisie de Ma journée.
+Référence : `docs/design/macos/design-system/`, avec `README.md`, `tokens.json` et, pour chaque composant, `components/<Nom>/README.md` et un aperçu HTML (`preview.html`, classes `d-…` de `components/bundle.css`). L'écran cible est rendu dans `docs/design/macos/ma-journee-clair.png` et `ma-journee-sombre.png`. Dans le code, tout passe par `Done/Views/Theme.swift`, plus `Sidebar.swift` et `Toolbar.swift` pour la fenêtre, et `NextAction.swift`, `DayStrip.swift` et `HomeComponents.swift` pour Ma journée.
 
 L'esprit : une app qui a l'air livrée avec le Mac. La police du système, des gris neutres, un seul bleu pour agir, la braise pour le temps de focus et les réussites. Le verre est réservé à la navigation et à ce qui flotte ; le contenu est posé sur des aplats sans contour ni ombre.
 
 ## Passage à la v8
 
-Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Jusqu'à la quatrième, l'app mélange les deux styles : les fondations sont neuves, les composants pas encore.
+Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Ma journée est au nouveau style ; la fin de pomodoro, la barre de menus et les autres écrans gardent leur mise en page de la v7, sur les nouveaux composants, jusqu'à leur étape.
 
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Couleurs, polices, mesures et mouvement | Fait |
 | 2 | Boutons, cases, lignes, puces et blocs | Fait |
 | 3 | Barre latérale, barre d'outils et recherche | Fait |
-| 4 | Ma journée et la session, dans la page, avec l'anneau | À faire |
+| 4 | Ma journée et la session, dans la page, avec l'anneau | Fait |
 | 5 | Fin de pomodoro, barre de menus et saisie flottante | À faire |
 | 6 | Calendrier et Listes | À faire |
 | 7 | Notes et Stats | À faire |
 
 Les sections Couleurs, Typographie, Mesures et Mouvement décrivent la v8. À partir de « Composants », le texte décrit l'app telle qu'elle est aujourd'hui ; chaque étape réécrit les parties qu'elle refait, d'après les fiches de la référence.
 
-Rôles et pièces de la v7 encore cités, à retirer avec le dernier composant qui s'en sert : `accentTint` (position dans le plan sur Ma journée et dans la barre de menus, lueur du minuteur), `Font.timer` (Oswald) et `FontLoader`.
+Rôles et pièces de la v7 encore cités, à retirer avec le dernier composant qui s'en sert : `accentTint` (position dans le plan et lueur du minuteur, dans la barre de menus), `Font.timer` (Oswald) et `FontLoader`.
 
 ## Principes
 
@@ -77,7 +77,7 @@ Le code passe par des rôles (`DoneColor`), qui changent de valeur entre clair e
 | `blockPlanned` / `blockPlannedText` | #D9E7FA / #0C4A94 | #1C3A5E / #B9D8FB | Travail réservé (étape 2) |
 | `stateDone` / `stateOnDone` | #E9E9ED / #66666B | #333337 / #A8A8AE | Passé, terminé |
 | `stateBlocked` / `stateOnBlocked` | #E8E8EC / #1D1D1F | #3C3C40 / #F5F5F7 | Puce « Bloquée » |
-| `stateWaiting` | #86868B | #85858B | Pointillé : créneau libre, emplacement libre |
+| `stateWaiting` | #86868B | #85858B | Pointillé : emplacement libre |
 | `pomodoroFocus`, `pomodoroBreak`, `pomodoroPaused` | #FF5924, #1573DD, #86868B | #FF6A3D, #5AA2F0, #85858B | Anneau en concentration, en pause, à l'arrêt |
 | `pomodoroTrack` | #E8E8ED | #3C3C40 | Piste des anneaux et des barres |
 | `chart0` à `chart4` | #E6E6EA, #D3E4FA, #9CC4F4, #5499E8, #0F5BB5 | #38383C, #1D3654, #275690, #4488D8, #8FC3FB | Carte des créneaux de Stats, d'aucun à quatre pomodoros (étape 7) |
@@ -109,13 +109,13 @@ Dans le code, `.doneText(.style)` applique la police et l'interlignage. `Font.sa
 | `caption` | 12/16 | Regular | Métadonnées |
 | `label` | 12/16 | Semibold | En-têtes de colonne et intertitres (`Eyebrow`) |
 | `micro` | 11/14 | Regular | Heures d'une grille, graduations. Rien de plus petit |
-| `numericXL` | 38/44 | Light | Minuteur dans l'anneau (étape 4) |
+| `numericXL` | 38/44 | Light | Minuteur dans l'anneau |
 | `numericL` | 22/28 | Semibold | Chiffres clés |
 | `numericM` / `numericS` | 13/18, 12/16 | Medium / Regular | Heure en bout de ligne / horaires, compteurs |
 
 Attention à `callout` : 13 en v7, 15 en v8. Le petit texte d'appoint est en `body`.
 
-**Oswald SemiBold** (`Font.timer`) reste la seule police embarquée, pour les chiffres du minuteur de session (`FocusTimer`). Elle part avec lui, à l'étape 5.
+**Oswald SemiBold** (`Font.timer`) reste la seule police embarquée, pour les chiffres du minuteur de la barre de menus (`FocusTimer`). Elle part avec lui, à l'étape 5.
 
 ## Mesures
 
@@ -150,9 +150,9 @@ Le mouvement dit d'où vient une chose, ou que c'est fait ; il ne décore pas.
 | ease-spring, `dur-base` | `pop` | `.spring(response: 0.3, dampingFraction: 0.55)` | Case cochée, puce « Fait », pastille de série |
 | ease-out, `dur-slow` (420 ms) | `arrive` | `.smooth(duration: 0.42)` | Contenu qui change, barre latérale |
 | ease-in-out, `dur-slow` | `travel` | `.easeInOut(duration: 0.42)` | Ligne qui quitte sa liste |
-| ease-spring, `dur-slow` | `settle` | `.spring(response: 0.42, dampingFraction: 0.6)` | Puce de la saisie comprise ; verre qui s'ouvre, tâche calée (à partir de l'étape 3) |
+| ease-spring, `dur-slow` | `settle` | `.spring(response: 0.42, dampingFraction: 0.6)` | Puce de la saisie comprise ; verre qui s'ouvre |
 | ease-in-out, `dur-draw` (700 ms) | `draw` | `.easeInOut(duration: 0.7)` | Courbe qui se dessine |
-| ease-out, `dur-celebrate` (900 ms) | `burst`, `close` | `.easeOut(duration: 0.9)`, `.smooth(duration: 0.9)` | Éclat des réussites ; anneau qui démarre ou se ferme (étape 4) |
+| ease-out, `dur-celebrate` (900 ms) | `burst`, `close` | `.easeOut(duration: 0.9)`, `.smooth(duration: 0.9)` | Éclat des réussites ; anneau qui se ferme |
 
 Pièces communes, dans `Theme.swift` : `donePress` (appui, et `DonePressStyle` pour la case), `doneArrive` (fondu à l'apparition, avec une montée de 8 pour un contenu qui change), `CheckMarkShape` (coche à tracer avec `.trim`), `SunBurst` (huit pétales braise, un sur deux plus clair, qui partent une fois chaque fois que son compteur augmente).
 
@@ -160,7 +160,9 @@ Les moments animés :
 
 - **Cocher une tâche** : la case se tasse, rebondit et sa coche se trace ; huit pétales partent ; le titre se barre de gauche à droite ; « Fait » remplace l'échéance en rebondissant ; une seconde plus tard, la ligne quitte sa liste en glissant vers le bas. Le trait du titre et la coche se dessinent dans le même temps. Rouvrir ne rejoue rien.
 - **Fin de pomodoro** : la carte monte de 8 et apparaît ; l'anneau se referme ; la coche se trace et l'éclat part ; la pastille du pomodoro qui vient de finir rebondit.
-- **Plan du jour bouclé** : la barre du plan se remplit et un petit éclat part de son bout.
+- **Lancer le focus** : la ligne du haut passe en braise et l'anneau se remplit, une seconde après l'autre ; le texte ne bouge pas. En pause, l'anneau passe au gris en `dur-slow`.
+- **Changer de tâche** : le texte de la tête monte de 8 et apparaît. Changer de jour fait pareil avec les blocs de la journée.
+- **Plan du jour bouclé** : l'anneau se ferme, une coche remplace les chiffres et un grand éclat part.
 - **Changer d'écran** : l'écran quitté s'efface pendant que le nouveau apparaît, en fondu léger (`screen`).
 - **Sélecteur** : le segment choisi glisse vers la nouvelle option et s'étire un peu en route (`stretch`, 300 ms).
 - **Saisie comprise** : chaque puce de ce que Done a lu arrive en rebondissant (`settle`).
@@ -204,7 +206,8 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
 
 - **Groupe** (`doneCard`) : aplat `surfaceDefault`, rayon `lg`, sans contour ni ombre ; rayon `md` pour une carte serrée dans une feuille.
 - **Verre** (`doneGlass(in:)`) : `glassEffect` depuis macOS 26 ; avant, un matériau `regularMaterial` avec le reflet `glassRim` et `shadowGlass`. `doneRaised` est la carte de verre qui flotte : fin de pomodoro (rayon `sheet`), résultats de la recherche (rayon `popover`).
-- **Carte widget** (`WidgetCard`, `HomeView.swift`) : `doneCard` avec des marges de 22 × 20 ; en tête, l'`Eyebrow` à gauche (avec un accessoire éventuel, comme la position dans le plan) et un lien en `stateActiveText` 12 Semibold à droite, qui ouvre l'écran complet.
+- **Groupe avec en-tête** (`GroupCard`, `Components.swift`) : `doneCard`, marges 12 × 16 (12 × 8 quand il porte des lignes, pour que le survol ait sa place) ; en-tête de 30, avec le titre en `title`, une précision en `body` secondaire à la suite (« 1 sur 4 faites », « prochaine réunion à 14:00 ») et un contrôle à droite. Deux groupes côte à côte prennent la hauteur du plus haut.
+- **Carte widget** (`WidgetCard`, `StatsView.swift`) : la carte de la v7, pour Stats jusqu'à l'étape 7. `doneCard` avec des marges de 22 × 20, l'`Eyebrow` en tête.
 - **Encadré** (`NoticeBox`) : un groupe de 46 de haut au moins, rayon `lg`, marges 16 × 10, icône de 15 en `textSecondary` et une phrase en `body` ; arrive en fondu. `info` : « i » ; `success` : coche ; `error` : triangle, icône et texte en `stateRiskText`. Jamais dans une carte : là, une phrase en `body` secondaire suffit.
 - **Carte de note** (`NoteCard`, `NoteViews.swift`) : groupe de rayon `lg`, marges 16 × 14, `surfaceHover` au survol. `TagPill` du type, titre en `bodyStrong`, extrait en `body` sur trois lignes, jusqu'à trois cases cliquables (de 14). La tuile « Nouvelle note… » (`NewNoteTile`) est en pointillé `stateWaiting`.
 - **Mosaïque** (`MasonryLayout`) : chaque carte dans la colonne la plus courte, écart de 10 ; quatre colonnes au plus (220 de large au moins).
@@ -216,8 +219,9 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
   - Titre (`TaskTitle`) en `bodyStrong` sur deux lignes au plus, puis une ligne de `caption` séparée par des virgules : « Boutique, 2 étapes ».
   - `columns`, dans Listes : priorité (24), type et durée (112), puis échéance alignée à droite, en colonnes fixes ; « Dans le plan » ou « Bloquée » avant elles.
   - `compact`, dans les feuilles (Plan du jour, bilan du soir, recherche d'une tâche) : priorité, type et durée à la suite de la liste ; seule l'échéance est à droite. Rien ne pousse le titre.
-  - `minimal`, dans le plan de Ma journée : le titre et sa liste.
-  - Une tâche normale ne montre ni type ni durée : c'est le cas de départ.
+  - `plan`, dans le plan de Ma journée : les colonnes de `columns`, avec l'heure au bout (48). L'heure est celle du premier bloc de travail du jour (`TaskStore.plannedStart`), en `stateActiveText` pour la prochaine tâche ; sans bloc, l'échéance.
+  - `express`, à côté du plan : le titre en `body`, sa liste, et « depuis 3 j » quand elle traîne.
+  - Une tâche normale ne montre ni type ni durée : c'est le cas de départ. Sauf dans le plan du jour, où la durée compte : « Normale, 25 min ».
   - Étapes en retrait de 28 par niveau.
   - Cocher passe par `AppModel.completeSoon` : la tâche reste ouverte une seconde, le temps de l'animation, puis elle est cochée. Recliquer pendant cette seconde annule ; quitter Done enregistre aussitôt les coches en attente. `TaskWhen` remplace l'échéance par « Fait ».
 - **Tuile numérotée** (`NumberTile`) : 24, rayon `xs`. Pleine `actionPrimary` pour une place dans le plan, en contour `borderDefault` pour un emplacement libre.
@@ -250,30 +254,42 @@ La fenêtre est une `NavigationSplitView` (`RootView`) : macOS dessine le verre 
   - `planned` : travail réservé, `blockPlannedText` sur `blockPlanned` ;
   - `next` : le bloc en cours ou le prochain, un seul tous jours confondus (`TaskStore.nextWorkBlock`), plein `actionPrimary` ;
   - `past` : passé ou fait, `stateOnDone` sur `stateDone`, barré si la tâche est faite. Le focus déjà fait y ajoute une pastille `pomodoroFocus` devant le titre et sa durée.
-- **Réunion** (`MeetingBlock`) : un `DayBlock` ; pendant la réunion, « En cours, fin 15:30 » remplace le créneau. La pastille de réunion de la session (`MeetingPill`) est en `meetingBg`.
-- **Ligne de temps** (`DayTimeline`, `HourLabels`, `DayTimeline.swift`) : plage horaire en paramètre (de 8 h à 19 h par défaut). Réunions et blocs de travail se glissent (heure, et jour au calendrier) et s'étirent par leur bord bas (curseur de redimensionnement), au quart d'heure ; pendant le geste, l'élément suit avec un contour `focusRing` de 3, `shadowControl` et le créneau visé, et pâlit si le geste vise le passé. Une tâche déposée sur la grille y prend un bloc ; la grille survolée passe en `stateActiveTint`. Heure courante en braise, un point de 8 et un trait de 2, avec l'heure en `accentText` dans la gouttière (`HourLabels(now:)`). Créneaux libres de 30 min ou plus (`showsFreeSlots`) en pointillé `stateWaiting`, avec « 2 pomodoros possibles » ; cliquables avec `onFreeSlot`.
+- **Réunion** (`MeetingBlock`) : un `DayBlock` ; pendant la réunion, « En cours, fin 15:30 » remplace le créneau.
+- **Colonne d'un jour** (`DayTimeline`, `HourLabels`, `DayTimeline.swift`), au calendrier : de 8 h à 19 h. Réunions et blocs de travail se glissent (heure et jour) et s'étirent par leur bord bas (curseur de redimensionnement), au quart d'heure ; pendant le geste, l'élément suit avec un contour `focusRing` de 3, `shadowControl` et le créneau visé, et pâlit si le geste vise le passé. Une tâche déposée sur la grille y prend un bloc ; la grille survolée passe en `stateActiveTint`. Heure courante en braise, un point de 8 et un trait de 2, avec l'heure en `accentText` dans la gouttière (`HourLabels(now:)`).
+- **Journée à plat** (`DayStrip`, `DayStrip.swift`), sur Ma journée : les heures en colonnes (`micro` secondaire, dans une ligne de 22) et trois rangées, Réunions (44), Travail (44) et Pomodoros (30), nommées dans une colonne de 84.
+  - Mêmes gestes que la colonne, à l'horizontale : glisser, étirer le bord droit, déposer une tâche, cliquer le vide pour ajouter une réunion ou un bloc.
+  - De 8 h à 18 h, élargie à ce qui dépasse et à l'heure courante (`DayAgenda.hours`). Elle ne défile pas : les heures se resserrent, et une sur deux s'écrit quand elles font moins de 40.
+  - Blocs (`DayBlock`, `isFlat`) de 35 de haut, marge 2 × 6. Trop étroit pour son texte (moins de 92), un bloc l'écrit à sa droite si la place est libre, sinon il le coupe ; l'aide au survol le donne en entier.
+  - Des éléments qui se chevauchent se rangent l'un sous l'autre, sur 24 de haut, et la rangée grandit.
+  - Un pomodoro fait est un trait `pomodoroFocus` de 8. Heure courante : un point de 8 et un trait de 1,5 en `accent`, sur toute la hauteur.
+- Les deux partagent `TimelineItem` (ce qu'il y a un jour) et `EditableBlock` (l'apparence d'un geste).
 - **Bloc de travail** : un `DayBlock`. La fiche (`WorkBlockSheet`) reprend celle d'une réunion : tâche en `displayM`, jour et horaire, « Retirer le bloc », « Ouvrir la tâche », « Lancer le pomodoro », « Enregistrer ».
 - **Réunion récurrente** : une flèche `arrow.clockwise` devant le titre de chaque occurrence ; la fiche affiche « Réunion · Chaque lundi » et une ligne « Répétition » (`RecurrenceMenu`).
 - **Anneau et barre** : `ProgressRing` (voir Pomodoro) ; `ProgressBar`, hauteur 5, en capsule, plein `stateActive` sur `pomodoroTrack`.
 
-### Écran Ma journée (`HomeComponents.swift`)
+### Barre de saisie (`HomeComponents.swift`)
 
-- **Barre de saisie** (`CaptureBar`, `HomeCaptureBar`) : pilule de 54 sur `surfaceDefault`, avec un liseré `borderSubtle`. À gauche un + et le texte ; à droite les genres (Tâche, Note, Réunion) en pilules de 38 avec leur icône (`surfaceSelected` pour le genre choisi, `bgSunken` pour les autres) et l'envoi, rond de 34. Après un ajout, la puce « Ajoutée dans Inbox » reste 2 s au-dessus.
+- **Barre de saisie** (`CaptureBar`, `HomeCaptureBar`) : pilule de verre de 48, 560 de large au plus, qui flotte à 18 du bas de Ma journée ; la page défile dessous.
+  - À gauche, ce qu'on note en une icône : un + pour une tâche. Un clic propose Tâche, Note ou Réunion ; après une note ou une réunion, la barre revient aux tâches.
+  - Texte de 14. Ce que Done reconnaît à la fin du titre s'affiche en puces à droite, trois au plus (`QuickEntryHint(isInline:)`). L'envoi est rond, de 34.
+  - Entrée ajoute, Échap vide, ⌘ Entrée ouvre la saisie complète. Après l'ajout, « Ajoutée à l'Inbox » et une coche prennent la place du texte pendant 1,8 s.
 
 La barre de saisie a un aperçu Xcode (`#Preview`) dans `HomeComponents.swift`.
 
 ## Ma journée
 
-`HomeView` (⌘1), l'écran d'arrivée. L'étape 4 le remplace par la version allégée de `docs/design/macos/maquettes/ma-journee-deux-versions.html`. Aujourd'hui :
+`HomeView` (⌘1), l'écran d'arrivée : la version allégée de `docs/design/macos/maquettes/ma-journee-deux-versions.html`. Une page qui défile, marges de 40 à gauche et 28 à droite, écart de 16.
 
 - **Barre d'outils** : la salutation en titre, la phrase de faits en précision.
-- **Grille** : trois cartes widget pour peu de charge mentale (maquette validée : `docs/design/mymind/maquettes/ma-journee-simplifiee.html`), en deux colonnes (1,55 / 1, la droite à 320 au moins), écart de 16. À gauche, Maintenant à sa hauteur, puis Aujourd'hui sur le reste ; à droite, Ma journée sur toute la hauteur.
-  1. **Maintenant** : la position dans le plan (« • Tâche 1 sur 3 » en `accentText` sur `accentTint`), l'étape en `displayXL`, sa tâche en `callout` (« étape 2 sur 5 »), la note de reprise, un anneau de 86 en braise avec la durée (un clic en propose une autre), « Lancer le focus », « Découper… », deux boutons ronds à icône (`DoneIconButtonStyle`, nommés au survol) : changer de tâche (`arrow.left.arrow.right`) et passer, la mettre en fin de plan (`forward.end`), puis le temps libre avant la prochaine réunion. Pas de puces. Selon la journée : bilan du soir (à l'heure du réglage, avec « Plus tard »), jour de congé avec « Travailler quand même », pas de plan, plan terminé, plan bloqué, pas le temps avant une réunion, pause due.
-  2. **Aujourd'hui** : barre d'avancement suivie du compte (« 1 sur 3 » en `numericS` secondaire), tâches faites en haut (barrées, « Fait »), puis les tâches du plan avec case et tuile numérotée, sur deux étages sans puces (le titre, puis sa liste). Dessous, après un `Hairline`, les express : un éclair braise, « Express » et « moins de 5 min, sans minuteur », leur nombre ; une ligne par express (case, titre en `body`, « depuis 3 j » quand elle traîne), les cinq plus anciennes puis « + 3 autres ». En pied, après un `Hairline`, « Hors plan : 2 échéances aujourd'hui et 1 en retard » en `caption` secondaire et « Voir », qui ouvre le Plan du jour. Une tâche glissée depuis une liste rejoint le plan. Lien « Modifier le plan » (ou « Choisir le plan »).
-  3. **Ma journée** : la ligne de temps, de l'heure courante moins une jusqu'à 19:00, à 40 par heure, avec les créneaux libres ; un clic sur un créneau libre lance la prochaine action, ailleurs il propose une réunion. Lien « Calendrier ».
-- Hors de l'écran : les notes (⌘3, le journal du jour en premier), le focus du jour (barre de menus, Stats ⌘5), les échéances (ligne « Hors plan », Plan du jour, Calendrier).
+- **Tête** (`NextAction`, `NextAction.swift`) : posée sur le fond, sans groupe, 184 de haut au moins. À gauche, une ligne en 13 Semibold, le titre en `displayXL` sur deux lignes au plus, une ligne en `callout`, puis les boutons ; à droite, l'anneau de 172.
+  - Prête : « Prochaine action, à 11:30 » (ou « bloc jusqu'à 13:00 », « hors plan »), la prochaine étape, « Deepwork, 50 min, dans Catalogue » (ou « Normale, 25 min, étape 2 sur 4 de « … » »), la note de reprise. « Lancer le focus », « Découper… », et deux boutons ronds à icône, nommés au survol : changer de tâche (`arrow.left.arrow.right`) et passer (`forward.end`). Un clic sur l'anneau change la durée.
+  - En session : voir Pomodoro.
+  - Sinon, le même gabarit dit quoi faire : bilan du soir (avec « Plus tard »), jour de congé (« Travailler quand même »), pas de plan, liste vide, plan bloqué, pas le temps avant une réunion, sans anneau ; plan terminé, « Plan du jour, 4 sur 4 », l'anneau fermé et sa coche. Une pause due remplace « Lancer le focus ».
+- **Journée** (`GroupCard` et `DayStrip`) : la date, la prochaine réunion (`DayAgenda.headline`), et Hier, Aujourd'hui, Demain.
+- **Plan du jour** (`GroupCard`) : « 1 sur 4 faites » et « Modifier » ; les tâches faites en haut, barrées, puis les autres avec leur heure. En pied, « Hors plan : 1 en retard et 2 échéances aujourd'hui » et « Voir », qui ouvrent le Plan du jour en feuille. Une tâche glissée depuis une liste rejoint le plan ; glissée dans la journée, elle y prend un bloc.
+- **Express** (`GroupCard`, 300 de large) : à droite du plan, à la même hauteur ; les cinq plus anciennes, puis « + 3 autres ». Sans express, le plan prend toute la largeur. Sous 900 de large, les express passent sous le plan.
 - **Barre de saisie** en bas.
-- **Clavier** : ↑ ↓ parcourent le plan puis les express, Espace coche, ↩ ouvre la fiche. À l'ouverture, aucune ligne n'est choisie : la première flèche choisit la première (↓) ou la dernière (↑), comme dans les listes.
+- **Clavier** : ↑ ↓ parcourent le plan puis les express, Espace coche, ↩ ouvre la fiche. À l'ouverture, aucune ligne n'est choisie : la première flèche choisit la première (↓) ou la dernière (↑), comme dans les listes. Sans ligne choisie, Espace met la session en pause ou la reprend.
 
 ## Listes
 
@@ -299,22 +315,20 @@ La vue d'un projet montre d'abord ses propres tâches, puis un groupe par sous-p
 
 - **Barre latérale** et barre d'outils (voir plus haut). Raccourcis : ⌘1 Ma journée, ⌘2 Calendrier, ⌘3 Notes, ⌘4 Toutes les tâches, ⌘5 Stats, ⌘N saisie complète, ⌘K recherche, ⌃⌘S barre latérale.
 - **Réglages** : leur propre fenêtre (680 × 680), depuis le menu Done ou ⌘,.
-- **Session** (l'étape 4 la ramène dans la page) : lancer le focus fait passer Ma journée sur tout l'écran (minuteur, interruption, fin de session, pause) et replie la barre latérale, qui revient à la fin ; son bouton la montre aussi pendant la session. Si l'on change d'écran, la session continue : le minuteur s'affiche à droite de Ma journée dans la barre latérale, et un clic dessus (ou ⌘1) y ramène. Une réunion en cours s'affiche en haut de l'écran de session pendant une interruption.
+- **Session** : lancer le focus reste sur Ma journée. Seule la tête change ; la journée, le plan et la barre de saisie restent utilisables, et la barre latérale ne bouge pas. Si l'on change d'écran, la session continue : le minuteur s'affiche à droite de Ma journée dans la barre latérale, et un clic dessus (ou ⌘1) y ramène.
 - Le minuteur reste aussi dans la barre de menus, même fenêtre fermée.
 
 ## Pomodoro
 
-- **Minuteur** (`FocusTimer`, grands chiffres de la v7 ; les étapes 4 et 5 le remplacent par l'anneau de 172) :
-  - Le temps restant en Oswald Semibold de 142 (`Font.timer`), minutes sur deux chiffres (« 08:42 »), sur une ligne de 142. Chaque chiffre dans une case de 0,503 em (le chiffre le plus large moins 0,04 em), les deux-points dans une case de 0,251 em : les chiffres sont serrés et ne bougent pas d'une seconde à l'autre. `textPrimary`, `textSecondary` à l'arrêt.
-  - À 22 dessous, une règle de 1000 au plus (seule sa longueur suit la place), de 0 à gauche à la durée de la session à droite : une graduation par minute (2 × 11 en `textSecondary` toutes les 5 min, 1,2 × 6 en `textDisabled` sinon, à 18 sous le haut de la règle), un chiffre toutes les 5 min (toutes les 10 au-delà de 30 min) en 12 Semibold secondaire, sans unité ; le premier calé à gauche, le dernier à droite.
-  - Sur la piste `pomodoroTrack` de 11, une barre ancrée à gauche dont le bout avance vers 0 et pointe les minutes qui restent ; elle glisse d'une seconde à l'autre (`DoneMotion.tick`).
-  - En concentration : `pomodoroFocus`, en braise. Dans la dernière minute, une lueur `accentTint` de 21 de haut va et vient sous la barre (`timerGlow`, de 0,35 à 0,9).
-  - À l'arrêt : `pomodoroPaused`, « En pause » dessous, et les chiffres clignotent lentement (`timerBlink`, de 1 à 0,35).
-  - En pause : la barre passe en `pomodoroBreak`, bleu (lueur `stateActiveTint`), avec « de pause, sur 5 min ».
-  - Dessous, à 22, « sur 25 min » en 14 Bold secondaire.
-  - Avec « Réduire les animations », ni lueur qui bouge (elle reste à 0,6) ni clignotement.
+- **Anneau** (`TimerRing`, sur `ProgressRing`) : 172, trait de 6 à bouts ronds sur `pomodoroTrack`. Il se remplit depuis midi avec le temps écoulé et glisse d'une seconde à l'autre (`DoneMotion.tick`). Au centre, le temps restant en `numericXL` et l'état en `caption` secondaire.
+  - « Prêt » : la piste seule. « Focus » : `pomodoroFocus`. « En pause » et « Interrompu » : `pomodoroPaused`. « Pause » : `pomodoroBreak`. Plan terminé : fermé, avec une coche.
   - Aucune couleur d'alerte, même à la fin.
-- **Fin de pomodoro** (`OutcomeView`, composant `PomodoroDone` de la référence) : carte de verre de 520 (`doneRaised`, rayon `sheet`).
+- **Session**, dans la tête de Ma journée : la ligne du haut dit l'état, « En focus » en `accentText`.
+  - En focus : « Pause » en principal, « C'est fait » (⌘↩), « Interrompre… » (le menu des raisons), « Bloqué… », et « + 5 min » en discret tant que la rallonge le permet. En pause, « Reprendre » remplace « Pause ».
+  - Interrompu : « Interrompu, urgence, depuis 02:10 », le champ de reprise, « Reprendre », « Choisir autre chose », « Tâche urgente… ».
+  - Pause : « Lève les yeux de l'écran », « Ensuite : « … » », et « Passer la pause », sauf si elle est obligatoire.
+- **Minuteur de la barre de menus** (`FocusTimer`, `metrics: .panel`) : les grands chiffres de la v7 en Oswald et leur règle graduée, jusqu'à l'étape 5.
+- **Fin de pomodoro** (`OutcomeView`, composant `PomodoroDone` de la référence) : carte de verre de 520 (`doneRaised`, rayon `sheet`), au centre de Ma journée, qui reste visible dessous. L'étape 5 lui donne sa forme de la v8.
   - Anneau de 56 au trait de 6 en `pomodoroFocus` qui se referme, puis une coche qui se trace au centre et l'éclat.
   - « Pomodoro terminé » (ou le titre de l'étape cochée en avance) en `displayM`, la durée et la tâche en `body` secondaire.
   - Pour un pomodoro terminé, la série du jour : une pastille `accent` de 10 par pomodoro fait (8 au plus), une pastille vide pour le prochain, et « 3e pomodoro aujourd'hui » en `accentText`. Un pomodoro est un minuteur mené au bout, rallonges comprises (`Stats.pomodoros`).
@@ -360,9 +374,12 @@ La référence a été écrite depuis un état de Done plus ancien. Ce qu'elle n
 
 - **Ma journée allégée** : l'écran cible est la version à trois blocs (prochaine action, journée, plan du jour), pas la version à cinq de la fiche ; les chiffres clés restent dans Stats et les notes dans Notes.
 - **Étiquettes**, dans la barre latérale sous les projets.
-- **Express**, sous le plan du jour.
+- **Express**, à côté du plan du jour, avec « depuis 3 j » au lieu du jour de création.
 - **Salutation variée** (`DayGreeting`), à la place du seul « Bonjour ».
-- **« Interrompre » et « Bloqué… »** pendant une session.
+- **« Interrompre » et « Bloqué… »** pendant une session, et « C'est fait » plutôt que « Terminer ».
+- **Changer de tâche et passer** : deux boutons à icône à côté de « Découper… ».
+- **Genres de la barre de saisie** : le + ouvre le choix entre tâche, note et réunion.
+- **Journée à plat sans défilement** : les heures se resserrent, et un bloc trop étroit écrit son titre à sa droite.
 - **Pas de vues Jour et Mois** au calendrier : Done garde la semaine.
 - **macOS 14** reste le minimum : le verre du système vient avec macOS 26, un matériau le remplace avant.
 - **Cocher laisse une seconde**, et la ligne cochée descend de 12 en s'effaçant.

@@ -149,20 +149,21 @@ struct Sidebar: View {
 
     // MARK: Écrans
 
-    /// Ma journée, avec à droite le minuteur d'une session en cours, qui y ramène.
+    /// Ma journée, avec à droite, vu d'un autre écran, le minuteur d'une session en cours, qui y ramène.
     private var homeItem: some View {
         // Chaque seconde pendant une session, pour le minuteur ; sinon chaque minute.
-        TimelineView(.periodic(from: .now, by: engine.phase == .idle ? 60 : 1)) { _ in
+        let showsTimer = engine.phase != .idle && screen != .home
+        return TimelineView(.periodic(from: .now, by: showsTimer ? 1 : 60)) { _ in
             NavItem(
                 title: "Ma journée",
                 symbol: "sun.max",
-                counter: engine.phase == .idle ? nil : engine.menuBarText,
+                counter: showsTimer ? engine.menuBarText : nil,
                 burstCount: planCelebrations,
                 isSelected: screen == .home
             ) {
                 open(.home)
             }
-            .help(engine.phase == .idle ? "Ma journée (⌘1)" : "Revenir à la session (⌘1)")
+            .help(showsTimer ? "Revenir à la session (⌘1)" : "Ma journée (⌘1)")
         }
     }
 

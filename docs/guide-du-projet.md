@@ -180,12 +180,13 @@ Ces problèmes sont déjà arrivés ; les reconnaître fait gagner du temps.
 - **Un chemin avec une espace.** Toujours entre guillemets dans le Terminal (`"$PWD/build"`, `"$HOME/Documents/Projets Perso/Done"`). Les scripts de `scripts/` le font déjà ; un nouveau script doit faire de même.
 
 - **Des puces qui écrasent un titre.** Dans une carte ou une feuille étroite, une rangée de puces qui ne rétrécit pas pousse le titre à zéro et élargit la carte. Dans ces endroits, `TaskRowContent` garde sa disposition `compact` : priorité, type et durée suivent la liste dans une phrase qui se coupe, et seule l'échéance reste à droite. Les colonnes fixes (`columns`) sont pour l'écran Listes, qui a la place.
+- **`onKeyPress` autour d'un champ de texte.** Une vue qui écoute Espace ou Entrée les reçoit avant le champ qu'elle contient : une espace tapée dans une note cocherait la tâche choisie. Poser ces raccourcis sur la liste seule, pas sur la page qui contient aussi des champs (`HomeView`).
 - **Une carte qui déborde de sa colonne.** Un `.frame(width:)` ne coupe pas son contenu : un enfant trop large dépasse des deux côtés. Chercher l'enfant qui ne peut pas rétrécir.
 - **Une ligne choisie d'office.** Une sélection au clavier posée à l'ouverture colore une ligne sans action de la personne. La sélection n'apparaît qu'après une flèche ou un clic.
 - **`@State` lu dans `App.init`.** Lire l'état d'une vue hors de son corps renvoie une valeur figée. Créer l'objet dans une variable locale, puis le passer.
 - **`@Query` dans la barre de menus.** La scène `MenuBarExtra` a besoin de son propre `.modelContainer`.
 - **Fenêtre flottante non activante.** Le focus clavier et la taille de la fenêtre se gèrent à la main (`QuickCapturePanel`).
-- **Le contexte de fichiers lourds.** `Theme.swift` (1 400 lignes), `HomeView.swift` et `ConnectorTools.swift` (900 lignes) sont longs : lire la partie utile, pas tout le fichier.
+- **Le contexte de fichiers lourds.** `Theme.swift` (1 500 lignes) et `ConnectorTools.swift` (900 lignes) sont longs : lire la partie utile, pas tout le fichier.
 - **SwiftData et `#Predicate`.** Les prédicats ne capturent que des constantes locales simples. Calculer la valeur avant.
 
 ## Garder la documentation à jour

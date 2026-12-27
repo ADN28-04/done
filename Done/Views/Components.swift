@@ -9,8 +9,10 @@ struct TaskRowContent: View {
         case compact
         /// Listes : priorité (24), type et durée (112) et échéance en colonnes, pour descendre à l'œil.
         case columns
-        /// Le plan de Ma journée : l'ordre et le titre suffisent, sans échéance ni durée.
-        case minimal
+        /// Le plan de Ma journée : les mêmes colonnes, plus serrées, avec la durée de toutes les tâches.
+        case plan
+        /// Les express de Ma journée : le titre et sa liste, sans priorité, durée ni échéance.
+        case express
     }
 
     @Environment(AppModel.self) private var model
@@ -26,11 +28,15 @@ struct TaskRowContent: View {
     var showsPlan = false
     /// L'étiquette de la vue en cours : inutile de la répéter sur chaque ligne.
     var hiding: String?
+    /// Au bout de la ligne, à la place de l'échéance : l'heure prévue dans la journée, ou « depuis 3 j ».
+    var when: String?
+    /// La prochaine tâche : son heure ressort.
+    var isNext = false
 
     var body: some View {
         HStack(spacing: DoneSpace.s12) {
             VStack(alignment: .leading, spacing: 0) {
-                TaskTitle(title: task.title, isFinishing: isFinishing, isMuted: task.isBlocked)
+                TaskTitle(title: task.title, isFinishing: isFinishing, isMuted: task.isBlocked, style: layout == .express ? .body : .bodyStrong)
                 if !details.isEmpty || !tags.isEmpty {
                     HStack(spacing: DoneSpace.s8) {
                         if !details.isEmpty {
@@ -55,7 +61,7 @@ struct TaskRowContent: View {
                     StateChip(kind: .inPlan, title: "Dans le plan")
                 }
             }
-            if layout == .columns {
+            if layout == .columns || layout == .plan {
                 // ZStack : une colonne vide garde sa largeur.
                 ZStack(alignment: .leading) { PriorityChip(priority: task.priority) }
                     .frame(width: 24, alignment: .leading)
@@ -64,8 +70,16 @@ struct TaskRowContent: View {
                 }
                 .frame(width: 112, alignment: .leading)
             }
-            TaskWhen(due: layout == .minimal ? nil : task.due, isFinishing: isFinishing)
-                .frame(minWidth: layout == .columns ? 88 : nil, alignment: .trailing)
+            TaskWhen(due: layout == .express ? nil : task.due, text: when, isNext: isNext, isFinishing: isFinishing)
+                .frame(minWidth: whenWidth, alignment: .trailing)
+        }
+    }
+
+    private var whenWidth: CGFloat? {
+        switch layout {
+        case .columns: 88
+        case .plan: 48
+        case .compact, .express: nil
         }
     }
 
@@ -80,7 +94,7 @@ struct TaskRowContent: View {
         }
         let steps = model.index.children(of: task.id).count
         if steps > 0 { parts.append("\(steps) étape\(steps > 1 ? "s" : "")") }
-        if layout != .minimal, let recurrence = task.recurrence { parts.append(recurrence.label.lowercased()) }
+        if layout == .compact || layout == .columns, let recurrence = task.recurrence { parts.append(recurrence.label.lowercased()) }
         if layout == .columns, !task.notes.isEmpty { parts.append("notes") }
         let line = parts.filter { !$0.isEmpty }.joined(separator: ", ")
         return line.prefix(1).uppercased() + line.dropFirst()
@@ -91,13 +105,14 @@ struct TaskRowContent: View {
         layout == .columns ? task.tags.filter { $0 != hiding } : []
     }
 
-    /// Type et durée de session. Une tâche normale n'affiche rien : c'est le cas de départ.
+    /// Type et durée de session. Une tâche normale n'affiche rien, c'est le cas de départ, sauf dans le
+    /// plan du jour, où la durée compte.
     private var kind: String? {
         switch task.kind {
         case .quick: "\(task.kind.label), \(Format.minutes(Double(model.rules.quickMinutes)))"
         case .deepwork: "\(task.kind.label), \(Format.minutes(Double(model.rules.deepworkMinutes)))"
         case .express: task.kind.label
-        case .normal: nil
+        case .normal: layout == .plan ? "\(task.kind.label), \(Format.minutes(Double(model.rules.defaultMinutes)))" : nil
         }
     }
 }
@@ -143,10 +158,13 @@ struct TaskTitle: View {
     }
 }
 
-/// Bout droit d'une ligne de tâche : son échéance, que « Fait » remplace en rebondissant quand la tâche
-/// vient d'être cochée (DoneMotion.pop). Avec « Réduire les animations », un fondu.
+/// Bout droit d'une ligne de tâche : son échéance, ou le texte donné (l'heure prévue), que « Fait » remplace
+/// en rebondissant quand la tâche vient d'être cochée (DoneMotion.pop). Avec « Réduire les animations », un
+/// fondu.
 struct TaskWhen: View {
     var due: Date?
+    var text: String?
+    var isNext = false
     let isFinishing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -155,6 +173,9 @@ struct TaskWhen: View {
             if isFinishing {
                 StateChip(kind: .done, title: "Fait")
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+            } else if let text {
+                InfoChip(text: text, isActive: isNext)
+                    .transition(.opacity)
             } else if let due {
                 InfoChip(text: Format.chipDate(due), isAlert: Format.isOverdue(due))
                     .transition(.opacity)
@@ -174,16 +195,20 @@ func taskRowTransition(reduced: Bool) -> AnyTransition {
 /// priorité, étiquettes. Chaque puce arrive en rebondissant. Rien quand il n'y a rien à lire.
 struct QuickEntryHint: View {
     let entry: QuickEntry
+    /// Dans la barre de saisie de Ma journée : les puces seules, trois au plus.
+    var isInline = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if !entry.pieces.isEmpty {
             HStack(spacing: DoneSpace.s6) {
-                Text("Compris")
-                    .doneText(.caption)
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .padding(.trailing, DoneSpace.s2)
-                ForEach(Array(entry.pieces.enumerated()), id: \.offset) { _, piece in
+                if !isInline {
+                    Text("Compris")
+                        .doneText(.caption)
+                        .foregroundStyle(DoneColor.textSecondary)
+                        .padding(.trailing, DoneSpace.s2)
+                }
+                ForEach(Array(entry.pieces.prefix(isInline ? 3 : entry.pieces.count).enumerated()), id: \.offset) { _, piece in
                     chip(piece)
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
                 }
@@ -287,21 +312,54 @@ struct ResumeNoteField: View {
     }
 }
 
-/// Rappel de la note de reprise, quand la tâche revient sur l'écran Focus.
-struct ResumeNoteCard: View {
-    let note: ResumeNote
+// MARK: Groupes
+
+/// Groupe avec son en-tête de 30 : le titre, une précision à la suite en texte secondaire, un contrôle à
+/// droite, puis le contenu. Marge 12 × 16 ; avec des lignes (`hasRows`), 8 sur les côtés, pour que le
+/// survol ait sa place. Prend la hauteur qu'on lui donne : deux groupes côte à côte s'alignent.
+struct GroupCard<Control: View, Content: View>: View {
+    let title: String
+    var detail: String?
+    var hasRows = false
+    @ViewBuilder let control: Control
+    @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DoneSpace.s4) {
-            Eyebrow(text: "Où tu en étais · \(Format.moment(note.writtenAt))")
-            Text(note.text)
-                .doneText(.body)
-                .foregroundStyle(DoneColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: DoneSpace.s8) {
+            HStack(spacing: DoneSpace.s16) {
+                HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s6) {
+                    Text(title)
+                        .doneText(.title)
+                        .foregroundStyle(DoneColor.textPrimary)
+                    if let detail {
+                        Text(detail)
+                            .doneText(.body)
+                            .foregroundStyle(DoneColor.textSecondary)
+                    }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                control
+            }
+            .frame(minHeight: 30)
+            .padding(.horizontal, hasRows ? DoneSpace.s8 : 0)
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, DoneSpace.s16)
-        .padding(.vertical, DoneSpace.s12)
-        .frame(maxWidth: 520, alignment: .leading)
-        .doneCard(radius: DoneRadius.md)
+        .padding(.horizontal, hasRows ? DoneSpace.s8 : DoneSpace.s16)
+        .padding(.top, DoneSpace.s12)
+        .padding(.bottom, hasRows ? DoneSpace.s8 : DoneSpace.s12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .doneCard()
+    }
+}
+
+extension GroupCard where Control == EmptyView {
+    init(title: String, detail: String? = nil, hasRows: Bool = false, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.detail = detail
+        self.hasRows = hasRows
+        self.control = EmptyView()
+        self.content = content()
     }
 }

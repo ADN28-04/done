@@ -111,7 +111,7 @@ Le contexte d'un modèle local est court : ce qu'on lui donne compte plus que ce
 
 - **Commencer par `AGENTS.md`**, qui est court. Laisser l'agent ouvrir `CLAUDE.md` et les guides quand la tâche le demande, plutôt que tout charger d'emblée.
 - **Nommer les fichiers.** « Modifie `Planner.suggest` dans `Done/Core/Planner.swift` » vaut mieux que « change la façon dont Done choisit les tâches ».
-- **Lire par morceaux les gros fichiers** : `Theme.swift` (1 400 lignes), `HomeView.swift`, `ConnectorTools.swift`, `NoteViews.swift` (900 lignes chacun). Demander d'abord à l'agent de chercher le symbole avec `grep -n`, puis de lire les lignes utiles.
+- **Lire par morceaux les gros fichiers** : `Theme.swift` (1 500 lignes), `HomeView.swift`, `ConnectorTools.swift`, `NoteViews.swift` (900 lignes chacun). Demander d'abord à l'agent de chercher le symbole avec `grep -n`, puis de lire les lignes utiles.
 - **Une session par étape.** Après un commit, repartir d'une session neuve plutôt que d'enchaîner dans un contexte plein.
 
 ## La méthode, adaptée à une IA locale

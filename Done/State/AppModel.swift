@@ -153,19 +153,34 @@ final class AppModel {
         }
     }
 
-    /// Où la tâche est rangée : son projet, sinon sa première étiquette, sinon l'Inbox.
     /// Sous une action proposée : sa liste pour une tâche seule, sinon « Tâche · étape 2 sur 4 ».
     func actionContext(_ action: TodoTask, root: TodoTask) -> String {
         guard action.id != root.id else { return listName(for: root) }
-        let steps = store.tasks
-            .filter { $0.parentID == action.parentID }
-            .sorted { $0.position < $1.position }
-        if let index = steps.firstIndex(where: { $0.id == action.id }), action.parentID == root.id {
-            return "\(root.title) · étape \(index + 1) sur \(steps.count)"
-        }
-        return root.title
+        return stepPlace(action, root: root).map { "\(root.title) · étape \($0)" } ?? root.title
     }
 
+    /// Sous le titre de la prochaine action, sur Ma journée : « Deepwork, 50 min, dans Catalogue », ou, pour
+    /// une étape, « Normale, 25 min, étape 2 sur 4 de « Landing hiver » ».
+    func actionLine(_ action: TodoTask, root: TodoTask, minutes: Int) -> String {
+        let kind = action.kind == .normal ? root.kind : action.kind
+        let length = "\(kind.label), \(Format.minutes(Double(minutes)))"
+        guard action.id != root.id else {
+            let list = listName(for: root)
+            return "\(length), dans \(list == listName(.inbox) ? "l'Inbox" : list)"
+        }
+        return "\(length), " + (stepPlace(action, root: root).map { "étape \($0) de" } ?? "dans") + " « \(root.title) »"
+    }
+
+    /// « 2 sur 4 », la place d'une étape directe de sa tâche.
+    private func stepPlace(_ action: TodoTask, root: TodoTask) -> String? {
+        guard action.parentID == root.id else { return nil }
+        let steps = store.tasks
+            .filter { $0.parentID == root.id }
+            .sorted { $0.position < $1.position }
+        return steps.firstIndex { $0.id == action.id }.map { "\($0 + 1) sur \(steps.count)" }
+    }
+
+    /// Où la tâche est rangée : son projet, sinon sa première étiquette, sinon l'Inbox.
     func listName(for task: TodoTask) -> String {
         if project(task.projectID) != nil { return projectName(task.projectID) }
         return task.tags.first ?? "Inbox"

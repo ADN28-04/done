@@ -14,9 +14,8 @@ struct RootView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(FocusEngine.self) private var engine
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen: Screen = .home
-    /// Barre latérale montrée ou repliée ; repliée d'office pendant une session.
+    /// Barre latérale montrée ou repliée.
     @State private var columns: NavigationSplitViewVisibility
     /// Le choix de la personne (⌃⌘S), gardé d'une ouverture à l'autre.
     @AppStorage(SettingsKey.sidebarHidden) private var sidebarHidden = false
@@ -58,14 +57,8 @@ struct RootView: View {
                 onSearch: { searchRequests += 1 }
             )
         }
-        // La barre latérale s'efface pendant une session, et revient comme on l'avait laissée.
-        .onChange(of: inSession) { _, active in
-            withAnimation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion)) {
-                columns = active || sidebarHidden ? .detailOnly : .all
-            }
-        }
         .onChange(of: columns) { _, visibility in
-            if !inSession { sidebarHidden = visibility == .detailOnly }
+            sidebarHidden = visibility == .detailOnly
         }
         .onChange(of: model.isPlanFinished) { _, finished in
             if finished { planCelebrations += 1 }
@@ -132,13 +125,6 @@ struct RootView: View {
         screen = target
     }
 
-    /// Sur Ma journée, toute phase autre que le repos est une session : la barre latérale s'efface, il ne
-    /// reste que la tâche et le minuteur. Ailleurs, la session continue et Ma journée montre son minuteur
-    /// dans la barre latérale.
-    private var inSession: Bool {
-        screen == .home && engine.phase != .idle
-    }
-
     private var content: some View {
         VStack(spacing: 0) {
             if let message = model.errorMessage {
@@ -165,11 +151,7 @@ struct RootView: View {
     private var screenContent: some View {
         switch screen {
         case .home:
-            if engine.phase == .idle {
-                HomeView(open: open)
-            } else {
-                SessionScreen()
-            }
+            HomeView(open: open)
         case .calendar:
             CalendarView()
         case .notes:
@@ -180,33 +162,6 @@ struct RootView: View {
         case .stats:
             StatsView()
         }
-    }
-}
-
-/// La session de focus sur tout l'écran : une réunion en cours en haut quand la session est interrompue,
-/// puis la phase (minuteur, interruption, bilan de la session, pause).
-private struct SessionScreen: View {
-    @Environment(AppModel.self) private var model
-    @Environment(FocusEngine.self) private var engine
-
-    var body: some View {
-        VStack(spacing: 0) {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                HStack {
-                    if isInterrupted, let pill = MeetingPill.make(meetings: model.meetingsToday, now: context.date, includeNext: false) {
-                        MeetingPill(content: pill)
-                    }
-                }
-                .frame(height: 52)
-            }
-            FocusView()
-        }
-        .navigationTitle("Ma journée")
-    }
-
-    private var isInterrupted: Bool {
-        if case .interrupted = engine.phase { return true }
-        return false
     }
 }
 
@@ -239,36 +194,6 @@ private struct ShortcutKeys: View {
         .frame(width: 1, height: 1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// Pastille de réunion, en meetingBg : la réunion en cours et sa fin, ou la prochaine.
-struct MeetingPill: View {
-    struct Content {
-        let text: String
-        let help: String
-    }
-
-    let content: Content
-
-    var body: some View {
-        Text(content.text)
-            .font(.sans(13, .medium))
-            .foregroundStyle(DoneColor.textPrimary)
-            .lineLimit(1)
-            .padding(.horizontal, DoneSpace.s12)
-            .frame(height: 28)
-            .background(DoneColor.meetingBg, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
-            .help(content.help)
-    }
-
-    static func make(meetings: [Meeting], now: Date, includeNext: Bool) -> Content? {
-        if let ongoing = meetings.first(where: { $0.contains(now) }) {
-            return Content(text: "\(ongoing.title), fin \(Format.time(ongoing.end))", help: "Réunion en cours")
-        }
-        guard includeNext, let next = meetings.first(where: { $0.start > now }) else { return nil }
-        let minutes = Format.minutes(next.start.timeIntervalSince(now) / 60)
-        return Content(text: "\(next.title) à \(Format.time(next.start)), dans \(minutes)", help: "Prochaine réunion")
     }
 }
 

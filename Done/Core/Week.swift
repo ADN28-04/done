@@ -98,26 +98,40 @@ enum DayAgenda {
         return days >= 2 ? "depuis \(days) j" : nil
     }
 
-    /// Créneaux libres entre `from` et `to` : ce qui reste hors des moments pris (réunions, focus),
-    /// en morceaux d'au moins `minimumMinutes`, dans l'ordre.
-    static func freeSlots(busy: [DateInterval], from: Date, to: Date, minimumMinutes: Int = 30) -> [DateInterval] {
-        guard from < to else { return [] }
-        var slots: [DateInterval] = []
-        var cursor = from
-        for interval in busy.sorted(by: { $0.start < $1.start }) where interval.end > cursor {
-            if interval.start >= to { break }
-            if interval.start > cursor { slots.append(DateInterval(start: cursor, end: interval.start)) }
-            cursor = max(cursor, interval.end)
+    /// Heures de la journée à plat : de 8 h à 18 h, élargies à ce qui dépasse et, aujourd'hui, à l'heure
+    /// courante. Un élément qui déborde sur un autre jour va jusqu'au bord de celui-ci.
+    static func hours(covering intervals: [DateInterval], on day: Date, now: Date, calendar: Calendar = .current) -> Range<Int> {
+        var first = 8
+        var last = 18
+        func include(_ start: Date, _ end: Date) {
+            let dayStart = calendar.startOfDay(for: day)
+            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart), end > dayStart, start < nextDay else { return }
+            first = min(first, start < dayStart ? 0 : calendar.component(.hour, from: start))
+            guard end < nextDay else {
+                last = 24
+                return
+            }
+            let minutes = calendar.component(.minute, from: end) + calendar.component(.second, from: end)
+            last = max(last, calendar.component(.hour, from: end) + (minutes > 0 ? 1 : 0))
         }
-        if cursor < to { slots.append(DateInterval(start: cursor, end: to)) }
-        return slots.filter { $0.duration >= Double(minimumMinutes) * 60 }
+        for interval in intervals { include(interval.start, interval.end) }
+        if calendar.isDate(day, inSameDayAs: now) { include(now, now.addingTimeInterval(60)) }
+        return first..<last
     }
 
-    /// Pomodoros qui tiennent dans un créneau : chacun prend `focus` minutes, suivies d'une pause de
-    /// `pause` minutes, sauf le dernier.
-    static func pomodoros(fitting minutes: Int, focus: Int, pause: Int) -> Int {
-        guard focus > 0, minutes >= focus else { return 0 }
-        return (minutes + pause) / (focus + pause)
+    /// Ce qui suit la date en tête de la journée à plat : « prochaine réunion à 14:00 », « en réunion jusqu'à
+    /// 15:30 » ; pour un autre jour, le nombre de réunions. Un jour d'absence donne son libellé.
+    static func headline(for day: Date, meetings: [Meeting], absence: String?, now: Date, calendar: Calendar = .current) -> String {
+        if let absence { return "absence : \(absence)" }
+        guard !meetings.isEmpty else { return "aucune réunion" }
+        guard calendar.isDate(day, inSameDayAs: now) else { return DaySummary.count(meetings.count, "réunion", "réunions") }
+        if let ongoing = meetings.filter({ $0.contains(now) }).max(by: { $0.end < $1.end }) {
+            return "en réunion jusqu'à \(Format.time(ongoing.end))"
+        }
+        if let next = meetings.filter({ $0.start > now }).min(by: { $0.start < $1.start }) {
+            return "prochaine réunion à \(Format.time(next.start))"
+        }
+        return "plus de réunion aujourd'hui"
     }
 
     /// Tâches cochées dans la journée, les plus récentes d'abord.

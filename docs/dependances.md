@@ -30,7 +30,7 @@ Ces deux fichiers restent hors de `Done/` : dans le dossier synchronisé, Xcode 
 | SwiftUI | Toute l'interface | `Views/`, `App/`, `State/` |
 | Observation | `@Observable` pour l'état | `AppModel`, `FocusEngine`, `NoteBook` |
 | SwiftData | Plan du jour, sessions, interruptions | `Data/Records.swift`, `AppModel`, `FocusEngine`, `DoneApp`, et les vues qui lisent les sessions (`@Query`) |
-| AppKit | Fenêtres, presse-papiers, Dock, sons, panneau flottant | `SystemBridge` (seul côté logique), `Theme`, `MenuBarView`, `DayTimeline`, `QuickCapturePanel` |
+| AppKit | Fenêtres, presse-papiers, Dock, sons, panneau flottant | `SystemBridge` (seul côté logique), `Theme`, `MenuBarView`, `DayTimeline`, `DayStrip`, `QuickCapturePanel` |
 | UserNotifications | Notifications et leurs boutons | `Notifier` |
 | EventKit | Lire et vider la liste de capture de Rappels | `RemindersBridge` |
 | Carbon (HIToolbox) | Raccourci global de la saisie flottante (`RegisterEventHotKey`) | `GlobalHotKey` |

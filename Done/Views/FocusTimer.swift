@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Minuteur de session, piste C « Grands chiffres » (maquette validée :
-/// `docs/design/mymind/maquettes/minuteur-de-focus.html`). Le temps restant en Oswald SemiBold, chaque
+/// Minuteur en grands chiffres de la v7, dans le panneau de la barre de menus seulement : l'étape 5 le
+/// remplace par l'anneau, comme sur Ma journée (`TimerRing`). Le temps restant en Oswald SemiBold, chaque
 /// chiffre dans une case fixe ; dessous, une règle graduée de 0 (à gauche) à la durée de la session
 /// (à droite), et une barre qui part de 0 et dont le bout pointe les minutes qui restent ; puis une
 /// ligne : « sur 25 min », « En pause », « de pause, sur 5 min ».

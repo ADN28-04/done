@@ -12,15 +12,93 @@ struct MeetingRequest: Identifiable {
     var title = ""
 }
 
+/// Un élément d'une grille horaire : réunion, bloc de travail, ou session de focus passée. Partagé par la
+/// colonne du calendrier (`DayTimeline`) et la journée à plat de Ma journée (`DayStrip`).
+struct TimelineItem: Identifiable {
+    enum Kind {
+        case meeting(Meeting)
+        case work(WorkBlock, task: TodoTask)
+        case focus(title: String, minutes: Double)
+    }
+
+    let id: String
+    let start: Date
+    let end: Date
+    let kind: Kind
+
+    var range: DateInterval { DateInterval(start: start, end: max(start, end)) }
+
+    var isMeeting: Bool {
+        if case .meeting = kind { return true }
+        return false
+    }
+
+    var isWork: Bool {
+        if case .work = kind { return true }
+        return false
+    }
+
+    /// Réunions et blocs se glissent et s'étirent ; le focus passé, non.
+    var isEditable: Bool { isMeeting || isWork }
+
+    /// Ce qu'il y a un jour : le focus d'une minute ou plus, les blocs de travail, puis les réunions.
+    /// `sessions` : toutes les sessions enregistrées, dont on garde celles du jour.
+    static func all(on day: Date, in store: TaskStore, sessions: [FocusSession], now: Date) -> [TimelineItem] {
+        let meetings = store.meetings(on: day).map {
+            TimelineItem(id: "meeting-" + $0.id, start: $0.start, end: $0.end, kind: .meeting($0))
+        }
+        let work = store.workBlocks(on: day).compactMap { block -> TimelineItem? in
+            guard let task = store[block.taskID] else { return nil }
+            return TimelineItem(id: "work-" + block.id, start: block.start, end: block.end, kind: .work(block, task: task))
+        }
+        let focus = sessions
+            .filter { Calendar.current.isDate($0.startedAt, inSameDayAs: day) }
+            .compactMap { session -> TimelineItem? in
+                let end = session.endedAt ?? (session.outcome == .inProgress ? now : session.startedAt.addingTimeInterval(session.focusedSeconds))
+                guard end.timeIntervalSince(session.startedAt) >= 60 else { return nil }
+                return TimelineItem(
+                    id: "focus-\(session.startedAt.timeIntervalSince1970)",
+                    start: session.startedAt,
+                    end: end,
+                    kind: .focus(title: session.rootTitle, minutes: session.focusedSeconds / 60)
+                )
+            }
+        return focus + work + meetings
+    }
+
+    /// Le bloc en cours ou le prochain, un seul, ressort en bleu plein ; passé ou fait, il s'efface.
+    static func tone(of block: WorkBlock, task: TodoTask, in store: TaskStore, now: Date) -> DayBlock.Tone {
+        if !task.isOpen || block.end <= now { return .past }
+        return store.nextWorkBlock(now: now)?.id == block.id ? .next : .planned
+    }
+
+    /// Fin d'un geste : la réunion ou le bloc prend sa nouvelle plage, si elle a changé.
+    @MainActor
+    func move(to range: DateInterval, in model: AppModel) {
+        guard range.start != start || range.end != end else { return }
+        switch kind {
+        case .meeting(var meeting):
+            meeting.start = range.start
+            meeting.end = range.end
+            model.updateMeeting(meeting)
+        case .work(var workBlock, _):
+            workBlock.start = range.start
+            workBlock.end = range.end
+            model.updateWorkBlock(workBlock)
+        case .focus:
+            break
+        }
+    }
+}
+
 /// Colonne d'un jour, de 8 h à 19 h par défaut, en aplats : réunions en gris, blocs de travail en bleu
 /// clair (le prochain en bleu plein), focus déjà fait en gris avec une pastille braise, heure courante
 /// en braise. Un clic ouvre une réunion ou un bloc ;
 /// on les glisse pour changer l'heure (ou le jour, au calendrier) et on étire leur bord bas pour la
 /// durée, au quart d'heure, jamais vers le passé. Une tâche déposée sur la grille y prend un bloc de
-/// travail d'un pomodoro. Aujourd'hui, les créneaux libres de 30 min ou plus peuvent s'afficher en
-/// pointillé, avec les pomodoros qui y tiennent. Un clic ailleurs, aujourd'hui ou plus tard, propose
-/// une réunion ou un bloc. Blocs au rayon sm ; un bloc trop bas pour deux lignes tient sur une.
-/// Partagée par le calendrier et Ma journée.
+/// travail d'un pomodoro. Un clic ailleurs, aujourd'hui ou plus tard, propose une réunion ou un bloc.
+/// Blocs au rayon sm ; un bloc trop bas pour deux lignes tient sur une. Sert au calendrier ; Ma journée
+/// montre la même chose à plat (`DayStrip`).
 struct DayTimeline: View {
     static let firstHour = 8
     static let lastHour = 19
@@ -36,12 +114,8 @@ struct DayTimeline: View {
     /// Première et dernière heure de la colonne.
     var firstHour = DayTimeline.firstHour
     var lastHour = DayTimeline.lastHour
-    /// Montre les créneaux libres d'aujourd'hui, à partir de maintenant.
-    var showsFreeSlots = false
-    /// Clic sur un créneau libre (Ma journée : lancer la prochaine action). Sans, le clic passe à la colonne.
-    var onFreeSlot: ((DateInterval) -> Void)?
-    /// Jours vers lesquels on peut glisser une réunion ou un bloc, en écart avec ce jour (calendrier :
-    /// les autres jours de la semaine). Ma journée reste sur le jour.
+    /// Jours vers lesquels on peut glisser une réunion ou un bloc, en écart avec ce jour : les autres jours
+    /// de la semaine affichée.
     var moveDays: ClosedRange<Int> = 0...0
     /// Un élément de la colonne est en train d'être glissé : le calendrier passe la colonne devant ses voisines.
     var onDragging: (Bool) -> Void = { _ in }
@@ -86,30 +160,10 @@ struct DayTimeline: View {
             .reduce(0) { $0 + $1.focusedSeconds } / 60
     }
 
-    /// Un élément de la grille : réunion, bloc de travail, ou session de focus passée.
-    private struct Block: Identifiable {
-        enum Kind {
-            case meeting(Meeting)
-            case work(WorkBlock, task: TodoTask)
-            case focus(title: String, minutes: Double)
-        }
-
-        let id: String
-        let start: Date
-        let end: Date
-        let kind: Kind
-
-        /// Réunions et blocs se glissent et s'étirent ; le focus passé, non.
-        var isEditable: Bool {
-            if case .focus = kind { return false }
-            return true
-        }
-    }
-
     var body: some View {
         let isToday = Calendar.current.isDate(day, inSameDayAs: now)
         let isPast = Calendar.current.startOfDay(for: day) < Calendar.current.startOfDay(for: now)
-        let dayBlocks = blocks()
+        let dayBlocks = items()
         let lanes = WorkWeek.lanes(dayBlocks.map { WorkWeek.Slot(id: $0.id, start: $0.start, end: $0.end) })
         GeometryReader { proxy in
             let width = proxy.size.width
@@ -121,13 +175,6 @@ struct DayTimeline: View {
                         .fill(DoneColor.borderSubtle)
                         .frame(height: 1)
                         .offset(y: CGFloat(index) * hourHeight)
-                }
-                if showsFreeSlots && isToday {
-                    ForEach(freeSlots(busy: dayBlocks), id: \.start) { slot in
-                        freeSlotView(slot)
-                            .frame(width: max(width - 8, 0), height: max(y(of: slot.end) - y(of: slot.start) - 4, 0))
-                            .offset(x: 4, y: y(of: slot.start) + 2)
-                    }
                 }
                 ForEach(dayBlocks) { block in
                     let lane = lanes[block.id] ?? WorkWeek.Lane(index: 0, count: 1)
@@ -169,11 +216,11 @@ struct DayTimeline: View {
     }
 
     @ViewBuilder
-    private func blockView(_ block: Block, width: CGFloat) -> some View {
+    private func blockView(_ block: TimelineItem, width: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
         let edit = editing(block)
         // Le créneau visé pendant le geste, ou celui de l'élément.
-        let shown = edit.map(\.range) ?? DateInterval(start: block.start, end: max(block.start, block.end))
+        let shown = edit.map(\.range) ?? block.range
         let detail = Format.range(shown.start, shown.end)
         // Deux lignes demandent 38 de haut.
         let singleLine = CGFloat(shown.duration / 3600) * hourHeight < 40
@@ -190,7 +237,7 @@ struct DayTimeline: View {
                 ))
                 .help("\(meeting.title), \(Format.range(meeting.start, meeting.end)). Glisser pour déplacer, étirer le bas pour la durée.")
         case .work(let workBlock, let task):
-            DayBlock(tone: tone(of: workBlock, task: task), title: task.title, detail: detail, isStruck: !task.isOpen, fillsHeight: true, singleLine: singleLine)
+            DayBlock(tone: TimelineItem.tone(of: workBlock, task: task, in: model.store, now: now), title: task.title, detail: detail, isStruck: !task.isOpen, fillsHeight: true, singleLine: singleLine)
                 .clipShape(shape)
                 .modifier(EditableBlock(
                     shape: shape,
@@ -217,20 +264,14 @@ struct DayTimeline: View {
         return moved
     }
 
-    /// Le bloc en cours ou le prochain, un seul, ressort en bleu plein ; passé ou fait, il s'efface.
-    private func tone(of block: WorkBlock, task: TodoTask) -> DayBlock.Tone {
-        if !task.isOpen || block.end <= now { return .past }
-        return model.store.nextWorkBlock(now: now)?.id == block.id ? .next : .planned
-    }
-
     // MARK: Glisser et étirer
 
     /// Le geste en cours sur cet élément : la plage visée (celle d'origine si le geste vise le passé),
     /// et le décalage en jours. Un bloc soulevé vers les échéances reste à son heure, pâle, dans la
     /// colonne du jour visé.
-    private func editing(_ block: Block) -> (range: DateInterval, days: Int, isAllowed: Bool)? {
+    private func editing(_ block: TimelineItem) -> (range: DateInterval, days: Int, isAllowed: Bool)? {
         guard block.isEditable, let drag, drag.id == block.id else { return nil }
-        let original = DateInterval(start: block.start, end: max(block.start, block.end))
+        let original = block.range
         if drag.lifted { return (original, drag.days, false) }
         if let range = target(of: block, drag) {
             return (range, drag.mode == .move ? drag.days : 0, true)
@@ -239,8 +280,8 @@ struct DayTimeline: View {
     }
 
     /// La plage d'un élément à la fin du geste ; nil si le geste vise un moment interdit.
-    private func target(of block: Block, _ drag: TimelineDrag) -> DateInterval? {
-        let original = DateInterval(start: block.start, end: max(block.start, block.end))
+    private func target(of block: TimelineItem, _ drag: TimelineDrag) -> DateInterval? {
+        let original = block.range
         switch drag.mode {
         case .move:
             return TimelineEdit.moved(original, byMinutes: drag.minutes, days: drag.days, firstHour: firstHour, lastHour: lastHour, now: now)
@@ -252,7 +293,7 @@ struct DayTimeline: View {
     /// Glisser un élément : vers le haut ou le bas pour l'heure, sur le côté pour un autre jour.
     /// Mesuré dans l'espace de la fenêtre : l'élément bouge sous le doigt sans fausser le geste.
     /// Au calendrier, un bloc de travail poussé au-dessus de la grille rejoint les échéances du jour.
-    private func moveGesture(_ block: Block, width: CGFloat) -> AnyGesture<DragGesture.Value> {
+    private func moveGesture(_ block: TimelineItem, width: CGFloat) -> AnyGesture<DragGesture.Value> {
         AnyGesture(
             DragGesture(minimumDistance: 4, coordinateSpace: .global)
                 .onChanged { value in
@@ -272,7 +313,7 @@ struct DayTimeline: View {
     }
 
     /// Le jour visé par un geste de `days` colonnes.
-    private func targetDay(of block: Block, days: Int) -> Date {
+    private func targetDay(of block: TimelineItem, days: Int) -> Date {
         let start = Calendar.current.startOfDay(for: block.start)
         return Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
     }
@@ -280,7 +321,7 @@ struct DayTimeline: View {
     /// Bord bas d'un élément : on l'étire pour changer sa durée. Le curseur de redimensionnement est
     /// posé tant que la souris est sur le bord, et la flèche revient dès qu'elle le quitte ou qu'on
     /// relâche (`set` plutôt qu'une pile : il ne peut pas rester coincé).
-    private func resizeHandle(_ block: Block) -> AnyView {
+    private func resizeHandle(_ block: TimelineItem) -> AnyView {
         AnyView(
             Color.clear
                 .frame(height: 8)
@@ -317,26 +358,14 @@ struct DayTimeline: View {
         onDragging(false)
         onLiftTarget(nil)
         if drag.mode == .resize { NSCursor.arrow.set() }
-        guard let block = blocks().first(where: { $0.id == drag.id }) else { return }
+        guard let block = items().first(where: { $0.id == drag.id }) else { return }
         // Bloc lâché au-dessus de la grille : sa tâche revient aux échéances du jour visé.
         if drag.lifted, case .work(let workBlock, _) = block.kind {
             onReturnToDue(workBlock, targetDay(of: block, days: drag.days))
             return
         }
-        guard let range = target(of: block, drag),
-              range.start != block.start || range.end != block.end else { return }
-        switch block.kind {
-        case .meeting(var meeting):
-            meeting.start = range.start
-            meeting.end = range.end
-            model.updateMeeting(meeting)
-        case .work(var workBlock, _):
-            workBlock.start = range.start
-            workBlock.end = range.end
-            model.updateWorkBlock(workBlock)
-        case .focus:
-            break
-        }
+        guard let range = target(of: block, drag) else { return }
+        block.move(to: range, in: model)
     }
 
     /// Heure courante : un point et un trait de 2 en braise.
@@ -353,69 +382,8 @@ struct DayTimeline: View {
         .accessibilityHidden(true)
     }
 
-    /// Créneau libre : pointillé stateWaiting, avec ce qu'il permet. Cliquable avec `onFreeSlot`,
-    /// sinon le clic passe à la colonne.
-    @ViewBuilder
-    private func freeSlotView(_ slot: DateInterval) -> some View {
-        if let onFreeSlot {
-            freeSlotShape(slot)
-                .contentShape(RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
-                .onTapGesture { onFreeSlot(slot) }
-                .help("Lancer la prochaine action")
-                .accessibilityAddTraits(.isButton)
-        } else {
-            freeSlotShape(slot)
-                .allowsHitTesting(false)
-        }
-    }
-
-    private func freeSlotShape(_ slot: DateInterval) -> some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
-        let rules = Rules.current
-        let count = DayAgenda.pomodoros(fitting: Int(slot.duration / 60), focus: rules.defaultMinutes, pause: rules.shortBreakMinutes)
-        let text = count == 0 ? "Libre" : (count == 1 ? "1 pomodoro possible" : "\(count) pomodoros possibles")
-        return shape
-            .strokeBorder(DoneColor.stateWaiting, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            .overlay(alignment: .topLeading) {
-                Text(text)
-                    .font(.sans(11, .semibold))
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, DoneSpace.s8)
-                    .padding(.top, DoneSpace.s4)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Libre de \(Format.time(slot.start)) à \(Format.time(slot.end)) : \(text.lowercased())")
-    }
-
-    /// Créneaux libres de 30 min ou plus, de maintenant à la fin de la colonne.
-    private func freeSlots(busy blocks: [Block]) -> [DateInterval] {
-        let end = Calendar.current.date(bySettingHour: lastHour, minute: 0, second: 0, of: day) ?? day
-        let start = max(now, Calendar.current.date(bySettingHour: firstHour, minute: 0, second: 0, of: day) ?? day)
-        return DayAgenda.freeSlots(busy: blocks.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) }, from: start, to: end)
-    }
-
-    private func blocks() -> [Block] {
-        let meetings = model.store.meetings(on: day).map {
-            Block(id: "meeting-" + $0.id, start: $0.start, end: $0.end, kind: .meeting($0))
-        }
-        let work = model.store.workBlocks(on: day).compactMap { block -> Block? in
-            guard let task = model.store[block.taskID] else { return nil }
-            return Block(id: "work-" + block.id, start: block.start, end: block.end, kind: .work(block, task: task))
-        }
-        let focus = sessions
-            .filter { Calendar.current.isDate($0.startedAt, inSameDayAs: day) }
-            .compactMap { session -> Block? in
-                let end = session.endedAt ?? (session.outcome == .inProgress ? now : session.startedAt.addingTimeInterval(session.focusedSeconds))
-                guard end.timeIntervalSince(session.startedAt) >= 60 else { return nil }
-                return Block(
-                    id: "focus-\(session.startedAt.timeIntervalSince1970)",
-                    start: session.startedAt,
-                    end: end,
-                    kind: .focus(title: session.rootTitle, minutes: session.focusedSeconds / 60)
-                )
-            }
-        return focus + work + meetings
+    private func items() -> [TimelineItem] {
+        TimelineItem.all(on: day, in: model.store, sessions: sessions, now: now)
     }
 
     /// Position verticale d'une heure dans la grille, bornée à la plage affichée.
@@ -490,10 +458,12 @@ struct HourLabels: View {
     }
 }
 
-/// Ce qui rend un élément de la grille modifiable : contour focusRing et ombre pendant le geste, pâle si
-/// le geste vise le passé, clic pour l'ouvrir, glisser pour le déplacer, bord bas pour l'étirer.
-private struct EditableBlock<Handle: View>: ViewModifier {
+/// Ce qui rend un élément d'une grille modifiable : contour focusRing et ombre pendant le geste, pâle si
+/// le geste vise le passé, clic pour l'ouvrir, glisser pour le déplacer, bord de fin pour l'étirer (en bas
+/// dans une colonne, à droite dans la journée à plat).
+struct EditableBlock<Handle: View>: ViewModifier {
     let shape: RoundedRectangle
+    var handleEdge = Alignment.bottom
     /// Pendant un geste : vrai si la plage visée est permise.
     let edit: Bool?
     let gesture: AnyGesture<DragGesture.Value>
@@ -513,6 +483,6 @@ private struct EditableBlock<Handle: View>: ViewModifier {
             .contentShape(shape)
             .onTapGesture(perform: open)
             .gesture(gesture)
-            .overlay(alignment: .bottom) { handle }
+            .overlay(alignment: handleEdge) { handle }
     }
 }

@@ -550,3 +550,24 @@ struct StatTile: View {
 func plural(_ count: Int, _ singular: String, _ pluralForm: String? = nil) -> String {
     "\(count) \(count > 1 ? (pluralForm ?? singular + "s") : singular)"
 }
+
+// MARK: Carte widget
+
+/// Carte de Stats : étiquette, puis le contenu. Marges 22 × 20, rayon lg, sans contour ni ombre.
+struct WidgetCard<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DoneSpace.s12) {
+            Eyebrow(text: title)
+                .frame(minHeight: 22)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, DoneSpace.s20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .doneCard()
+    }
+}

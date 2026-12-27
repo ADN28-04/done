@@ -1,103 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// Minuteur en cours ou en pause.
-struct SessionView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(FocusEngine.self) private var engine
-    var onBlocked: () -> Void
-    @State private var showReasons = false
-
-    var body: some View {
-        if let current = engine.current {
-            let paused = engine.phase == .paused
-            VStack(spacing: 0) {
-                Text(context(current))
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-                Text(current.action.title)
-                    .doneText(.displayXL)
-                    .foregroundStyle(DoneColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 620)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, DoneSpace.s6)
-                if let steps = Planner.stepsAfter(current.action, in: model.index) {
-                    StepsBadge(stepsAfter: steps)
-                        .padding(.top, DoneSpace.s12)
-                }
-                if let note = model.resumeNote(for: current.action.id) {
-                    Text("Où tu en étais : \(note.text)")
-                        .doneText(.body)
-                        .foregroundStyle(DoneColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .frame(maxWidth: 560)
-                        .padding(.top, DoneSpace.s8)
-                }
-
-                // Grands chiffres et règle : barre braise en concentration, grise à l'arrêt.
-                FocusTimer(
-                    remaining: engine.remaining,
-                    total: current.planned,
-                    tone: paused ? .paused : .focus,
-                    caption: paused ? "En pause" : "sur \(Int((current.planned / 60).rounded())) min"
-                )
-                .padding(.horizontal, DoneSpace.s40)
-                .padding(.top, DoneSpace.s24)
-
-                HStack(spacing: DoneSpace.s8) {
-                    if paused {
-                        Button("Reprendre") { engine.resume() }
-                            .buttonStyle(DoneButtonStyle(kind: .primary))
-                            .keyboardShortcut(.space, modifiers: [])
-                    } else {
-                        Button("Pause") { engine.pause() }
-                            .buttonStyle(DoneButtonStyle())
-                            .keyboardShortcut(.space, modifiers: [])
-                    }
-                    Button("Interrompre") { showReasons = true }
-                        .buttonStyle(DoneButtonStyle())
-                        .popover(isPresented: $showReasons, arrowEdge: .bottom) {
-                            ReasonMenu { reason in
-                                showReasons = false
-                                engine.interrupt(reason)
-                            }
-                        }
-                    // Fini avant la sonnerie : on coche tout de suite, l'écran suivant propose la suite.
-                    Button("C'est fait") {
-                        engine.finishEarly()
-                        engine.markDone()
-                    }
-                    .buttonStyle(DoneButtonStyle())
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .help("Cocher la tâche (⌘↩)")
-                }
-                .padding(.top, DoneSpace.s40)
-                HStack(spacing: DoneSpace.s2) {
-                    if engine.canExtend {
-                        Button("Ajouter \(Rules.extensionStepMinutes) min") { engine.extend() }
-                            .buttonStyle(DoneButtonStyle(kind: .plain))
-                            .help("\(Rules.maxExtensionMinutes) minutes de plus au maximum par session")
-                    }
-                    Button("Bloqué…", action: onBlocked)
-                        .buttonStyle(DoneButtonStyle(kind: .plain))
-                        .help("Laisser cette étape ouverte, marquée bloquée, et passer à la suite")
-                }
-                .padding(.top, DoneSpace.s8)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func context(_ current: FocusEngine.Current) -> String {
-        guard current.action.id != current.root.id else { return current.projectName }
-        return "\(current.projectName) · \(current.root.title)"
-    }
-}
-
 /// Liste des raisons d'interruption, présentée comme un menu.
-private struct ReasonMenu: View {
+struct ReasonMenu: View {
     let onPick: (InterruptionReason) -> Void
     @State private var hovered: InterruptionReason?
 
@@ -123,67 +28,16 @@ private struct ReasonMenu: View {
     }
 }
 
-/// Session interrompue : le temps de l'interruption défile, la tâche attend.
-struct InterruptionView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(FocusEngine.self) private var engine
-    let reason: InterruptionReason
-    @State private var showPicker = false
-    @FocusState private var noteFocused: Bool
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Eyebrow(text: "Interrompu · \(reason.label)")
-            TimerText(text: Format.clock(interruptionDuration))
-                .padding(.top, DoneSpace.s16)
-            if let current = engine.current {
-                Text("\(Text(current.action.title).foregroundStyle(DoneColor.textPrimary)) attend, \(Format.clock(engine.remaining)) restantes")
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 520)
-                    .padding(.top, DoneSpace.s24)
-                ResumeNoteField(taskID: current.action.id, focused: $noteFocused)
-                    .frame(width: 420)
-                    .padding(.top, DoneSpace.s24)
-            }
-            HStack(spacing: DoneSpace.s8) {
-                Button("Choisir autre chose") { engine.stop(as: .interrupted) }
-                    .buttonStyle(DoneButtonStyle())
-                Button("Reprendre") { engine.resume() }
-                    .buttonStyle(DoneButtonStyle(kind: .primary))
-                    // Entrée dans le champ de note ne relance pas le minuteur.
-                    .keyboardShortcut(noteFocused ? nil : .defaultAction)
-            }
-            .padding(.top, DoneSpace.s24)
-            Button("Insérer une tâche urgente…") { showPicker = true }
-                .buttonStyle(DoneButtonStyle(kind: .plain))
-                .padding(.top, DoneSpace.s8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(isPresented: $showPicker) {
-            TaskPickerView(title: "Tâche urgente à mettre en tête du plan") { task in
-                model.putFirst(task.id)
-                engine.stop(as: .interrupted)
-            }
-            .environment(model)
-        }
-    }
-
-    private var interruptionDuration: TimeInterval {
-        guard let since = engine.interruptedAt else { return 0 }
-        return max(0, engine.now.timeIntervalSince(since))
-    }
-}
-
 /// Fin du minuteur, ou action cochée en avance : carte de fin de pomodoro du design system (PomodoroDone),
-/// seul élément surélevé de Done. Elle monte de 12 en arrivant ; l'anneau se referme, la coche se trace,
+/// posée au centre de Ma journée, qui reste visible dessous. Elle monte de 12 en arrivant ; l'anneau se referme, la coche se trace,
 /// l'éclat part, puis la pastille de la série du jour rebondit. Rien ne se rejoue.
 struct OutcomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(FocusEngine.self) private var engine
     @Query(sort: \FocusSession.startedAt) private var sessions: [FocusSession]
-    var onBlocked: () -> Void
+    /// On écrit dans la barre de saisie : Entrée est à elle, et ne coche pas la tâche.
+    let isCapturing: Bool
+    let onBlocked: () -> Void
     @FocusState private var noteFocused: Bool
 
     var body: some View {
@@ -255,11 +109,11 @@ struct OutcomeView: View {
             case .step:
                 Button("Enchaîner · \(Format.clock(engine.remaining)) restantes") { engine.chainToNext() }
                     .buttonStyle(DoneButtonStyle(kind: .primary))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(isCapturing ? nil : .defaultAction)
             case .closeRoot(let root):
                 Button("Cocher « \(root.title) »") { engine.closeRoot() }
                     .buttonStyle(DoneButtonStyle(kind: .primary))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(isCapturing ? nil : .defaultAction)
             case .switchTask:
                 EmptyView()
             }
@@ -297,8 +151,8 @@ struct OutcomeView: View {
         HStack(spacing: DoneSpace.s8) {
             Button("Cocher la tâche") { engine.markDone() }
                 .buttonStyle(DoneButtonStyle(kind: .primary))
-                // Entrée dans le champ de note ne coche pas la tâche.
-                .keyboardShortcut(noteFocused ? nil : .defaultAction)
+                // Entrée dans le champ de note ou la barre de saisie ne coche pas la tâche.
+                .keyboardShortcut(noteFocused || isCapturing ? nil : .defaultAction)
             if engine.canExtend {
                 Button("Encore \(Rules.extensionStepMinutes) min") { engine.extend() }
                     .buttonStyle(DoneButtonStyle())
@@ -504,61 +358,5 @@ struct BlockedSheet: View {
     private func submit() {
         engine.markBlocked(reason: reason)
         dismiss()
-    }
-}
-
-/// Pause : le minuteur en bleu. Entre deux tâches
-/// principales, elle ne se passe pas.
-struct BreakView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(FocusEngine.self) private var engine
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Eyebrow(text: engine.breakIsMandatory ? "Pause avant la tâche suivante" : "Pause")
-            // Les mêmes grands chiffres, barre bleue.
-            FocusTimer(
-                remaining: engine.breakRemaining,
-                total: engine.breakDuration,
-                tone: .onBreak,
-                caption: "de pause, sur \(Int((engine.breakDuration / 60).rounded())) min"
-            )
-            .padding(.horizontal, DoneSpace.s40)
-            .padding(.top, DoneSpace.s24)
-            Text("Lève-toi, bois de l'eau, regarde loin de l'écran.")
-                .doneText(.title)
-                .foregroundStyle(DoneColor.textPrimary)
-                .padding(.top, DoneSpace.s32)
-            if let next = nextUp {
-                Text("Ensuite : \(next)")
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(maxWidth: 520)
-                    .padding(.top, DoneSpace.s8)
-            }
-            if engine.breakIsMandatory {
-                Text("Tu changes de tâche : la pause va jusqu'au bout.")
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .padding(.top, DoneSpace.s24)
-            } else {
-                Button("Passer la pause") { engine.skipBreak() }
-                    .buttonStyle(DoneButtonStyle())
-                    .padding(.top, DoneSpace.s24)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // La pause arrive en fondu, en même temps que le fond change de lumière.
-        .doneArrive()
-    }
-
-    /// Prochaine action du plan, pour savoir où l'on repart.
-    private var nextUp: String? {
-        let suggestion = Planner.suggest(plan: model.planIDs, index: model.index, meetings: model.meetingsToday, rules: model.rules, now: engine.now)
-        guard suggestion.status == .ready, let action = suggestion.action else { return nil }
-        guard let root = suggestion.planTask, root.id != action.id else { return "« \(action.title) »" }
-        return "« \(action.title) » · \(root.title)"
     }
 }

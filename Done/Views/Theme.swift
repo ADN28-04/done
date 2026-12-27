@@ -981,11 +981,13 @@ struct StateChip: View {
 }
 
 /// Date, durée ou type : du texte de 12, chiffres à chasse fixe, avec une icône quand le contexte ne suffit
-/// pas. Une échéance dépassée passe en stateRiskText, avec le triangle.
+/// pas. Une échéance dépassée passe en stateRiskText, avec le triangle ; l'heure de la prochaine tâche
+/// (`isActive`), en stateActiveText.
 struct InfoChip: View {
     var symbol: String?
     let text: String
     var isAlert = false
+    var isActive = false
     @Environment(\.rowState) private var rowState
 
     var body: some View {
@@ -997,9 +999,14 @@ struct InfoChip: View {
             Text(text)
         }
         .font(.done(.numericS))
-        .foregroundStyle(isAlert ? rowState.color(DoneColor.stateRiskText) : rowState.secondary)
+        .foregroundStyle(color)
         .frame(height: 22)
         .fixedSize()
+    }
+
+    private var color: Color {
+        if isAlert { return rowState.color(DoneColor.stateRiskText) }
+        return isActive ? rowState.color(DoneColor.stateActiveText) : rowState.secondary
     }
 }
 
@@ -1213,7 +1220,8 @@ struct NavItem: View {
 // MARK: Réunions
 
 /// Bloc de la grille : un aplat au rayon sm, marge 5 × 8, le titre en 12 Semibold et le créneau en 11.
-/// Quand la hauteur manque (`singleLine`), les deux tiennent sur une ligne.
+/// Quand la hauteur manque (`singleLine`), les deux tiennent sur une ligne. Dans la journée à plat
+/// (`isFlat`), marge 2 × 6 et texte centré en hauteur.
 struct DayBlock: View {
     enum Tone {
         /// Réunion : meetingBg.
@@ -1237,6 +1245,7 @@ struct DayBlock: View {
     var isStruck = false
     var fillsHeight = false
     var singleLine = false
+    var isFlat = false
 
     var body: some View {
         let layout = singleLine
@@ -1245,16 +1254,16 @@ struct DayBlock: View {
         layout {
             (mark + Text(title).strikethrough(isStruck))
                 .font(.sans(12, .semibold))
-                .lineLimit(fillsHeight && !singleLine ? 2 : 1)
+                .lineLimit(fillsHeight && !singleLine && !isFlat ? 2 : 1)
                 .layoutPriority(1)
             Text(detail)
                 .font(.done(.micro).monospacedDigit())
                 .lineLimit(1)
         }
         .foregroundStyle(foreground)
-        .padding(.horizontal, DoneSpace.s8)
-        .padding(.vertical, singleLine ? 1 : 5)
-        .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
+        .padding(.horizontal, isFlat ? DoneSpace.s6 : DoneSpace.s8)
+        .padding(.vertical, singleLine ? 1 : (isFlat ? DoneSpace.s2 : 5))
+        .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: isFlat ? .leading : .topLeading)
         .background(background, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
     }
 
@@ -1313,12 +1322,14 @@ struct MeetingBlock: View {
 
 // MARK: Anneaux
 
-/// Anneau : la part restante, depuis midi, dans le sens horaire. Trait 6, fin comme le logo : la durée
-/// de la carte Prochaine action (86) et la fin de pomodoro (56). Le minuteur de session est `FocusTimer`.
+/// Anneau : une part du tour, depuis midi, dans le sens horaire, trait 6 à bouts ronds. Le minuteur de Ma
+/// journée est `TimerRing` ; seul, il sert à la fin de pomodoro.
 struct ProgressRing: View {
     let fraction: Double
     var color: Color = DoneColor.pomodoroFocus
     var lineWidth: CGFloat = 6
+    /// Le trait glisse d'une seconde à l'autre, ou se ferme d'un coup à la fin du plan.
+    var motion = DoneMotion.tick
 
     var body: some View {
         ZStack {
@@ -1328,11 +1339,77 @@ struct ProgressRing: View {
                 .trim(from: 0, to: max(0, min(1, fraction)))
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                // Le trait glisse d'une seconde à l'autre ; la couleur change avec le fond, en dur-slow.
-                .animation(.linear(duration: 1), value: fraction)
+                .animation(motion, value: fraction)
+                // La couleur change en dur-slow : la mise en pause, le début d'une pause.
                 .animation(DoneMotion.arrive, value: color)
         }
         .padding(lineWidth / 2)
+    }
+}
+
+/// Minuteur de Ma journée : un anneau de 172 qui se remplit depuis midi avec le temps écoulé, les chiffres
+/// en numericXL et l'état en caption au centre. Prêt, la piste seule ; plan terminé, l'anneau fermé, une
+/// coche à la place des chiffres.
+struct TimerRing: View {
+    enum Tone {
+        case ready, focus, paused, onBreak, finished
+    }
+
+    let tone: Tone
+    /// Part écoulée.
+    var fraction = 0.0
+    /// « 18:42 ».
+    var time = ""
+    /// « Prêt », « Focus », « En pause ».
+    var caption = ""
+    /// Augmente quand le plan du jour se boucle : un grand éclat part de l'anneau.
+    var bursts = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            ProgressRing(
+                fraction: shownFraction,
+                color: color,
+                motion: tone == .finished ? DoneMotion.motion(DoneMotion.close, reduced: reduceMotion) : DoneMotion.tick
+            )
+            .padding(3)
+            if tone == .finished {
+                CheckMarkShape()
+                    .stroke(DoneColor.textPrimary, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .frame(width: 46, height: 46)
+            } else {
+                VStack(spacing: 0) {
+                    TimerText(text: time)
+                    Text(caption)
+                        .doneText(.caption)
+                        .foregroundStyle(DoneColor.textSecondary)
+                }
+            }
+        }
+        .frame(width: 172, height: 172)
+        .background {
+            SunBurst(count: bursts, distance: 108, scale: 1.4)
+        }
+        .contentShape(Circle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tone == .finished ? "Plan du jour terminé" : "Minuteur : \(time), \(caption.lowercased())")
+    }
+
+    private var shownFraction: Double {
+        switch tone {
+        case .ready: 0
+        case .finished: 1
+        case .focus, .paused, .onBreak: fraction
+        }
+    }
+
+    private var color: Color {
+        switch tone {
+        case .ready, .focus, .finished: DoneColor.pomodoroFocus
+        case .paused: DoneColor.pomodoroPaused
+        case .onBreak: DoneColor.pomodoroBreak
+        }
     }
 }
 
