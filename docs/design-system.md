@@ -1,12 +1,12 @@
 # Design system : Done v8 « macOS natif »
 
-Référence : `docs/design/macos/design-system/`, avec `README.md`, `tokens.json` et, pour chaque composant, `components/<Nom>/README.md` et un aperçu HTML (`preview.html`, classes `d-…` de `components/bundle.css`). L'écran cible est rendu dans `docs/design/macos/ma-journee-clair.png` et `ma-journee-sombre.png`. Dans le code, tout passe par `Done/Views/Theme.swift`, plus `Sidebar.swift` et `Toolbar.swift` pour la fenêtre, et `NextAction.swift`, `DayStrip.swift` et `HomeComponents.swift` pour Ma journée.
+Référence : `docs/design/macos/design-system/`, avec `README.md`, `tokens.json` et, pour chaque composant, `components/<Nom>/README.md` et un aperçu HTML (`preview.html`, classes `d-…` de `components/bundle.css`). L'écran cible est rendu dans `docs/design/macos/ma-journee-clair.png` et `ma-journee-sombre.png`. Dans le code, tout passe par `Done/Views/Theme.swift`, plus `Sidebar.swift` et `Toolbar.swift` pour la fenêtre, `NextAction.swift`, `DayStrip.swift` et `HomeComponents.swift` pour Ma journée, `BlockDetail.swift` pour ce qui s'ouvre depuis une grille horaire, et `TaskPanel.swift` pour le panneau de détail des listes.
 
 L'esprit : une app qui a l'air livrée avec le Mac. La police du système, des gris neutres, un seul bleu pour agir, la braise pour le temps de focus et les réussites. Le verre est réservé à la navigation et à ce qui flotte ; le contenu est posé sur des aplats sans contour ni ombre.
 
 ## Passage à la v8
 
-Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Ma journée, la fin de pomodoro, la barre de menus et la saisie sont au nouveau style ; les autres écrans gardent leur mise en page de la v7, sur les nouveaux composants, jusqu'à leur étape.
+Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Il reste Notes et Stats, et les feuilles du bilan du soir et du découpage : ils gardent leur mise en page de la v7, sur les nouveaux composants, jusqu'à leur étape.
 
 | Étape | Contenu | État |
 |---|---|---|
@@ -15,8 +15,8 @@ Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Ma
 | 3 | Barre latérale, barre d'outils et recherche | Fait |
 | 4 | Ma journée et la session, dans la page, avec l'anneau | Fait |
 | 5 | Fin de pomodoro, barre de menus et saisie flottante | Fait |
-| 6 | Calendrier et Listes | À faire |
-| 7 | Notes et Stats | À faire |
+| 6 | Calendrier, Listes et Plan du jour | Fait |
+| 7 | Notes, Stats, bilan du soir et découpage | À faire |
 
 Les sections Couleurs, Typographie, Mesures et Mouvement décrivent la v8. À partir de « Composants », le texte décrit l'app telle qu'elle est aujourd'hui ; chaque étape réécrit les parties qu'elle refait, d'après les fiches de la référence.
 
@@ -37,7 +37,7 @@ Les sections Couleurs, Typographie, Mesures et Mouvement décrivent la v8. À pa
 - Interface en français, textes courts et directs, sans point d'exclamation. Verbes à l'infinitif sur les boutons : « Lancer le focus », « Capturer », « Découper… ».
 - L'en-tête de Ma journée dit la journée en une phrase de faits : « Bonjour Camille, trois tâches et deux réunions aujourd'hui. » Nombres en lettres jusqu'à dix. Pas de « Bravo », pas de « Super ».
 - La salutation dépend de la situation (congé, retour, deuxième ouverture, plan bouclé), du jour (lundi matin, vendredi, week-end) et du moment (très tôt, matin, midi, après-midi, fin de journée, soir, nuit) : « Salut Camille, », « Un café d'abord ? », « Deuxième mi-temps. ». Le prénom n'est pas partout. Après un point ou une question, la phrase de faits prend une majuscule. La formule reste la même tout un moment de la journée, et jamais celle de la veille (`DayGreeting`).
-- Casse de phrase partout : « Plan du jour », « Échéances et retards », « Toutes les notes ».
+- Casse de phrase partout : « Plan du jour », « Terminées récemment », « Toutes les notes ».
 - Formats : « 1 h 30 », « 45 min », « 14:00 », minuteur « 18:42 », date courte « mar. 3 nov. », dates relatives « Auj. », « Demain », « Hier » (`Format.chipDate`), rang « 1er », « 2e » (`Format.ordinal`).
 - Les textes d'aide donnent un vrai exemple : « Appeler le transporteur demain P2 ».
 - Pas d'emoji.
@@ -125,8 +125,8 @@ Aucune police n'est embarquée : l'app n'emploie que celle du système.
   - `lg` 16 : groupes, cartes de contenu, encadrés, cartes de note ;
   - `sidebar` 18, `popover` 22, `sheet` 30 : barre latérale, résultats de la recherche et saisie flottante, carte de fin de pomodoro ;
   - `pill` (et `chip`, son alias) : boutons, puces, sélecteur, recherche, saisie.
-- **Contours** : 1 en `borderSubtle` ou `borderDefault` ; 1,5 pour la case à cocher et le pointillé `stateWaiting` ; 3 en `focusRing` pour un champ et un bloc qu'on glisse (2 ailleurs, le temps des étapes) ; 6 pour les anneaux.
-- **Hauteurs cibles** : contrôle 36, compact 28, segment 26, puce 22, case ronde 20, ligne 46, élément de navigation 32, barre latérale 228, barre d'outils 60, saisie 48, anneau 172, heure 60. Les composants les prennent quand leur étape vient ; en attendant, leurs mesures sont dans « Composants ».
+- **Contours** : 1 en `borderSubtle` ou `borderDefault` ; 1,5 pour la case à cocher et le pointillé `stateWaiting` ; 3 en `focusRing` pour un champ, un bloc ouvert ou qu'on glisse, et ce qui reçoit une tâche glissée (2 dans l'édition d'une note, jusqu'à son étape) ; 6 pour les anneaux.
+- **Hauteurs cibles** : contrôle 36, compact 28, segment 26, puce 22, case ronde 20, ligne 46, élément de navigation 32, barre latérale 228, barre d'outils 60, saisie 48, anneau 172, heure 60 (calendrier). Les composants les prennent quand leur étape vient ; en attendant, leurs mesures sont dans « Composants ».
 - **Ombres**, noires : `shadowGlass` et `shadowGlassNear` pour le verre avant macOS 26 (ensuite, le système la fournit), `shadowControl` pour le segment choisi et l'élément qu'on glisse. Le contenu n'en porte pas.
 
 ## Mouvement
@@ -182,7 +182,7 @@ Les moments animés :
 - **Envoi** (`DoneSendButtonStyle`) : rond de 34 (28 dans la barre de menus), `actionSecondary` tant que le champ est vide, `actionPrimary` dès qu'il y a un texte. Le même dans les trois saisies.
 - **Stepper** (`DoneStepper`) : « − » et « + » dans une même pilule de 28, 36 de large chacun, séparés par un trait ; la valeur à gauche en `numericM`.
 - **Sélecteur** (`DoneSegmented`) : piste `bgSunken` en pilule, marge 2 ; segments de 26 à largeurs égales. Le segment choisi est sur `surfaceThumb` avec `shadowControl`, son texte en 13 Semibold ; les autres en 13 Regular, tous en `textPrimary`.
-- **Champ** (`doneField`) : hauteur 32 (36 pour l'ajout des listes, qui porte un bouton), rayon `sm`, marge 10, fond `bgCanvas`, contour 1 en `borderControl` ; contour `focusRing` de 3 au focus.
+- **Champ** (`doneField`) : hauteur 32, rayon `sm`, marge 10, fond `bgCanvas`, contour 1 en `borderControl` ; contour `focusRing` de 3 au focus. Pour ajouter une tâche, `CaptureBar` plutôt qu'un champ.
 - **Case à cocher** (`TaskCheckbox`) : ronde de 20, contour 1,5 en `borderControl`, sans fond ; cochée, plein `actionPrimary` et coche `actionOnPrimary`. Avec `bursts`, l'éclat accompagne la coche. Zone de clic de 36, et `title` pour VoiceOver (« Cocher Relire trois fiches produit »). `size` la ramène à 16 dans une note et à 14 sur une carte de note.
 
 ### Puces et étiquettes
@@ -213,9 +213,9 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
 ### Listes et lignes
 
 - **Ligne de tâche** (`TaskRowContent`, sur un fond `doneRow`) : hauteur 46, rayon `md`, marge 10, écart 12.
-  - `RowState` porte l'état de la ligne, et ce qu'elle contient le lit dans l'environnement. Au survol, `surfaceHover`, et les métadonnées passent en `textPrimary` (`textSecondary` n'y fait pas 4,5:1). Choisie au clavier, plein `actionPrimary`, tout en `actionOnPrimary`, case et tuile comprises.
+  - `RowState` porte l'état de la ligne, et ce qu'elle contient le lit dans l'environnement. Au survol, `surfaceHover`, et les métadonnées passent en `textPrimary` (`textSecondary` n'y fait pas 4,5:1). Choisie (au clavier, ou montrée par le panneau de détail), plein `actionPrimary`, tout en `actionOnPrimary`, case et tuile comprises.
   - Titre (`TaskTitle`) en `bodyStrong` sur deux lignes au plus, puis une ligne de `caption` séparée par des virgules : « Boutique, 2 étapes ».
-  - `columns`, dans Listes : priorité (24), type et durée (112), puis échéance alignée à droite, en colonnes fixes ; « Dans le plan » ou « Bloquée » avant elles.
+  - `columns`, dans Listes : priorité (24), type et durée (112), puis échéance alignée à droite, en colonnes fixes ; « Dans le plan » ou « Bloquée » avant elles. Sous 760 de large (panneau ouvert, petite fenêtre), la liste passe à `compact`.
   - `compact`, dans les feuilles (Plan du jour, bilan du soir, recherche d'une tâche) : priorité, type et durée à la suite de la liste ; seule l'échéance est à droite. Rien ne pousse le titre.
   - `plan`, dans le plan de Ma journée : les colonnes de `columns`, avec l'heure au bout (48). L'heure est celle du premier bloc de travail du jour (`TaskStore.plannedStart`), en `stateActiveText` pour la prochaine tâche ; sans bloc, l'échéance.
   - `express`, à côté du plan : le titre en `body`, sa liste, et « depuis 3 j » quand elle traîne.
@@ -224,6 +224,7 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
   - Cocher passe par `AppModel.completeSoon` : la tâche reste ouverte une seconde, le temps de l'animation, puis elle est cochée. Recliquer pendant cette seconde annule ; quitter Done enregistre aussitôt les coches en attente. `TaskWhen` remplace l'échéance par « Fait ».
 - **Tuile numérotée** (`NumberTile`) : 24, rayon `xs`. Pleine `actionPrimary` pour une place dans le plan, en contour `borderDefault` pour un emplacement libre.
 - **Raccourcis** (`KeyCap`, `ShortcutHint`, `ListShortcutHints`) : les touches en texte seul, 12, de la couleur du texte qui les entoure ; le verbe suit en `caption` secondaire. Au bas d'une liste : « ↑ ↓ Choisir », « Espace Cocher », « ↩ Ouvrir », « ⌘ ↑ ↓ Déplacer ».
+- **Pas de filet** entre les lignes d'un groupe, ni de poignée : toute la ligne se glisse.
 
 ### Barre latérale, barre d'outils et recherche
 
@@ -236,10 +237,10 @@ La fenêtre est une `NavigationSplitView` (`RootView`) : macOS dessine le verre 
   | Écran | Titre | Précision | Contrôles |
   |---|---|---|---|
   | Ma journée | La salutation (`DayGreeting`), sans ponctuation finale : « Bonjour Camille » | La phrase de faits (`DaySummary`) : « Trois tâches et deux réunions aujourd'hui » | |
-  | Calendrier | « Calendrier » | La semaine, les réunions, les échéances, le focus | Semaine précédente, « Aujourd'hui », suivante |
+  | Calendrier | « Calendrier » | « Du 14 au 18 décembre, 4 réunions, 2 tâches à caler, 2 h 10 de focus » | Semaine précédente, « Aujourd'hui », suivante |
   | Notes | « Notes » | Le nombre de notes | |
   | Stats | « Stats » | « Cette semaine · du 14 au 20 décembre » | Semaine précédente, « Cette semaine », suivante |
-  | Une liste | Son nom | Le nombre de tâches ouvertes | |
+  | Une liste | Son nom | Le nombre de tâches ouvertes | « Détails » (`sidebar.right`, ⌥⌘I) : le panneau de détail |
 
 - **Semaine** (`WeekNavigation`, `Toolbar.swift`) : un groupe de trois boutons, que macOS pose sur un même verre.
 - **Recherche** (`globalSearch`, `Toolbar.swift`) : le champ du système (`.searchable`), sur tous les écrans ; ⌘K y place le curseur. Les résultats s'ouvrent dessous dans une carte de verre de 380 (`doneRaised`, rayon `popover`), groupés par Tâches, Notes, Réunions, cinq au plus par groupe. Tout y est en `textPrimary`, la ligne choisie en `surfaceSelected` au rayon `md`. ↑ ↓ choisissent, Entrée ouvre, Échap ou un clic à côté ferme. La recherche est `GlobalSearch` (Core).
@@ -253,24 +254,28 @@ La fenêtre est une `NavigationSplitView` (`RootView`) : macOS dessine le verre 
   - `next` : le bloc en cours ou le prochain, un seul tous jours confondus (`TaskStore.nextWorkBlock`), plein `actionPrimary` ;
   - `past` : passé ou fait, `stateOnDone` sur `stateDone`, barré si la tâche est faite. Le focus déjà fait y ajoute une pastille `pomodoroFocus` devant le titre et sa durée.
 - **Réunion** (`MeetingBlock`) : un `DayBlock` ; pendant la réunion, « En cours, fin 15:30 » remplace le créneau.
-- **Colonne d'un jour** (`DayTimeline`, `HourLabels`, `DayTimeline.swift`), au calendrier : de 8 h à 19 h. Réunions et blocs de travail se glissent (heure et jour) et s'étirent par leur bord bas (curseur de redimensionnement), au quart d'heure ; pendant le geste, l'élément suit avec un contour `focusRing` de 3, `shadowControl` et le créneau visé, et pâlit si le geste vise le passé. Une tâche déposée sur la grille y prend un bloc ; la grille survolée passe en `stateActiveTint`. Heure courante en braise, un point de 8 et un trait de 2, avec l'heure en `accentText` dans la gouttière (`HourLabels(now:)`).
+- **Colonne d'un jour** (`DayTimeline`, `HourLabels`, `DayTimeline.swift`), au calendrier : de 8 h à 19 h. Réunions et blocs de travail se glissent (heure et jour) et s'étirent par leur bord bas (curseur de redimensionnement), au quart d'heure ; pendant le geste, l'élément suit avec un contour `focusRing` de 3, `shadowControl` et le créneau visé, et pâlit si le geste vise le passé. Une tâche déposée sur la grille y prend un bloc ; la grille survolée passe en `stateActiveTint`. Heure courante en braise, un point de 8 et un trait de 1,5, avec l'heure en `accentText` dans la gouttière (`HourLabels(now:)`).
 - **Journée à plat** (`DayStrip`, `DayStrip.swift`), sur Ma journée : les heures en colonnes (`micro` secondaire, dans une ligne de 22) et trois rangées, Réunions (44), Travail (44) et Pomodoros (30), nommées dans une colonne de 84.
-  - Mêmes gestes que la colonne, à l'horizontale : glisser, étirer le bord droit, déposer une tâche, cliquer le vide pour ajouter une réunion ou un bloc.
+  - Mêmes gestes que la colonne, à l'horizontale : glisser, étirer le bord droit, déposer une tâche, cliquer un bloc ou le vide.
   - De 8 h à 18 h, élargie à ce qui dépasse et à l'heure courante (`DayAgenda.hours`). Elle ne défile pas : les heures se resserrent, et une sur deux s'écrit quand elles font moins de 40.
   - Blocs (`DayBlock`, `isFlat`) de 35 de haut, marge 2 × 6. Trop étroit pour son texte (moins de 92), un bloc l'écrit à sa droite si la place est libre, sinon il le coupe ; l'aide au survol le donne en entier.
   - Des éléments qui se chevauchent se rangent l'un sous l'autre, sur 24 de haut, et la rangée grandit.
   - Un pomodoro fait est un trait `pomodoroFocus` de 8. Heure courante : un point de 8 et un trait de 1,5 en `accent`, sur toute la hauteur.
-- Les deux partagent `TimelineItem` (ce qu'il y a un jour) et `EditableBlock` (l'apparence d'un geste).
-- **Bloc de travail** : un `DayBlock`. La fiche (`WorkBlockSheet`) reprend celle d'une réunion : tâche en `displayM`, jour et horaire, « Retirer le bloc », « Ouvrir la tâche », « Lancer le pomodoro », « Enregistrer ».
-- **Réunion récurrente** : une flèche `arrow.clockwise` devant le titre de chaque occurrence ; la fiche affiche « Réunion · Chaque lundi » et une ligne « Répétition » (`RecurrenceMenu`).
+- Les deux partagent `TimelineItem` (ce qu'il y a un jour), `EditableBlock` (la fiche et l'apparence d'un geste) et ce qui suit, dans `BlockDetail.swift` :
+  - **Fiche d'un bloc** (`BlockCard`), dans un `.popover` du système, dont macOS fournit le verre, la place et la fermeture. 252 de large, marge 16, tout en `textPrimary` : « Réunion, chaque lundi » ou « Travail, Boutique » en `caption`, titre en `displayM`, jour et horaire en `body`, puis deux actions. L'action principale est « Ouvrir la note » ou « Prendre des notes » pour une réunion, « Voir la tâche » pour un bloc ; « Modifier… » ouvre la feuille complète. Le bloc ouvert porte un contour `focusRing` de 3. La fiche s'ouvre à côté de lui dans une colonne, dessous dans la journée à plat.
+  - **Créneau libre** (`FreeSlot`) : un clic dans le vide dessine un pointillé `stateWaiting` d'une demi-heure avec son heure, et ouvre la même fiche avec « Caler une tâche… » et « Nouvelle réunion… ».
+  - **Feuilles** (`GridRequest`, `gridSheets`) : la vue qui porte la grille présente ce que la fiche demande (tâche, note, réunion, bloc, choix d'une tâche).
+  - Un bloc posé arrive en rebond autour de son centre (`gridBlock`, `settle`), et s'efface quand on le retire.
+- **Bloc de travail** : un `DayBlock`. La fiche (`WorkBlockSheet`) reprend celle d'une réunion : tâche en `displayM`, jour et horaire, « Retirer le bloc », « Ouvrir la tâche », « Lancer le focus », « Enregistrer ».
+- **Réunion récurrente** : une flèche `arrow.clockwise` devant le titre de chaque occurrence ; la fiche affiche « Réunion, chaque lundi » et une ligne « Répétition » (`RecurrenceMenu`).
 - **Anneau et barre** : `ProgressRing` (voir Pomodoro) ; `ProgressBar`, hauteur 5, en capsule, plein `stateActive` sur `pomodoroTrack`.
 
 ### Barre de saisie (`HomeComponents.swift`)
 
-- **Barre de saisie** (`CaptureBar`, `HomeCaptureBar`) : pilule de verre de 48, 560 de large au plus, qui flotte à 18 du bas de Ma journée ; la page défile dessous.
-  - À gauche, ce qu'on note en une icône : un + pour une tâche. Un clic propose Tâche, Note ou Réunion ; après une note ou une réunion, la barre revient aux tâches.
+- **Barre de saisie** (`CaptureBar`, avec `HomeCaptureBar` et `ListCaptureBar`) : pilule de verre de 48, 560 de large au plus, qui flotte à 18 du bas de Ma journée et des listes ; la page défile dessous.
+  - À gauche, ce qu'on note en une icône : un + pour une tâche. Un clic propose Tâche, Note ou Réunion ; après une note ou une réunion, la barre revient aux tâches. Dans une liste, on ne note que des tâches, et le texte d'aide dit où elles vont : « Nouvelle tâche dans Catalogue ».
   - Texte de 14. Ce que Done reconnaît à la fin du titre s'affiche en puces à droite, trois au plus (`QuickEntryHint(isInline:)`). L'envoi est rond, de 34.
-  - Entrée ajoute, Échap vide, ⌘ Entrée ouvre la saisie complète. Après l'ajout, « Ajoutée à l'Inbox » et une coche prennent la place du texte pendant 1,8 s.
+  - Entrée ajoute, Échap vide, ⌘ Entrée ouvre la saisie complète. Dans une liste, ↑ passe de la barre à la dernière ligne, et Échap y revient. Après l'ajout, « Ajoutée à l'Inbox » et une coche prennent la place du texte pendant 1,8 s.
 
 La barre de saisie a un aperçu Xcode (`#Preview`) dans `HomeComponents.swift`.
 
@@ -291,9 +296,19 @@ La barre de saisie a un aperçu Xcode (`#Preview`) dans `HomeComponents.swift`.
 
 ## Listes
 
-La liste choisie dans la barre latérale (`TaskListView`), sur 820 de large au plus : le champ d'ajout en haut, les groupes de tâches, puis les raccourcis clavier au bas. Clic droit sur un projet ou une étiquette de la barre latérale pour renommer, réordonner, ranger ou supprimer ; on y glisse une tâche pour la ranger.
+La liste choisie dans la barre latérale (`TaskListView`), sur la même page que Ma journée : marges de 40 à gauche et 28 à droite, des groupes espacés de 16 qui défilent, la barre de saisie en bas. Clic droit sur un projet ou une étiquette de la barre latérale pour renommer, réordonner, ranger ou supprimer ; on y glisse une tâche pour la ranger.
 
-La vue d'un projet montre d'abord ses propres tâches, puis un groupe par sous-projet : titre en `title` avec l'icône `folder` et le nombre de tâches (un clic ouvre le sous-projet), puis la carte de ses lignes. « Toutes les tâches » (⌘4) montre de même les tâches sans projet, puis un groupe par projet et sous-projet qui en a (`TaskStore.groups`) ; une tâche ajoutée là arrive dans l'Inbox.
+- **Groupes** (`GroupCard`, `TaskStore.groups`) : la vue d'un projet montre d'abord sa documentation, ses propres tâches, puis un groupe par sous-projet, avec « 3 tâches » et un chevron qui l'ouvre. « Toutes les tâches » (⌘4) montre de même les tâches sans projet, puis un groupe par projet et sous-projet qui en a ; une tâche ajoutée là arrive dans l'Inbox. Un groupe seul n'a pas d'en-tête : la barre d'outils dit déjà où l'on est.
+- **Terminées récemment** : un groupe replié, au bas de la page ; un clic sur une case rouvre la tâche.
+- **Liste vide** : un `doneCard` avec une phrase et ce qu'il faut faire, sans pointillé.
+- **Panneau de détail** (`TaskPanel`), dans l'inspecteur de macOS (`.inspector`), de 330 à 420 de large, sur `bgCanvas`. Un clic ou ↩ l'ouvre, ↑ ↓ y font défiler les tâches, Échap, ⌥⌘I ou le bouton de la barre d'outils le ferment. De haut en bas : case et titre en `displayM`, « Ajouter au plan » et « Découper… », les détails (`TaskDetailsCard(isNarrow:)`, type et échéance en menus), les notes, les étapes, les notes rattachées, « Supprimer… ».
+  - Rien à valider : chaque réglage s'enregistre aussitôt, le titre et les notes une demi-seconde après la dernière frappe.
+  - Une tâche rangée ailleurs reste dans le panneau, pour finir de la régler ; cochée ou supprimée, il se referme.
+  - Ouvert, la liste a moins de place : les lignes passent en `compact` et les boutons de la documentation n'ont plus que leur icône.
+
+## Plan du jour
+
+La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bilan du soir », puis deux colonnes égales de groupes. À gauche, « Candidates » ; à droite, « Aujourd'hui », « 2 sur 3 », et les trois prochaines réunions. Un + ajoute une candidate, une croix au survol retire une ligne du plan, et une place libre est en pointillé `stateWaiting`. En bas : « Chercher une autre tâche… », « Fermer », « Valider le plan ».
 
 ## Notes
 
@@ -304,10 +319,10 @@ La vue d'un projet montre d'abord ses propres tâches, puis un groupe par sous-p
 
 ## Calendrier
 
-- **Colonnes** : une par jour, du lundi au vendredi, séparées par un trait `borderSubtle`, après une gouttière pour les heures (`numericS`, texte secondaire ; l'heure courante en `accentText` dans la semaine en cours).
-- **En-tête de jour** : le jour (texte actif pour aujourd'hui), puis une ligne `caption` : l'absence (icône `sun.max`), sinon le focus du jour, sinon « Aujourd'hui ». Menu « … » discret à droite, et le même menu au clic droit.
-- **Échéances** : une petite carte par tâche (priorité et titre en `body`), en texte d'alerte quand elle est en retard. Le jour survolé pendant un glisser-déposer prend la teinte active.
-- **Grille** : de 8 h à 19 h, étirée sur toute la hauteur, avec au moins 44 par heure (en dessous, elle défile). Un clic sur un créneau propose « Nouvelle réunion » ou « Bloquer pour une tâche… ». Réunions en `MeetingBlock`, blocs de travail et focus passé en `DayBlock` ; deux événements qui se chevauchent se partagent la largeur ; heure courante en braise, jamais en couleur d'alerte. Jour d'absence : fond `bgSunken`.
+- **Colonnes** : une par jour, du lundi au vendredi, séparées par un trait `borderSubtle`, après une gouttière de 56 pour les heures (`numericS`, texte secondaire ; l'heure courante en `accentText` dans la semaine en cours). Marges de 16 à gauche et 28 à droite.
+- **En-tête de jour** : « lun. » et le chiffre, blanc dans un rond `actionPrimary` de 28 pour aujourd'hui, puis une ligne `caption` : l'absence (icône `sun.max`), sinon « 2 h 10 de focus ». À droite, un + discret pour une réunion ou une absence, et le même menu au clic droit.
+- **À caler** : les tâches qui tombent ce jour-là et n'ont pas encore de créneau, en retard comprises pour aujourd'hui. Une ligne de 26 sur `surfaceDefault`, rayon `sm`, titre en 12 Medium ; en retard, un triangle et `stateRiskText`. On la glisse dans la grille pour la caler, ou sur un autre jour ; un clic ouvre la fiche. Cinq visibles au plus, puis la rangée défile. Le jour survolé pendant un glisser-déposer prend la teinte active.
+- **Grille** : de 8 h à 19 h, étirée sur toute la hauteur, avec au moins 60 par heure (en dessous, elle défile). Réunions en `MeetingBlock`, blocs de travail et focus passé en `DayBlock` ; deux événements qui se chevauchent se partagent la largeur ; heure courante en braise, jamais en couleur d'alerte. Un clic sur un bloc ouvre sa fiche, un clic dans le vide un créneau libre (voir plus haut). Jour d'absence : fond `bgSunken`.
 
 ## Navigation
 
@@ -349,8 +364,8 @@ La vue d'un projet montre d'abord ses propres tâches, puis un groupe par sous-p
 - **Fenêtre flottante** (`QuickCapturePanel`) : 560 de large, posée un peu au-dessus du centre de l'écran où se trouve la souris, au niveau flottant, sans faire passer Done au premier plan. Fenêtre sans bordure, sur `bgCanvas`, rayon `popover`, trait `borderDefault` de 0,5 et ombre du système. Pas de verre : elle se pose sur n'importe quelle app, et ce qu'on tape doit rester lisible.
   - Elle s'ouvre en une ligne (`QuickCaptureLine`), et la fenêtre est le champ : pas de cadre dans le cadre. Même anatomie que la barre de saisie de Ma journée : un +, le texte en 17, les puces comprises, l'envoi de 34 ; dessous, « Dans : Inbox » et « Détails… ⌘↩ ». Entrée ajoute et ferme.
   - ⌘ Entrée ou « Détails… » déplie le formulaire complet (`CaptureForm`) dans la même fenêtre, qui grandit vers le bas, comme à chaque étape ajoutée. « Détails… » de la barre de menus l'ouvre directement dépliée.
-- **Barre de saisie de Ma journée** et **champ d'ajout des listes** : Entrée ajoute, la fin du titre est lue par `QuickEntry`.
-- **Lecture du titre** (`QuickEntry`, `QuickEntryHint`) : quand la fin du titre dit une échéance, une priorité, une étiquette ou une répétition, les puces lues arrivent en rebond : à droite du texte dans les barres de saisie, sous le champ dans la barre de menus, et sous le champ après « Compris » dans une liste et le formulaire.
+- **Barre de saisie** de Ma journée et des listes : Entrée ajoute, la fin du titre est lue par `QuickEntry`.
+- **Lecture du titre** (`QuickEntry`, `QuickEntryHint`) : quand la fin du titre dit une échéance, une priorité, une étiquette ou une répétition, les puces lues arrivent en rebond : à droite du texte dans les barres de saisie, sous le champ dans la barre de menus, et sous le champ après « Compris » dans le formulaire.
 
 ## Stats
 
@@ -386,6 +401,9 @@ La référence a été écrite depuis un état de Done plus ancien. Ce qu'elle n
 - **Genres de la barre de saisie** : le + ouvre le choix entre tâche, note et réunion.
 - **Journée à plat sans défilement** : les heures se resserrent, et un bloc trop étroit écrit son titre à sa droite.
 - **Pas de vues Jour et Mois** au calendrier : Done garde la semaine.
+- **À caler** en haut de chaque jour, au lieu d'un panneau à part : l'échéance dit déjà le jour.
+- **« Modifier… » dans la fiche d'un bloc**, à la place de « Fermer » : un clic à côté ou Échap la ferme.
+- **Listes en groupes**, pas en tableau triable (`Table`) : l'ordre est celui qu'on a rangé à la main.
 - **macOS 14** reste le minimum : le verre du système vient avec macOS 26, un matériau le remplace avant.
 - **Cocher laisse une seconde**, et la ligne cochée descend de 12 en s'effaçant.
 - **Recherche ⌘K** : le raccourci est rappelé dans le texte d'aide du champ, celui du système n'ayant pas de place à droite.

@@ -1,14 +1,14 @@
 import SwiftUI
 
-// Barre de saisie de l'écran Ma journée.
+// Barre de saisie, au bas de Ma journée et des listes.
 
 // MARK: Barre de saisie
 
-/// Barre de saisie en verre, flottante au bas de Ma journée : pilule de 48, 560 de large au plus. À gauche,
-/// ce qu'on note : un + pour une tâche ; un clic dessus passe à une note ou une réunion. Pendant la saisie,
-/// ce que Done reconnaît à la fin du titre s'affiche en puces, et le bouton d'envoi passe en actionPrimary.
-/// Entrée ajoute, Échap vide, ⌘ Entrée ouvre la saisie complète. Après l'ajout, la barre dit où c'est rangé,
-/// 1,8 s.
+/// Barre de saisie en verre, flottante au bas de Ma journée et des listes : pilule de 48, 560 de large au
+/// plus. À gauche, ce qu'on note : un + pour une tâche ; sur Ma journée, un clic dessus passe à une note ou
+/// une réunion. Pendant la saisie, ce que Done reconnaît à la fin du titre s'affiche en puces, et le bouton
+/// d'envoi passe en actionPrimary. Entrée ajoute, Échap vide, ⌘ Entrée ouvre la saisie complète. Après
+/// l'ajout, la barre dit où c'est rangé, 1,8 s.
 struct CaptureBar: View {
     enum Kind: String, CaseIterable, Identifiable {
         case task, note, meeting
@@ -48,6 +48,14 @@ struct CaptureBar: View {
     let onExpand: () -> Void
     /// La barre prend ou perd le curseur.
     var onFocus: (Bool) -> Void = { _ in }
+    /// Le texte d'aide, à la place de l'exemple du genre : « Nouvelle tâche dans Catalogue ».
+    var placeholder: String?
+    /// Dans une liste, on ne note que des tâches.
+    var takesTasksOnly = false
+    /// Change pour donner le curseur à la barre.
+    var focusRequests = 0
+    /// ↑ depuis la barre : la liste au-dessus prend la main.
+    var onLeave: (() -> Void)?
 
     @State private var confirmation: String?
     @State private var confirmationCount = 0
@@ -57,15 +65,30 @@ struct CaptureBar: View {
     var body: some View {
         let isEmpty = text.trimmingCharacters(in: .whitespaces).isEmpty
         HStack(spacing: DoneSpace.s8) {
-            kindMenu
+            if takesTasksOnly {
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(DoneColor.textPrimary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Circle())
+                    .onTapGesture { focused = true }
+                    .accessibilityHidden(true)
+            } else {
+                kindMenu
+            }
             ZStack(alignment: .leading) {
-                TextField(confirmation == nil ? kind.placeholder : "", text: $text)
+                TextField(confirmation == nil ? placeholder ?? kind.placeholder : "", text: $text)
                     .textFieldStyle(.plain)
                     .font(.sans(14))
                     .foregroundStyle(DoneColor.textPrimary)
                     .focused($focused)
                     .onSubmit(submit)
                     .onExitCommand { text = "" }
+                    .onKeyPress(.upArrow) {
+                        guard let onLeave else { return .ignored }
+                        onLeave()
+                        return .handled
+                    }
                     .accessibilityLabel("Nouvelle \(kind.title.lowercased())")
                 if let confirmation, isEmpty {
                     Label(confirmation, systemImage: "checkmark")
@@ -98,6 +121,7 @@ struct CaptureBar: View {
         .frame(maxWidth: 560)
         .doneGlass(in: Capsule(style: .continuous))
         .onChange(of: focused) { _, isFocused in onFocus(isFocused) }
+        .onChange(of: focusRequests) { focused = true }
     }
 
     /// Ce qu'on note, en une icône ; un clic propose les trois genres.
@@ -208,6 +232,42 @@ struct HomeCaptureBar: View {
         meetingRequest = MeetingRequest(start: start, end: start.addingTimeInterval(3600), title: title)
         text = ""
         kind = .task
+    }
+}
+
+/// La barre de saisie d'une liste : la tâche ajoutée y arrive, avec ce que la fin de son titre dit d'autre
+/// (échéance, priorité, étiquettes). ⌘ Entrée ouvre la saisie complète.
+struct ListCaptureBar: View {
+    @Environment(AppModel.self) private var model
+    /// La tâche ajoutée ici : son titre, et la liste où elle se range.
+    let draft: (String) -> TaskDraft
+    let placeholder: String
+    var focusRequests = 0
+    let onLeave: () -> Void
+    @State private var text = ""
+    @State private var fullCapture = false
+
+    var body: some View {
+        CaptureBar(
+            text: $text,
+            kind: .constant(.task),
+            onSubmit: submit,
+            onExpand: { fullCapture = true },
+            placeholder: placeholder,
+            takesTasksOnly: true,
+            focusRequests: focusRequests,
+            onLeave: onLeave
+        )
+        .sheet(isPresented: $fullCapture) {
+            CaptureSheet(draft: draft(text)) { text = "" }
+                .environment(model)
+        }
+    }
+
+    private func submit() -> String? {
+        guard let task = model.addTask(draft(text).applying(QuickEntry.parse(text))) else { return nil }
+        text = ""
+        return model.addedMessage(for: task)
     }
 }
 

@@ -20,7 +20,8 @@ struct HomeView: View {
     @State private var showPlan = false
     @State private var showBlocked = false
     @State private var editing: TodoTask?
-    @State private var meetingRequest: MeetingRequest?
+    /// Une feuille demandée depuis la journée : tâche, note, réunion ou bloc.
+    @State private var gridRequest: GridRequest?
     @State private var planDropTarget = false
     /// Le jour montré par la journée à plat : -1 hier, 0 aujourd'hui, 1 demain.
     @State private var dayOffset = 0
@@ -28,10 +29,6 @@ struct HomeView: View {
     @State private var showAllExpress = false
     /// Augmente quand le plan du jour se boucle : le grand éclat autour de l'anneau.
     @State private var planBursts = 0
-    /// Créneau cliqué dans la journée : réunion ou bloc de travail.
-    @State private var slotChoice: SlotChoice?
-    @State private var blockPick: SlotChoice?
-    @State private var openedBlock: WorkBlock?
     /// Le curseur est dans la barre de saisie : Entrée et ⌘ Entrée sont à elle.
     @State private var isCapturing = false
     /// La carte de fin est posée sur la page.
@@ -91,25 +88,7 @@ struct HomeView: View {
             TaskEditorSheet(taskID: task.id)
                 .environment(model)
         }
-        .sheet(item: $meetingRequest) { request in
-            MeetingSheet(meeting: request.meeting, start: request.start, end: request.end, title: request.title)
-                .environment(model)
-        }
-        .slotChoice($slotChoice) { start in
-            meetingRequest = MeetingRequest(start: start, end: start.addingTimeInterval(3600))
-        } pickTask: { start in
-            blockPick = SlotChoice(start: start)
-        }
-        .sheet(item: $blockPick) { pick in
-            TaskPickerView(title: "Bloquer du temps pour une tâche") { task in
-                model.addWorkBlock(taskID: task.id, start: pick.start)
-            }
-            .environment(model)
-        }
-        .sheet(item: $openedBlock) { block in
-            WorkBlockSheet(blockID: block.id)
-                .environment(model)
-        }
+        .gridSheets($gridRequest)
     }
 
     // MARK: Page
@@ -160,7 +139,7 @@ struct HomeView: View {
                 }
                 .onKeyPress(.space) {
                     if let selectedID, let task = model.store[selectedID] {
-                        toggle(task)
+                        model.toggleSoon(task)
                         return .handled
                     }
                     return togglePause()
@@ -272,21 +251,13 @@ struct HomeView: View {
 
     private func dayCard(now: Date) -> some View {
         let day = Calendar.current.date(byAdding: .day, value: dayOffset, to: now) ?? now
-        let date = Format.longDay(day)
         return GroupCard(
-            title: date.prefix(1).uppercased() + date.dropFirst(),
+            title: Format.longDayTitle(day),
             detail: DayAgenda.headline(for: day, meetings: model.store.meetings(on: day), absence: model.absence(on: day)?.title, now: now)
         ) {
             DoneSegmented(selection: $dayOffset, options: [(value: -1, title: "Hier"), (value: 0, title: "Aujourd'hui"), (value: 1, title: "Demain")])
         } content: {
-            DayStrip(
-                day: day,
-                now: now,
-                sessions: sessions,
-                onMeeting: { meetingRequest = MeetingRequest(meeting: $0) },
-                onWorkBlock: { openedBlock = $0 },
-                onSlot: { slotChoice = SlotChoice(start: $0) }
-            )
+            DayStrip(day: day, now: now, sessions: sessions) { gridRequest = $0 }
         }
     }
 
@@ -356,7 +327,7 @@ struct HomeView: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: DoneRadius.lg, style: .continuous)
-                .strokeBorder(DoneColor.focusRing, lineWidth: planDropTarget ? 2 : 0)
+                .strokeBorder(DoneColor.focusRing, lineWidth: planDropTarget ? 3 : 0)
         }
         // Une tâche glissée depuis une liste rejoint le plan (jamais une express).
         .dropDestination(for: String.self) { ids, _ in
@@ -424,7 +395,7 @@ struct HomeView: View {
     private func taskRow<Content: View>(_ task: TodoTask, @ViewBuilder content: (Bool) -> Content) -> some View {
         let finishing = model.finishing.contains(task.id)
         return HStack(spacing: DoneSpace.s12) {
-            TaskCheckbox(isDone: finishing, bursts: true, title: task.title) { toggle(task) }
+            TaskCheckbox(isDone: finishing, bursts: true, title: task.title) { model.toggleSoon(task) }
             content(finishing)
         }
         .padding(.horizontal, 10)
@@ -447,15 +418,6 @@ struct HomeView: View {
         // Les pétales passent par-dessus les lignes voisines.
         .zIndex(finishing ? 1 : 0)
         .transition(taskRowTransition(reduced: reduceMotion))
-    }
-
-    /// Cocher laisse une seconde à la ligne pour le montrer ; recliquer pendant ce temps annule.
-    private func toggle(_ task: TodoTask) {
-        if model.finishing.contains(task.id) {
-            model.cancelFinishing(task.id)
-        } else {
-            model.completeSoon(task)
-        }
     }
 }
 

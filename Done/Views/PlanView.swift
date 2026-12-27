@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Rituel du matin : choisir et ordonner les tâches du jour. En tête, le titre et « Bilan du soir » ;
-/// à gauche les candidates, à droite le plan et les réunions ; en bas, « Chercher une autre tâche… »,
-/// puis « Fermer » et « Valider le plan ».
+/// Rituel du matin : choisir et ordonner les tâches du jour. En tête, le titre et « Bilan du soir » ; à
+/// gauche les candidates, à droite le plan et les prochaines réunions, en groupes ; en bas, « Chercher une
+/// autre tâche… », puis « Fermer » et « Valider le plan ».
 struct PlanView: View {
     @Environment(AppModel.self) private var model
     var onValidate: () -> Void
@@ -23,7 +23,7 @@ struct PlanView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: DoneSpace.s4) {
                     Text("Plan du jour")
-                        .doneText(.displayL)
+                        .doneText(.displayM)
                         .foregroundStyle(DoneColor.textPrimary)
                     Text("Choisis \(planSize) tâche\(planSize > 1 ? "s" : ""), dans l'ordre. Le reste attendra.")
                         .doneText(.body)
@@ -32,14 +32,20 @@ struct PlanView: View {
                 Spacer()
                 if model.todayPlan != nil {
                     Button(model.reviewDoneToday ? "Revoir le bilan" : "Bilan du soir") { showReview = true }
-                        .buttonStyle(DoneButtonStyle())
+                        .buttonStyle(DoneButtonStyle(compact: true))
                 }
             }
-            HStack(alignment: .top, spacing: DoneSpace.s32) {
-                candidateColumn
-                planColumn
+            HStack(alignment: .top, spacing: DoneSpace.s16) {
+                candidateCard
+                VStack(spacing: DoneSpace.s16) {
+                    planCard
+                    // Les trois prochaines : le plan garde la place de ses lignes.
+                    MeetingsCard(limit: 3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.top, DoneSpace.s24)
+            .padding(.top, DoneSpace.s16)
             .frame(maxHeight: .infinity)
             // Les actions de la feuille, sur une seule ligne.
             HStack(spacing: DoneSpace.s8) {
@@ -63,9 +69,7 @@ struct PlanView: View {
             }
             .padding(.top, DoneSpace.s16)
         }
-        .padding(.horizontal, DoneSpace.s40)
-        .padding(.top, DoneSpace.s32)
-        .padding(.bottom, DoneSpace.s24)
+        .padding(DoneSpace.s24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
             if !loaded {
@@ -96,15 +100,13 @@ struct PlanView: View {
 
     // MARK: Candidates
 
-    private var candidateColumn: some View {
+    private var candidateCard: some View {
         let candidates = model.candidates.filter { !draft.contains($0.id) }
-        return VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            Eyebrow(text: "Candidates")
-                .padding(.leading, DoneSpace.s2)
+        return GroupCard(title: "Candidates", detail: candidates.isEmpty ? nil : plural(candidates.count, "tâche"), hasRows: true) {
             if candidates.isEmpty {
                 VStack(spacing: DoneSpace.s6) {
                     Text(model.index.all.isEmpty ? "Aucune tâche pour l'instant" : "Plus aucune candidate")
-                        .doneText(.title)
+                        .doneText(.bodyStrong)
                         .foregroundStyle(DoneColor.textPrimary)
                     Text(model.index.all.isEmpty ? "Ajoute-les dans l'Inbox, ou avec ⌘N." : "Les tâches P1 et P2 et celles qui arrivent à échéance sont déjà dans le plan. Les autres sont dans « Chercher une autre tâche ».")
                         .doneText(.body)
@@ -112,37 +114,23 @@ struct PlanView: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 280)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DoneSpace.s40)
-                .doneCard(radius: DoneRadius.lg)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // La carte garde la hauteur de ses lignes ; quand elles ne tiennent plus, elle défile.
-                ViewThatFits(in: .vertical) {
-                    candidateList(candidates)
-                    ScrollView {
-                        candidateList(candidates)
-                            .padding(.bottom, DoneSpace.s2)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(candidates) { task in
+                            candidateRow(task)
+                        }
                     }
-                    .scrollIndicators(.never)
                 }
+                .scrollIndicators(.never)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func candidateList(_ candidates: [TodoTask]) -> some View {
-        VStack(spacing: DoneSpace.s2) {
-            ForEach(candidates) { task in
-                candidateRow(task)
-            }
-        }
-        .padding(DoneSpace.s6)
-        .doneCard(radius: DoneRadius.lg)
-    }
-
+    /// Le titre sur toute la largeur, puis la liste et les détails ; le + l'ajoute au plan.
     private func candidateRow(_ task: TodoTask) -> some View {
         let isFull = draft.count >= Rules.maxPlanSize
-        // Deux étages, comme sur Ma journée : le titre sur toute la largeur, puis la liste et les puces.
         return HStack(spacing: DoneSpace.s12) {
             TaskRowContent(task: task)
             Button {
@@ -153,9 +141,10 @@ struct PlanView: View {
             .buttonStyle(DoneIconButtonStyle(compact: true))
             .disabled(isFull)
             .help(isFull ? "Le plan compte déjà \(Rules.maxPlanSize) tâches" : "Ajouter au plan")
+            .accessibilityLabel("Ajouter \(task.title) au plan")
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, DoneSpace.s6)
+        .padding(.vertical, DoneSpace.s4)
         .frame(minHeight: 46)
         .doneRow(RowState(hovered: hovered == task.id))
         .contentShape(Rectangle())
@@ -165,46 +154,39 @@ struct PlanView: View {
 
     // MARK: Aujourd'hui
 
-    private var planColumn: some View {
-        VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            Eyebrow(text: "Aujourd'hui")
-                .padding(.leading, DoneSpace.s2)
+    private var planCard: some View {
+        GroupCard(title: "Aujourd'hui", detail: "\(draft.count) sur \(planSize)", hasRows: true) {
             ScrollView {
-                VStack(alignment: .leading, spacing: DoneSpace.s8) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(draft.enumerated()), id: \.element) { offset, id in
                         planRow(id, position: offset + 1)
                     }
                     if draft.count < planSize {
                         ForEach(draft.count..<planSize, id: \.self) { index in
                             emptySlot(position: index + 1)
+                                .padding(.top, DoneSpace.s4)
                         }
                     }
                     if draft.count > planSize {
-                        Text("\(draft.count) tâches. Au-delà de \(planSize), les suivantes passent en retrait.")
+                        Text("Au-delà de \(planSize), les suivantes attendront.")
                             .doneText(.caption)
                             .foregroundStyle(DoneColor.textSecondary)
-                            .padding(.horizontal, DoneSpace.s4)
+                            .padding(.horizontal, 10)
+                            .padding(.top, DoneSpace.s4)
                     }
                 }
-                .padding(.bottom, DoneSpace.s2)
             }
             .scrollIndicators(.never)
-            Spacer(minLength: 0)
-            // Les trois prochaines : le plan garde la place de ses lignes.
-            MeetingsCard(limit: 3)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    /// Une place du plan : sa tuile (pleine jusqu'à la taille conseillée), la tâche, et une croix au survol.
+    /// La ligne se glisse sur une autre pour changer l'ordre.
     @ViewBuilder
     private func planRow(_ id: String, position: Int) -> some View {
         let isHovered = hovered == id
-        let isSecondary = position > planSize
-        // Deux lignes de texte : le titre, puis la liste et les détails.
-        // La tuile, la croix et la poignée restent sur la première ligne du titre.
-        HStack(alignment: .top, spacing: DoneSpace.s12) {
-            NumberTile(position: position, isFilled: !isSecondary)
-                .frame(height: 20)
+        HStack(spacing: DoneSpace.s12) {
+            NumberTile(position: position, isFilled: position <= planSize)
             Group {
                 if let task = model.index[id] {
                     TaskRowContent(task: task, flag: model.carriedOverIDs.contains(id) ? "Reportée" : nil)
@@ -215,33 +197,22 @@ struct PlanView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(isSecondary ? 0.6 : 1)
             Button {
                 draft.removeAll { $0 == id }
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .frame(height: 20)
+            .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
             .opacity(isHovered ? 1 : 0)
             .help("Retirer du plan")
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DoneColor.textDisabled)
-                .frame(height: 20)
-                .help("Glisser pour réordonner")
         }
-        .padding(.horizontal, DoneSpace.s16)
-        .padding(.vertical, DoneSpace.s12)
-        .frame(minHeight: 60)
-        .doneCard(radius: DoneRadius.md)
+        .padding(.horizontal, 10)
+        .padding(.vertical, DoneSpace.s4)
+        .frame(minHeight: 46)
+        .doneRow(RowState(hovered: isHovered))
         .overlay(
             RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
-                .strokeBorder(DoneColor.focusRing, lineWidth: dropTarget == id ? 2 : 0)
+                .strokeBorder(DoneColor.focusRing, lineWidth: dropTarget == id ? 3 : 0)
         )
         .contentShape(Rectangle())
         .onHover { inside in setHovered(id, inside) }
@@ -252,6 +223,7 @@ struct PlanView: View {
         } isTargeted: { targeted in
             dropTarget = targeted ? id : (dropTarget == id ? nil : dropTarget)
         }
+        .help("Glisser pour changer l'ordre")
         .contextMenu {
             Button("Monter") { shift(id, by: -1) }
                 .disabled(position == 1)
@@ -262,17 +234,18 @@ struct PlanView: View {
         }
     }
 
-    /// Emplacement en pointillés, en attendant une tâche.
+    /// Place libre, en pointillé, en attendant une tâche.
     private func emptySlot(position: Int) -> some View {
         HStack(spacing: DoneSpace.s12) {
             NumberTile(position: position, isFilled: false)
-            Text("Emplacement libre : ajoute une \(position == 1 ? "1re" : "\(position)e") tâche depuis la liste")
+            Text("Ajoute une \(position == 1 ? "1re" : "\(position)e") tâche depuis les candidates")
                 .doneText(.body)
                 .foregroundStyle(DoneColor.textSecondary)
+                .lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, DoneSpace.s16)
-        .frame(height: 60)
+        .padding(.horizontal, 10)
+        .frame(height: 46)
         .overlay(
             RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous)
                 .strokeBorder(DoneColor.stateWaiting, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))

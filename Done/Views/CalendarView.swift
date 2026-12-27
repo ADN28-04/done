@@ -1,36 +1,33 @@
 import SwiftData
 import SwiftUI
 
-/// Semaine de travail, du lundi au vendredi. En haut de chaque jour, les tâches à échéance, à glisser
-/// d'un jour à l'autre ; dessous, la grille de 8 h à 19 h avec les réunions, le focus déjà
-/// fait et l'heure courante. Le menu d'un jour ajoute une réunion ou marque une absence.
+/// Semaine de travail, du lundi au vendredi. En haut de chaque jour, les tâches à caler : celles qui tombent
+/// ce jour-là et n'ont pas encore de créneau, à glisser dans la grille ou sur un autre jour. Dessous, la
+/// grille de 8 h à 19 h avec les réunions, les blocs de travail, le focus déjà fait et l'heure courante. Un
+/// clic sur un bloc ouvre sa fiche ; le + d'un jour ajoute une réunion ou marque une absence.
 struct CalendarView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \FocusSession.startedAt) private var sessions: [FocusSession]
 
     @State private var weekOffset = 0
-    @State private var editing: TodoTask?
-    @State private var meetingRequest: MeetingRequest?
+    /// Une feuille demandée depuis la grille : tâche, note, réunion ou bloc.
+    @State private var request: GridRequest?
     @State private var dropDay: Date?
+    @State private var hoveredTask: String?
     /// Jour d'où part une réunion qu'on glisse : sa colonne passe devant les autres.
     @State private var draggingDay: Date?
-    /// Créneau cliqué : réunion ou bloc de travail.
-    @State private var slotChoice: SlotChoice?
-    /// Créneau d'un bloc à réserver : le choix de la tâche.
-    @State private var blockPick: SlotChoice?
-    @State private var openedBlock: WorkBlock?
     @State private var absenceDay: Date?
     @State private var absenceDraft = ""
 
-    private static let gutter: CGFloat = 64
-    /// Hauteur d'une carte d'échéance, espacement compris.
+    private static let gutter: CGFloat = 56
+    /// Hauteur d'une tâche à caler, espacement compris.
     private static let dueRow: CGFloat = 30
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = context.date
             let days = WorkWeek.days(containing: reference(now))
-            // La rangée des échéances suit le jour le plus chargé, jusqu'à cinq cartes ; au-delà, elle défile.
+            // La rangée « À caler » suit le jour le plus chargé, jusqu'à cinq tâches ; au-delà, elle défile.
             let busiest = days.map { dueTasks(on: $0, now: now).count }.max() ?? 0
             let dueHeight = min(max(CGFloat(busiest) * Self.dueRow + DoneSpace.s8, 40), 5 * Self.dueRow + DoneSpace.s8)
             VStack(alignment: .leading, spacing: 0) {
@@ -44,12 +41,16 @@ struct CalendarView: View {
                         dueCell(day, now: now, height: dueHeight)
                     }
                 } gutter: {
-                    Text("Échéances")
+                    // Sur la même ligne que la première tâche, alignée sur les heures.
+                    Text("À caler")
                         .doneText(.caption)
                         .foregroundStyle(DoneColor.textSecondary)
                         .lineLimit(1)
                         .fixedSize()
-                        .padding(.top, DoneSpace.s8)
+                        .padding(.trailing, DoneSpace.s8)
+                        .frame(maxWidth: .infinity, minHeight: 26, alignment: .trailing)
+                        .padding(.top, DoneSpace.s4)
+                        .help("Les tâches de chaque jour qui n'ont pas encore de créneau : glisse-les dans la grille")
                 }
                 Hairline()
                 GeometryReader { space in
@@ -81,37 +82,15 @@ struct CalendarView: View {
         .navigationTitle("Calendrier")
         .toolbar { WeekNavigation(offset: $weekOffset, resetTitle: "Aujourd'hui") }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.horizontal, DoneSpace.s40)
-        .padding(.top, DoneSpace.s12)
-        .padding(.bottom, DoneSpace.s24)
-        .sheet(item: $editing) { task in
-            TaskEditorSheet(taskID: task.id)
-                .environment(model)
-        }
+        .padding(.leading, DoneSpace.s16)
+        .padding(.trailing, 28)
+        .padding(.top, DoneSpace.s8)
+        .gridSheets($request)
         // Les réunions récurrentes de la semaine affichée arrivent, même plusieurs semaines plus loin.
         .onAppear { fillShownWeek() }
         .onChange(of: weekOffset) { fillShownWeek() }
         // Une réunion vient de devenir récurrente, ou sa série a changé : la semaine affichée la reçoit aussi.
         .onChange(of: model.store.meetingSeries) { fillShownWeek() }
-        .sheet(item: $meetingRequest) { request in
-            MeetingSheet(meeting: request.meeting, start: request.start, end: request.end)
-                .environment(model)
-        }
-        .slotChoice($slotChoice) { start in
-            meetingRequest = MeetingRequest(start: start, end: start.addingTimeInterval(3600))
-        } pickTask: { start in
-            blockPick = SlotChoice(start: start)
-        }
-        .sheet(item: $blockPick) { pick in
-            TaskPickerView(title: "Bloquer du temps pour une tâche") { task in
-                model.addWorkBlock(taskID: task.id, start: pick.start)
-            }
-            .environment(model)
-        }
-        .sheet(item: $openedBlock) { block in
-            WorkBlockSheet(blockID: block.id)
-                .environment(model)
-        }
         .alert("Absence", isPresented: Binding(get: { absenceDay != nil }, set: { if !$0 { absenceDay = nil } })) {
             TextField("Par exemple Férié : Armistice", text: $absenceDraft)
             Button("Annuler", role: .cancel) { absenceDay = nil }
@@ -126,34 +105,47 @@ struct CalendarView: View {
 
     // MARK: Barre d'outils
 
-    /// Sous le titre : « Du 14 au 20 décembre · 4 réunions · 7 échéances · 2 h 10 de focus ».
+    /// Sous le titre : « Du 14 au 20 décembre, 4 réunions, 7 tâches à caler, 2 h 10 de focus ».
     private func summary(days: [Date], now: Date) -> String {
         let meetings = days.reduce(0) { $0 + model.store.meetings(on: $1).count }
         let due = days.reduce(0) { $0 + dueTasks(on: $1, now: now).count }
         let focus = days.reduce(0) { $0 + focusMinutes(on: $1) }
-        var parts = [Format.weekRange(WorkWeek.interval(containing: reference(now))), plural(meetings, "réunion"), plural(due, "échéance")]
+        var parts = [Format.weekRange(WorkWeek.interval(containing: reference(now)))]
+        if meetings > 0 { parts.append(plural(meetings, "réunion")) }
+        if due > 0 { parts.append(plural(due, "tâche") + " à caler") }
         if focus > 0 { parts.append("\(Format.minutes(focus)) de focus") }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     // MARK: Jours
 
+    /// « lun. 14 », le jour courant dans un rond actionPrimary, puis l'absence ou le focus du jour.
     private func dayHeader(_ day: Date, now: Date) -> some View {
         let isToday = Calendar.current.isDate(day, inSameDayAs: now)
         let absence = model.absence(on: day)
         let focus = focusMinutes(on: day)
         return HStack(alignment: .top, spacing: DoneSpace.s4) {
             VStack(alignment: .leading, spacing: DoneSpace.s2) {
-                Text("\(Format.weekdayShort(day)) \(Calendar.current.component(.day, from: day))")
-                    .font(.sans(15, .semibold).monospacedDigit())
-                    .foregroundStyle(isToday ? DoneColor.stateActiveText : DoneColor.textPrimary)
+                HStack(spacing: DoneSpace.s6) {
+                    Text(Format.weekdayShort(day))
+                        .doneText(.body)
+                        .foregroundStyle(DoneColor.textSecondary)
+                    Text("\(Calendar.current.component(.day, from: day))")
+                        .font(.sans(15, .semibold).monospacedDigit())
+                        .foregroundStyle(isToday ? DoneColor.actionOnPrimary : DoneColor.textPrimary)
+                        .frame(width: 28, height: 28)
+                        .background {
+                            if isToday { Circle().fill(DoneColor.actionPrimary) }
+                        }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Format.longDay(day) + (isToday ? ", aujourd'hui" : ""))
+                .accessibilityAddTraits(.isHeader)
                 Group {
                     if let absence {
                         Label(absence.title, systemImage: "sun.max")
-                    } else if focus > 0 {
-                        Text("\(Format.minutes(focus)) de focus")
                     } else {
-                        Text(isToday ? "Aujourd'hui" : " ")
+                        Text(focus > 0 ? "\(Format.minutes(focus)) de focus" : " ")
                     }
                 }
                 .doneText(.caption)
@@ -164,16 +156,20 @@ struct CalendarView: View {
             Menu {
                 dayMenu(day, absence: absence, now: now)
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(DoneColor.textSecondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Circle())
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
             .menuIndicator(.hidden)
+            .buttonStyle(.plain)
             .fixedSize()
-            .foregroundStyle(DoneColor.textSecondary)
             .help("Ajouter une réunion, marquer une absence")
+            .accessibilityLabel("Ajouter au \(Format.longDay(day))")
         }
-        .padding(.horizontal, DoneSpace.s8)
+        .padding(.leading, DoneSpace.s8)
         .padding(.bottom, DoneSpace.s8)
         .contentShape(Rectangle())
         .contextMenu { dayMenu(day, absence: absence, now: now) }
@@ -181,10 +177,10 @@ struct CalendarView: View {
 
     @ViewBuilder
     private func dayMenu(_ day: Date, absence: Absence?, now: Date) -> some View {
-        Button("Ajouter une réunion…") {
+        Button("Nouvelle réunion…") {
             let nine = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day
             let start = Calendar.current.isDate(day, inSameDayAs: now) ? MeetingSheet.nextQuarter(after: now) : nine
-            meetingRequest = MeetingRequest(start: start, end: start.addingTimeInterval(3600))
+            request = .newMeeting(at: start)
         }
         Divider()
         Button("Congé") { model.setAbsence(on: day, title: "Congé") }
@@ -199,7 +195,7 @@ struct CalendarView: View {
         }
     }
 
-    // MARK: Échéances
+    // MARK: À caler
 
     private func dueCell(_ day: Date, now: Date, height: CGFloat) -> some View {
         let tasks = dueTasks(on: day, now: now)
@@ -214,30 +210,48 @@ struct CalendarView: View {
         .scrollIndicators(.never)
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .background(dropDay == day ? DoneColor.stateActiveTint : Color.clear)
+        .background(dropDay == day ? DoneColor.stateActiveTint : Color.clear, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
         .modifier(DayDrop(day: day, now: now, dropDay: $dropDay) { move($0, to: $1, now: $2) })
     }
 
+    /// Une tâche à caler : son titre, et un triangle si elle est en retard. Sa priorité donne l'ordre.
     private func dueItem(_ task: TodoTask, now: Date) -> some View {
         let isLate = (task.due ?? now) < Calendar.current.startOfDay(for: now)
-        return HStack(spacing: DoneSpace.s4) {
-            PriorityChip(priority: task.priority)
+        let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
+        return HStack(spacing: DoneSpace.s6) {
+            if isLate {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 11, weight: .medium))
+                    .accessibilityLabel("En retard")
+            }
             Text(task.title)
-                .doneText(.body)
+                .font(.sans(12, .medium))
                 .lineLimit(1)
         }
         .foregroundStyle(isLate ? DoneColor.stateRiskText : DoneColor.textPrimary)
-        .padding(.horizontal, DoneSpace.s6)
+        .padding(.horizontal, DoneSpace.s8)
         .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
-        .background(DoneColor.surfaceDefault, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous).strokeBorder(DoneColor.borderSubtle, lineWidth: 1))
-        .contentShape(Rectangle())
-        .onTapGesture { editing = task }
+        .background(hoveredTask == task.id ? DoneColor.surfaceHover : DoneColor.surfaceDefault, in: shape)
+        .contentShape(shape)
+        .onTapGesture { request = .task(task) }
+        .onHover { inside in
+            if inside {
+                hoveredTask = task.id
+            } else if hoveredTask == task.id {
+                hoveredTask = nil
+            }
+        }
         .draggable(task.id)
-        .help(isLate ? "En retard depuis \(Format.chipDate(task.due ?? now).lowercased()) : glisse-la sur un jour" : "\(model.listName(for: task)) · glisse-la sur un autre jour")
+        .help(dueHelp(task, isLate: isLate, now: now))
+        .accessibilityAddTraits(.isButton)
     }
 
-    /// Nouvelle échéance pour les tâches déposées. Pas de jour passé.
+    /// « Relire trois fiches produit, P2, Boutique. En retard depuis hier. Glisse-la… »
+    private func dueHelp(_ task: TodoTask, isLate: Bool, now: Date) -> String {
+        let late = isLate ? " En retard, prévue \(Format.chipDate(task.due ?? now, now: now).lowercased())." : ""
+        return "\(task.title), P\(task.priority), \(model.listName(for: task)).\(late) Glisse-la dans la grille pour la caler, ou sur un autre jour."
+    }
+
     /// Les échéances d'un jour, sans les tâches qui ont déjà un bloc de travail à venir : posées sur la
     /// grille, elles n'apparaissent pas deux fois.
     private func dueTasks(on day: Date, now: Date) -> [TodoTask] {
@@ -245,6 +259,7 @@ struct CalendarView: View {
         return WorkWeek.dueTasks(on: day, in: model.index.all, today: now).filter { !scheduled.contains($0.id) }
     }
 
+    /// Nouvelle échéance pour les tâches déposées. Pas de jour passé.
     private func move(_ ids: [String], to day: Date, now: Date) -> Bool {
         guard Calendar.current.startOfDay(for: day) >= Calendar.current.startOfDay(for: now) else { return false }
         for id in ids {
@@ -258,7 +273,7 @@ struct CalendarView: View {
     // MARK: Grille
 
     /// Une colonne de la grille. `liftThreshold` : le haut de la grille visible, dans la fenêtre ; un bloc
-    /// de travail glissé au-dessus rejoint les échéances du jour visé.
+    /// de travail glissé au-dessus rejoint les tâches à caler du jour visé.
     private func dayColumn(_ day: Date, now: Date, hourHeight: CGFloat, liftThreshold: CGFloat) -> some View {
         // Une réunion se glisse vers les autres jours de la semaine affichée.
         let days = WorkWeek.days(containing: day)
@@ -270,23 +285,18 @@ struct CalendarView: View {
             sessions: sessions,
             moveDays: (-index)...(days.count - 1 - index),
             onDragging: { dragging in draggingDay = dragging ? day : nil },
-            onWorkBlock: { openedBlock = $0 },
             liftThreshold: liftThreshold,
             onLiftTarget: { target in dropDay = target },
             onReturnToDue: { block, target in
                 // La tâche prend ce jour pour échéance, et le bloc disparaît. Pas vers un jour passé.
                 if move([block.taskID], to: target, now: .now) { model.deleteWorkBlock(block.id) }
             }
-        ) { meeting in
-            meetingRequest = MeetingRequest(meeting: meeting)
-        } onSlot: { start in
-            slotChoice = SlotChoice(start: start)
-        }
+        ) { request = $0 }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .leading) {
             Rectangle().fill(DoneColor.borderSubtle).frame(width: 1)
         }
-        // Une tâche déposée sur la grille y prend un bloc de travail ; sur les échéances, elle change de jour.
+        // Une tâche déposée sur la grille y prend un bloc de travail ; au-dessus, elle change de jour.
         // La colonne d'où part une réunion glissée passe devant les autres.
         .zIndex(draggingDay == day ? 1 : 0)
     }
@@ -295,12 +305,12 @@ struct CalendarView: View {
         DayTimeline.focusMinutes(on: day, in: sessions)
     }
 
-    /// Un jour de la semaine affichée.
     /// Crée les occurrences des réunions récurrentes jusqu'à la fin de la semaine affichée.
     private func fillShownWeek() {
         model.refreshMeetingSeries(through: Stats.week(containing: reference(.now)).end)
     }
 
+    /// Un jour de la semaine affichée.
     private func reference(_ now: Date) -> Date {
         // Le week-end, la semaine qui vient est plus utile que celle qui finit.
         let weekday = Calendar(identifier: .gregorian).component(.weekday, from: now)

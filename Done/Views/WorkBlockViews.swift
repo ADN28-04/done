@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Fiche d'un bloc de travail : la tâche, le jour et l'horaire (à changer ici ou en glissant le bloc
-/// dans la grille), puis « Lancer le pomodoro », « Ouvrir la tâche » et « Retirer le bloc ». C'est
+/// dans la grille), puis « Lancer le focus », « Ouvrir la tâche » et « Retirer le bloc ». C'est
 /// aussi là que mène « Déplacer… » sur le rappel du bloc.
 struct WorkBlockSheet: View {
     @Environment(AppModel.self) private var model
@@ -85,7 +85,7 @@ struct WorkBlockSheet: View {
                             model.requestWorkBlock(block.id, .start)
                             dismiss()
                         } label: {
-                            Label("Lancer le pomodoro", systemImage: "play.fill")
+                            Label("Lancer le focus", systemImage: "play.fill")
                         }
                         .buttonStyle(DoneButtonStyle())
                         .fixedSize()
@@ -135,13 +135,13 @@ struct WorkBlockSheet: View {
         }
     }
 
-    /// « Préparer le bilan · Deepwork, 50 min » : la liste et la durée d'un pomodoro pour cette tâche.
+    /// « Boutique › Catalogue, pomodoro de 50 min » : la liste et la durée d'un pomodoro pour cette tâche.
     private func details(_ task: TodoTask) -> String {
         let minutes = model.store.blockMinutes(for: task, rules: model.rules)
         var parts = [model.listName(for: task)]
         parts.append("pomodoro de \(Format.minutes(Double(minutes)))")
         if !task.isOpen { parts.append("faite") }
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+        return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private func save(_ block: WorkBlock, from: Date, to: Date) {
@@ -164,27 +164,5 @@ struct WorkBlockSheet: View {
         let calendar = Calendar.current
         let parts = calendar.dateComponents([.hour, .minute], from: time)
         return calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: day) ?? day
-    }
-}
-
-/// Un clic sur un créneau libre de la grille : une réunion, ou du temps réservé pour une tâche.
-struct SlotChoice: Identifiable {
-    let id = UUID()
-    let start: Date
-}
-
-extension View {
-    /// Propose, pour le créneau cliqué, « Nouvelle réunion » ou « Bloquer pour une tâche… » ; le second
-    /// ouvre le choix d'une tâche, qui prend un bloc d'un pomodoro à cette heure.
-    func slotChoice(_ choice: Binding<SlotChoice?>, meeting: @escaping (Date) -> Void, pickTask: @escaping (Date) -> Void) -> some View {
-        confirmationDialog(
-            choice.wrappedValue.map { "\(Format.longDay($0.start).prefix(1).uppercased() + Format.longDay($0.start).dropFirst()), \(Format.time($0.start))" } ?? "",
-            isPresented: Binding(get: { choice.wrappedValue != nil }, set: { if !$0 { choice.wrappedValue = nil } }),
-            presenting: choice.wrappedValue
-        ) { slot in
-            Button("Nouvelle réunion") { meeting(slot.start) }
-            Button("Bloquer pour une tâche…") { pickTask(slot.start) }
-            Button("Annuler", role: .cancel) {}
-        }
     }
 }

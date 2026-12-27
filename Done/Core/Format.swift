@@ -57,6 +57,12 @@ enum Format {
     /// « jeudi 6 novembre ».
     static func longDay(_ date: Date) -> String { weekdayDayMonth.string(from: date) }
 
+    /// « Jeudi 6 novembre », en titre ou en début de phrase.
+    static func longDayTitle(_ date: Date) -> String {
+        let day = longDay(date)
+        return day.prefix(1).uppercased() + day.dropFirst()
+    }
+
     private static let dayMonthYear = french("d MMMM yyyy")
 
     /// « 6 novembre ».

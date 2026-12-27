@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 
 /// La journée à plat, dans Ma journée : les heures en colonnes, et trois rangées, réunions, travail et
-/// pomodoros faits. Elle va de 8 h à 18 h, et s'élargit pour montrer ce qui dépasse. Un clic ouvre une
-/// réunion ou un bloc ; on les glisse pour changer l'heure et on étire leur bord droit pour la durée, au
-/// quart d'heure, jamais vers le passé. Une tâche déposée y prend un bloc de travail d'un pomodoro ; un
-/// clic ailleurs, aujourd'hui ou plus tard, propose une réunion ou un bloc.
+/// pomodoros faits. Elle va de 8 h à 18 h, et s'élargit pour montrer ce qui dépasse. Un clic sur une
+/// réunion ou un bloc ouvre sa fiche dessous (`BlockCard`) ; on les glisse pour changer l'heure et on étire
+/// leur bord droit pour la durée, au quart d'heure, jamais vers le passé. Une tâche déposée y prend un bloc
+/// de travail d'un pomodoro ; un clic ailleurs, aujourd'hui ou plus tard, vise un créneau libre (`FreeSlot`).
 ///
 /// Un bloc trop étroit pour son texte l'écrit à sa droite, quand la place est libre : un pomodoro de
 /// 25 min garde ainsi un titre lisible. Deux éléments qui se chevauchent se rangent l'un sous l'autre.
@@ -21,14 +21,19 @@ struct DayStrip: View {
     private static let labelRoom: CGFloat = 64
 
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let day: Date
     let now: Date
     /// Toutes les sessions enregistrées ; la vue garde celles du jour.
     let sessions: [FocusSession]
-    let onMeeting: (Meeting) -> Void
-    let onWorkBlock: (WorkBlock) -> Void
-    let onSlot: (Date) -> Void
+    /// Ce que demande une fiche ouverte ici : la vue qui porte la grille le présente en feuille.
+    let onRequest: (GridRequest) -> Void
 
+    /// Le bloc dont la fiche est ouverte.
+    @State private var openID: String?
+    /// Le créneau libre visé. Gardé pendant que sa fiche se referme.
+    @State private var slot: Date?
+    @State private var isSlotOpen = false
     /// Réunion ou bloc en train d'être glissé ou étiré : la dernière position connue du geste.
     @State private var drag: StripDrag?
     /// Vrai tant qu'un geste dure ; revient seul à faux, même quand macOS l'annule (voir `DayTimeline`).
@@ -92,13 +97,12 @@ struct DayStrip: View {
         }
     }
 
-    /// Ce qu'on voit d'une réunion ou d'un bloc, et ce qu'ouvre un clic.
+    /// Ce qu'on voit d'une réunion ou d'un bloc.
     private struct Face {
         let tone: DayBlock.Tone
         let title: String
         var repeats = false
         var isStruck = false
-        let open: () -> Void
     }
 
     var body: some View {
@@ -160,7 +164,14 @@ struct DayStrip: View {
                     pomodoro(item, scale: scale)
                         .offset(x: scale.x(item.start), y: focusTop + 11)
                 }
+                // Assez large pour son heure, même quand la demi-heure ne l'est pas.
+                FreeSlot(start: slot ?? day, isOpen: $isSlotOpen, cardEdge: .bottom, open: request)
+                    .frame(width: max(scale.hourWidth / 2 - 2, 48), height: work.height - 9)
+                    .offset(x: scale.x(slot ?? day), y: workTop + 4)
+                    .zIndex(1)
             }
+            // Une tâche calée se pose dans son créneau, et un bloc retiré s'efface.
+            .animation(DoneMotion.motion(DoneMotion.settle, reduced: reduceMotion), value: (meetings.items + work.items).map(\.id))
             .frame(width: scale.width, height: height, alignment: .topLeading)
             .doneArrive(rise: 8)
             .id(Format.dayKey(day))
@@ -173,7 +184,8 @@ struct DayStrip: View {
         .contentShape(Rectangle())
         .onTapGesture(coordinateSpace: .local) { location in
             guard !isPast else { return }
-            onSlot(halfHour(scale.date(at: location.x, margin: 30)))
+            slot = halfHour(scale.date(at: location.x, margin: 30))
+            isSlotOpen = true
         }
         // Une tâche déposée sur la grille y prend un bloc de travail, au quart d'heure.
         .dropDestination(for: String.self) { ids, location in
@@ -254,6 +266,7 @@ struct DayStrip: View {
                     .frame(width: width, height: slot.height)
                     .offset(x: x, y: top + slot.top)
                     .zIndex(edit == nil ? 0 : 2)
+                    .transition(.gridBlock(CGRect(x: x, y: top + slot.top, width: width, height: slot.height), reduced: reduceMotion))
                 if isOutside {
                     outsideLabel(look, start: range.start, isSingleLine: slot.height < 30)
                         .frame(width: min(free - DoneSpace.s12, 180), height: slot.height, alignment: .leading)
@@ -285,13 +298,15 @@ struct DayStrip: View {
             edit: isAllowed,
             gesture: moveGesture(item, scale: scale),
             handle: resizeHandle(item, scale: scale),
-            open: face.open
+            isOpen: isOpen(item),
+            cardEdge: .bottom,
+            card: BlockCard(item: item, open: request).environment(model)
         ))
         .help("\(face.title), \(slot). Glisser pour déplacer, étirer le bord droit pour la durée.")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(face.title), \(slot)")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { face.open() }
+        .accessibilityAction { openID = item.id }
     }
 
     /// Le titre d'un bloc étroit et son heure, à sa droite. Un clic dessus passe à la grille.
@@ -315,13 +330,35 @@ struct DayStrip: View {
     private func face(of item: TimelineItem) -> Face? {
         switch item.kind {
         case .meeting(let meeting):
-            return Face(tone: meeting.end <= now ? .past : .meeting, title: meeting.title, repeats: meeting.seriesID != nil) { onMeeting(meeting) }
+            return Face(tone: meeting.end <= now ? .past : .meeting, title: meeting.title, repeats: meeting.seriesID != nil)
         case .work(let workBlock, let task):
             let tone = TimelineItem.tone(of: workBlock, task: task, in: model.store, now: now)
-            return Face(tone: tone, title: task.title, isStruck: !task.isOpen) { onWorkBlock(workBlock) }
+            return Face(tone: tone, title: task.title, isStruck: !task.isOpen)
         case .focus:
             return nil
         }
+    }
+
+    // MARK: Fiches
+
+    private func isOpen(_ item: TimelineItem) -> Binding<Bool> {
+        Binding(
+            get: { openID == item.id },
+            set: { open in
+                if open {
+                    openID = item.id
+                } else if openID == item.id {
+                    openID = nil
+                }
+            }
+        )
+    }
+
+    /// Une action de la fiche : elle se referme, puis la feuille demandée s'ouvre au tour suivant.
+    private func request(_ request: GridRequest) {
+        openID = nil
+        isSlotOpen = false
+        Task { onRequest(request) }
     }
 
     /// Place libre à droite d'une plage, jusqu'à l'élément suivant de la rangée ou au bord de la grille.

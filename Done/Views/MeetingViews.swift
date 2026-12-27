@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Réunions saisies à la main, du jour et à venir. Done raccourcit les sessions avant elles
-/// et prévient quelques minutes avant.
+/// Les prochaines réunions, dans le Plan du jour. Done raccourcit les sessions avant elles et prévient
+/// quelques minutes avant.
 struct MeetingsCard: View {
     @Environment(AppModel.self) private var model
     /// Nombre de réunions à venir montrées.
@@ -11,24 +11,21 @@ struct MeetingsCard: View {
 
     var body: some View {
         let meetings = Array(model.upcomingMeetings.prefix(limit))
-        VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            HStack {
-                Eyebrow(text: "Réunions")
-                Spacer()
-                Button {
-                    showSheet = true
-                } label: {
-                    Label("Ajouter", systemImage: "plus")
-                }
-                .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+        GroupCard(title: "Réunions") {
+            Button {
+                showSheet = true
+            } label: {
+                Image(systemName: "plus")
             }
-            .padding(.leading, DoneSpace.s2)
+            .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
+            .help("Nouvelle réunion")
+            .accessibilityLabel("Nouvelle réunion")
+        } content: {
             if meetings.isEmpty {
                 Text("Aucune réunion prévue. Ajoute-les pour que Done propose des sessions qui tiennent avant.")
-                    .doneText(.caption)
+                    .doneText(.body)
                     .foregroundStyle(DoneColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, DoneSpace.s2)
             } else {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     VStack(spacing: DoneSpace.s6) {
@@ -265,11 +262,11 @@ struct MeetingSheet: View {
 
     private var untilKey: String? { until.map(Format.dayKey) }
 
-    /// « Réunion · Chaque lundi », « Réunion · Chaque lundi, jusqu'au 18 déc. ».
+    /// « Réunion, chaque lundi », « Réunion, chaque lundi, jusqu'au 18 déc. ».
     private static func seriesLabel(_ series: MeetingSeries) -> String {
         guard let rule = series.recurrence else { return "Réunion" }
-        guard let last = series.lastDay.flatMap(Format.date(fromDayKey:)) else { return "Réunion · \(rule.label)" }
-        return "Réunion · \(rule.label), jusqu'au \(Format.shortDate(last))"
+        guard let last = series.lastDay.flatMap(Format.date(fromDayKey:)) else { return "Réunion, \(rule.label.lowercased())" }
+        return "Réunion, \(rule.label.lowercased()), jusqu'au \(Format.shortDate(last))"
     }
 
     private var dialogTitle: String {

@@ -370,6 +370,15 @@ final class AppModel {
         finishing.remove(id)
     }
 
+    /// Un clic sur la case d'une ligne : coche après une seconde, et un second clic pendant ce temps annule.
+    func toggleSoon(_ task: TodoTask) {
+        if finishing.contains(task.id) {
+            cancelFinishing(task.id)
+        } else {
+            completeSoon(task)
+        }
+    }
+
     /// Enregistre tout de suite les coches en attente : à la fermeture de Done.
     func flushFinishing() {
         for id in finishing {

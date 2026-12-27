@@ -93,19 +93,21 @@ struct TimelineItem: Identifiable {
 
 /// Colonne d'un jour, de 8 h à 19 h par défaut, en aplats : réunions en gris, blocs de travail en bleu
 /// clair (le prochain en bleu plein), focus déjà fait en gris avec une pastille braise, heure courante
-/// en braise. Un clic ouvre une réunion ou un bloc ;
+/// en braise. Un clic sur une réunion ou un bloc ouvre sa fiche à côté (`BlockCard`) ;
 /// on les glisse pour changer l'heure (ou le jour, au calendrier) et on étire leur bord bas pour la
 /// durée, au quart d'heure, jamais vers le passé. Une tâche déposée sur la grille y prend un bloc de
-/// travail d'un pomodoro. Un clic ailleurs, aujourd'hui ou plus tard, propose une réunion ou un bloc.
+/// travail d'un pomodoro. Un clic ailleurs, aujourd'hui ou plus tard, vise un créneau libre (`FreeSlot`) :
+/// y caler une tâche, ou y mettre une réunion.
 /// Blocs au rayon sm ; un bloc trop bas pour deux lignes tient sur une. Sert au calendrier ; Ma journée
 /// montre la même chose à plat (`DayStrip`).
 struct DayTimeline: View {
     static let firstHour = 8
     static let lastHour = 19
-    /// La grille s'étire sur la hauteur libre ; en dessous de 44 par heure, elle défile.
-    static let minHourHeight: CGFloat = 44
+    /// La grille s'étire sur la hauteur libre ; en dessous de 60 par heure, elle défile.
+    static let minHourHeight: CGFloat = 60
 
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let day: Date
     let now: Date
     let hourHeight: CGFloat
@@ -119,8 +121,6 @@ struct DayTimeline: View {
     var moveDays: ClosedRange<Int> = 0...0
     /// Un élément de la colonne est en train d'être glissé : le calendrier passe la colonne devant ses voisines.
     var onDragging: (Bool) -> Void = { _ in }
-    /// Clic sur un bloc de travail.
-    var onWorkBlock: (WorkBlock) -> Void = { _ in }
     /// Calendrier : hauteur (dans la fenêtre) du haut de la grille visible. Un bloc de travail glissé
     /// au-dessus quitte la grille et rend sa tâche aux échéances du jour visé (`onReturnToDue`).
     var liftThreshold: CGFloat?
@@ -128,9 +128,14 @@ struct DayTimeline: View {
     var onLiftTarget: (Date?) -> Void = { _ in }
     /// Bloc lâché au-dessus de la grille : sa tâche revient aux échéances de ce jour.
     var onReturnToDue: (WorkBlock, Date) -> Void = { _, _ in }
-    let onMeeting: (Meeting) -> Void
-    let onSlot: (Date) -> Void
+    /// Ce que demande une fiche ouverte ici : la vue qui porte la grille le présente en feuille.
+    let onRequest: (GridRequest) -> Void
 
+    /// Le bloc dont la fiche est ouverte.
+    @State private var openID: String?
+    /// Le créneau libre visé. Gardé pendant que sa fiche se referme.
+    @State private var slot: Date?
+    @State private var isSlotOpen = false
     /// Réunion ou bloc en train d'être glissé ou étiré : la dernière position connue du geste.
     @State private var drag: TimelineDrag?
     /// Vrai tant qu'un geste dure. Revient seul à faux à la fin du geste, même quand macOS l'annule
@@ -183,20 +188,30 @@ struct DayTimeline: View {
                     let edit = editing(block)
                     let top = y(of: edit?.range.start ?? block.start)
                     let height = max(y(of: edit?.range.end ?? block.end) - top - 2, 14)
+                    let left = 3 + laneWidth * CGFloat(lane.index) + CGFloat(edit?.days ?? 0) * width
+                    let frame = CGRect(x: left, y: top + 1, width: max(laneWidth - 2, 0), height: height)
                     blockView(block, width: width)
-                        .frame(width: max(laneWidth - 2, 0), height: height)
-                        .offset(x: 3 + laneWidth * CGFloat(lane.index) + CGFloat(edit?.days ?? 0) * width, y: top + 1)
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.minX, y: frame.minY)
                         .zIndex(edit == nil ? 0 : 2)
+                        .transition(.gridBlock(frame, reduced: reduceMotion))
                 }
+                FreeSlot(start: slot ?? day, isOpen: $isSlotOpen, cardEdge: .trailing, open: request)
+                    .frame(width: max(width - 8, 0), height: hourHeight / 2 - 2)
+                    .offset(x: 3, y: y(of: slot ?? day) + 1)
+                    .zIndex(1)
                 if isToday {
                     nowLine
                         .offset(y: y(of: now) - 4)
                 }
             }
+            // Une tâche calée se pose dans son créneau, et un bloc retiré s'efface.
+            .animation(DoneMotion.motion(DoneMotion.settle, reduced: reduceMotion), value: dayBlocks.map(\.id))
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { location in
                 guard !isPast else { return }
-                onSlot(time(at: location.y))
+                slot = time(at: location.y)
+                isSlotOpen = true
             }
             // Une tâche déposée sur la grille y prend un bloc de travail, au quart d'heure.
             .dropDestination(for: String.self) { ids, location in
@@ -233,7 +248,9 @@ struct DayTimeline: View {
                     edit: edit.map { ($0.isAllowed) },
                     gesture: moveGesture(block, width: width),
                     handle: resizeHandle(block),
-                    open: { onMeeting(meeting) }
+                    isOpen: isOpen(block),
+                    cardEdge: .trailing,
+                    card: BlockCard(item: block, open: request).environment(model)
                 ))
                 .help("\(meeting.title), \(Format.range(meeting.start, meeting.end)). Glisser pour déplacer, étirer le bas pour la durée.")
         case .work(let workBlock, let task):
@@ -244,7 +261,9 @@ struct DayTimeline: View {
                     edit: edit.map { ($0.isAllowed) },
                     gesture: moveGesture(block, width: width),
                     handle: resizeHandle(block),
-                    open: { onWorkBlock(workBlock) }
+                    isOpen: isOpen(block),
+                    cardEdge: .trailing,
+                    card: BlockCard(item: block, open: request).environment(model)
                 ))
                 .help("Bloc de travail : \(task.title), \(Format.range(workBlock.start, workBlock.end)). Glisser pour déplacer, étirer le bas pour la durée.")
         case .focus(let title, let minutes):
@@ -254,6 +273,28 @@ struct DayTimeline: View {
                 // Un clic sur du focus passé tombe sur la colonne, comme un créneau libre.
                 .allowsHitTesting(false)
         }
+    }
+
+    // MARK: Fiches
+
+    private func isOpen(_ block: TimelineItem) -> Binding<Bool> {
+        Binding(
+            get: { openID == block.id },
+            set: { open in
+                if open {
+                    openID = block.id
+                } else if openID == block.id {
+                    openID = nil
+                }
+            }
+        )
+    }
+
+    /// Une action de la fiche : elle se referme, puis la feuille demandée s'ouvre au tour suivant.
+    private func request(_ request: GridRequest) {
+        openID = nil
+        isSlotOpen = false
+        Task { onRequest(request) }
     }
 
     /// La réunion au créneau visé pendant un geste : sa fin et son état suivent la souris.
@@ -368,7 +409,7 @@ struct DayTimeline: View {
         block.move(to: range, in: model)
     }
 
-    /// Heure courante : un point et un trait de 2 en braise.
+    /// Heure courante : un point de 8 et un trait de 1,5 en braise.
     private var nowLine: some View {
         HStack(spacing: 0) {
             Circle()
@@ -376,7 +417,7 @@ struct DayTimeline: View {
                 .frame(width: 8, height: 8)
             Rectangle()
                 .fill(DoneColor.accent)
-                .frame(height: 2)
+                .frame(height: 1.5)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -458,31 +499,36 @@ struct HourLabels: View {
     }
 }
 
-/// Ce qui rend un élément d'une grille modifiable : contour focusRing et ombre pendant le geste, pâle si
-/// le geste vise le passé, clic pour l'ouvrir, glisser pour le déplacer, bord de fin pour l'étirer (en bas
-/// dans une colonne, à droite dans la journée à plat).
-struct EditableBlock<Handle: View>: ViewModifier {
+/// Ce qui rend un élément d'une grille modifiable : un clic ouvre sa fiche à côté de lui (contour focusRing
+/// tant qu'elle est ouverte), on le glisse pour le déplacer, on tire son bord de fin pour l'étirer (en bas
+/// dans une colonne, à droite dans la journée à plat). Pendant un geste, contour focusRing et ombre ; pâle
+/// s'il vise le passé.
+struct EditableBlock<Handle: View, Card: View>: ViewModifier {
     let shape: RoundedRectangle
     var handleEdge = Alignment.bottom
     /// Pendant un geste : vrai si la plage visée est permise.
     let edit: Bool?
     let gesture: AnyGesture<DragGesture.Value>
     let handle: Handle
-    let open: () -> Void
+    @Binding var isOpen: Bool
+    /// Le côté où s'ouvre la fiche. macOS en prend un autre si la place manque.
+    let cardEdge: Edge
+    let card: Card
 
     func body(content: Content) -> some View {
         content
             .overlay {
-                if let edit {
-                    shape.strokeBorder(DoneColor.focusRing, lineWidth: edit ? 3 : 0)
+                if isOpen || edit == true {
+                    shape.strokeBorder(DoneColor.focusRing, lineWidth: 3)
                 }
             }
             // Un geste vers un moment interdit (le passé) : l'élément pâlit et ne bougera pas.
             .opacity(edit.map { $0 ? 1 : 0.5 } ?? 1)
             .shadow(color: edit == nil ? .clear : DoneColor.shadowControl, radius: 6, y: 2)
             .contentShape(shape)
-            .onTapGesture(perform: open)
+            .onTapGesture { isOpen = true }
             .gesture(gesture)
             .overlay(alignment: handleEdge) { handle }
+            .popover(isPresented: $isOpen, arrowEdge: cardEdge) { card }
     }
 }

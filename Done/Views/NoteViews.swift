@@ -758,6 +758,8 @@ struct NoteSheet: View {
 struct ProjectNotesCard: View {
     @Environment(AppModel.self) private var model
     let project: Project
+    /// Panneau de détail ouvert ou petite fenêtre : les boutons de l'en-tête n'ont plus que leur icône.
+    var isNarrow = false
     @State private var opened: NoteRef?
 
     private var book: NoteBook { NoteBook.shared }
@@ -765,33 +767,29 @@ struct ProjectNotesCard: View {
     var body: some View {
         let page = book.projectPage(for: project.id)
         let notes = book.notes(forProject: project.id)
-        VStack(alignment: .leading, spacing: DoneSpace.s8) {
+        let count = notes.count + (page == nil ? 0 : 1)
+        GroupCard(title: "Documentation", detail: count == 0 ? nil : plural(count, "note"), hasRows: true) {
             HStack(spacing: DoneSpace.s8) {
-                Eyebrow(text: notes.isEmpty ? "Documentation" : "Documentation · \(notes.count + (page == nil ? 0 : 1))")
-                Spacer()
                 // Pour le Kanban Odoo : ce qui a bougé depuis la note précédente, à relire puis copier.
-                Button {
+                headerButton("Note d'avancement", symbol: NoteKind.progress.symbol, help: "Note d'avancement : ce qui est fait, en cours, bloqué et la suite, depuis la précédente") {
                     if let note = model.makeProgressNote(for: project.id) {
                         opened = NoteRef(id: note.id)
                     }
-                } label: {
-                    Label("Note d'avancement", systemImage: NoteKind.progress.symbol)
                 }
-                .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
-                .help("Ce qui a bougé depuis la note précédente : fait, en cours, bloqué, ensuite")
-                Button(page == nil ? "Créer la page du projet" : "Ouvrir la page") {
+                headerButton(page == nil ? "Créer la page du projet" : "Ouvrir la page", symbol: NoteKind.project.symbol, help: page == nil ? "Créer la page du projet" : "Ouvrir la page du projet") {
                     opened = NoteRef(id: book.ensureProjectPage(for: project, name: model.projectName(project.id)).id)
                 }
-                .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
                 NewNoteMenu(title: "Note") { kind in
                     let created = book.create(Note(kind: kind, title: "Nouvelle \(kind.label.lowercased())", projectID: project.id, date: kind == .meeting ? .now : nil))
                     opened = NoteRef(id: created.id)
                 }
             }
+        } content: {
             if let page, !page.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 MarkdownView(text: Self.excerpt(page.body))
                     .frame(maxHeight: 120, alignment: .top)
                     .clipped()
+                    .padding(.horizontal, DoneSpace.s8)
                     .contentShape(Rectangle())
                     .onTapGesture { opened = NoteRef(id: page.id) }
                     .help("Ouvrir la page du projet")
@@ -810,11 +808,23 @@ struct ProjectNotesCard: View {
                 }
             }
         }
-        .padding(DoneSpace.s12)
-        .doneCard(radius: DoneRadius.lg)
         .sheet(item: $opened) { ref in
             NoteSheet(noteID: ref.id)
                 .environment(model)
+        }
+    }
+
+    @ViewBuilder
+    private func headerButton(_ title: String, symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        if isNarrow {
+            Button(action: action) { Image(systemName: symbol) }
+                .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
+                .help(help)
+                .accessibilityLabel(title)
+        } else {
+            Button(action: action) { Label(title, systemImage: symbol) }
+                .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+                .help(help)
         }
     }
 
@@ -834,7 +844,7 @@ struct TaskNotesList: View {
         let notes = NoteBook.shared.notes(forTask: taskID)
         if !notes.isEmpty {
             VStack(alignment: .leading, spacing: DoneSpace.s8) {
-                Eyebrow(text: "Notes · \(notes.count)")
+                Eyebrow(text: notes.count == 1 ? "Note rattachée" : "\(notes.count) notes rattachées")
                     .padding(.leading, DoneSpace.s2)
                 VStack(spacing: DoneSpace.s2) {
                     ForEach(notes) { note in

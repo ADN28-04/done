@@ -106,10 +106,9 @@ struct MenuBarView: View {
 
     /// « Lundi 9 novembre », et la semaine à la suite, comme l'en-tête d'un groupe.
     private func dateLine(_ now: Date) -> some View {
-        let day = Format.longDay(now)
         let week = Calendar(identifier: .iso8601).component(.weekOfYear, from: now)
         return HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s6) {
-            Text(day.prefix(1).uppercased() + day.dropFirst())
+            Text(Format.longDayTitle(now))
                 .doneText(.title)
             Text("semaine \(week)")
                 .doneText(.body)
@@ -155,7 +154,7 @@ struct MenuBarView: View {
             .background(DoneColor.surfaceDefault, in: shape)
             .overlay {
                 if captureFocused {
-                    shape.strokeBorder(DoneColor.focusRing, lineWidth: 2)
+                    shape.strokeBorder(DoneColor.focusRing, lineWidth: 3)
                 }
             }
             QuickEntryHint(entry: QuickEntry.parse(title), isInline: true)

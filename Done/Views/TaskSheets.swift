@@ -10,9 +10,7 @@ struct TaskEditorSheet: View {
     let taskID: String
 
     @State private var draft: TodoTask?
-    @State private var newStep = ""
     @State private var confirmDelete = false
-    @FocusState private var stepFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -61,13 +59,7 @@ struct TaskEditorSheet: View {
             recurrence: task.recurrence,
             listLocked: parent != nil
         ) {
-            Hairline().padding(.horizontal, DoneSpace.s16)
-            DetailRow("Bloquée") {
-                Toggle("Bloquée", isOn: task.isBlocked)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .tint(DoneColor.stateActive)
-            }
+            BlockedRow(isBlocked: task.isBlocked)
         }
         .padding(.top, DoneSpace.s16)
         if task.wrappedValue.isBlocked, let note = model.resumeNote(for: taskID) {
@@ -79,7 +71,7 @@ struct TaskEditorSheet: View {
                 .padding(.top, DoneSpace.s8)
         }
 
-        stepsSection(task.wrappedValue)
+        TaskStepsCard(task: task.wrappedValue)
             .padding(.top, DoneSpace.s20)
 
         TaskNotesList(taskID: taskID)
@@ -108,7 +100,22 @@ struct TaskEditorSheet: View {
         }
     }
 
-    private func stepsSection(_ task: TodoTask) -> some View {
+    private func save() {
+        if let draft { model.update(draft) }
+        dismiss()
+    }
+}
+
+// MARK: Détails partagés
+
+/// Étapes d'une tâche : ajoutées et cochées tout de suite. Dans la fiche et le panneau de détail.
+struct TaskStepsCard: View {
+    @Environment(AppModel.self) private var model
+    let task: TodoTask
+    @State private var newStep = ""
+    @FocusState private var stepFocused: Bool
+
+    var body: some View {
         let steps = model.index.children(of: task.id)
         return VStack(alignment: .leading, spacing: DoneSpace.s8) {
             Eyebrow(text: steps.isEmpty ? "Étapes" : plural(steps.count, "étape"))
@@ -117,11 +124,7 @@ struct TaskEditorSheet: View {
                 ForEach(steps) { step in
                     HStack(spacing: DoneSpace.s12) {
                         TaskCheckbox(isDone: model.finishing.contains(step.id), title: step.title) {
-                            if model.finishing.contains(step.id) {
-                                model.cancelFinishing(step.id)
-                            } else {
-                                model.completeSoon(step)
-                            }
+                            model.toggleSoon(step)
                         }
                         Text(step.title)
                             .doneText(.body)
@@ -155,21 +158,29 @@ struct TaskEditorSheet: View {
     }
 
     private func addStep() {
-        guard model.addTask(newStep, projectID: draft?.projectID, parentID: taskID) != nil else { return }
+        guard model.addTask(newStep, projectID: task.projectID, parentID: task.id) != nil else { return }
         newStep = ""
         stepFocused = true
     }
+}
 
-    private func save() {
-        if let draft { model.update(draft) }
-        dismiss()
+/// La ligne « Bloquée » des détails d'une tâche existante.
+struct BlockedRow: View {
+    @Binding var isBlocked: Bool
+
+    var body: some View {
+        Hairline().padding(.horizontal, DoneSpace.s16)
+        DetailRow("Bloquée") {
+            Toggle("Bloquée", isOn: $isBlocked)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .tint(DoneColor.stateActive)
+        }
     }
 }
 
-// MARK: Détails partagés
-
 /// Détails communs à la fiche et à la capture : liste, étiquettes, priorité, type et échéance, dans
-/// une carte. La fiche y ajoute la ligne « Bloquée ».
+/// une carte. La fiche et le panneau de détail y ajoutent la ligne « Bloquée ».
 struct TaskDetailsCard<Extra: View>: View {
     @Environment(AppModel.self) private var model
     @Binding var projectID: String?
@@ -181,6 +192,8 @@ struct TaskDetailsCard<Extra: View>: View {
     var recurrence: Binding<Recurrence?>?
     /// Une étape reste dans la liste de sa tâche et suit ses étiquettes.
     var listLocked = false
+    /// Le panneau de détail : le type et l'échéance en menus, les étiquettes sous leur libellé.
+    var isNarrow = false
     let extra: Extra
 
     init(
@@ -191,6 +204,7 @@ struct TaskDetailsCard<Extra: View>: View {
         due: Binding<Date?>,
         recurrence: Binding<Recurrence?>? = nil,
         listLocked: Bool = false,
+        isNarrow: Bool = false,
         @ViewBuilder extra: () -> Extra
     ) {
         _projectID = projectID
@@ -200,6 +214,7 @@ struct TaskDetailsCard<Extra: View>: View {
         _due = due
         self.recurrence = recurrence
         self.listLocked = listLocked
+        self.isNarrow = isNarrow
         self.extra = extra()
     }
 
@@ -212,18 +227,31 @@ struct TaskDetailsCard<Extra: View>: View {
                         Button(model.projectName(project.id)) { projectID = project.id }
                     }
                 } label: {
-                    Text(model.projectName(projectID))
+                    // Dans le panneau, un sous-projet va sans son projet : le chemin entier ne tient pas.
+                    Text(isNarrow ? projectID.flatMap { model.project($0) }?.name ?? "Inbox" : model.projectName(projectID))
                         .font(.done(.body))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .disabled(listLocked)
-                .help(listLocked ? "Une étape reste dans la liste de sa tâche" : "Ranger la tâche")
+                .help(listLocked ? "Une étape reste dans la liste de sa tâche" : "Ranger la tâche (\(model.projectName(projectID)))")
             }
             if !listLocked {
                 Hairline().padding(.horizontal, DoneSpace.s16)
-                DetailRow("Étiquettes") {
-                    TagEditor(tags: $tags)
+                if isNarrow {
+                    VStack(alignment: .leading, spacing: DoneSpace.s8) {
+                        Text("Étiquettes")
+                            .doneText(.body)
+                            .foregroundStyle(DoneColor.textPrimary)
+                        TagEditor(tags: $tags, tokensWidth: 140)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, DoneSpace.s16)
+                    .padding(.vertical, DoneSpace.s12)
+                } else {
+                    DetailRow("Étiquettes") {
+                        TagEditor(tags: $tags)
+                    }
                 }
             }
             Hairline().padding(.horizontal, DoneSpace.s16)
@@ -232,11 +260,24 @@ struct TaskDetailsCard<Extra: View>: View {
             }
             Hairline().padding(.horizontal, DoneSpace.s16)
             DetailRow("Type") {
-                DoneSegmented(selection: $kind, options: TaskKind.allCases.map { (value: $0, title: $0.label) })
+                if isNarrow {
+                    Menu {
+                        ForEach(TaskKind.allCases) { option in
+                            Button(option.label) { kind = option }
+                        }
+                    } label: {
+                        Text(kind.label)
+                            .font(.done(.body))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                } else {
+                    DoneSegmented(selection: $kind, options: TaskKind.allCases.map { (value: $0, title: $0.label) })
+                }
             }
             Hairline().padding(.horizontal, DoneSpace.s16)
             DetailRow("Échéance") {
-                DueControl(due: $due)
+                DueControl(due: $due, isNarrow: isNarrow)
             }
             if let recurrence, !listLocked {
                 Hairline().padding(.horizontal, DoneSpace.s16)
@@ -318,6 +359,8 @@ struct RecurrenceMenu: View {
 struct TagEditor: View {
     @Environment(AppModel.self) private var model
     @Binding var tags: [String]
+    /// Place des jetons ; au-delà, ils défilent.
+    var tokensWidth: CGFloat = 240
     @State private var newTag = ""
     @FocusState private var focused: Bool
 
@@ -335,7 +378,7 @@ struct TagEditor: View {
                     }
                 }
                 .scrollIndicators(.never)
-                .frame(maxWidth: 240)
+                .frame(maxWidth: tokensWidth)
                 .fixedSize(horizontal: true, vertical: false)
             }
             TextField("Ajouter", text: $newTag)
@@ -446,9 +489,10 @@ struct NotesEditor: View {
     }
 }
 
-/// Échéance : aucune, aujourd'hui, demain ou un jour choisi.
+/// Échéance : aucune, aujourd'hui, demain ou un jour choisi ; en menu quand la place manque (`isNarrow`).
 struct DueControl: View {
     @Binding var due: Date?
+    var isNarrow = false
 
     var body: some View {
         let today = Calendar.current.startOfDay(for: .now)
@@ -460,8 +504,30 @@ struct DueControl: View {
                     displayedComponents: .date
                 )
                 .labelsHidden()
-                Button("Retirer") { due = nil }
-                    .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+                if isNarrow {
+                    Button {
+                        due = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
+                    .help("Retirer l'échéance")
+                } else {
+                    Button("Retirer") { due = nil }
+                        .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+                }
+            } else if isNarrow {
+                Menu {
+                    Button("Aujourd'hui") { due = today }
+                    Button("Demain") { due = Calendar.current.date(byAdding: .day, value: 1, to: today) }
+                    Button("Dans une semaine") { due = Calendar.current.date(byAdding: .day, value: 7, to: today) }
+                    Button("Choisir…") { due = today }
+                } label: {
+                    Text("Aucune")
+                        .font(.done(.body))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
             } else {
                 Button("Aujourd'hui") { due = today }
                     .buttonStyle(DoneButtonStyle(compact: true))

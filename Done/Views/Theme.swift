@@ -487,13 +487,13 @@ extension View {
 
     /// Champ de saisie : hauteur 32, rayon sm, marge 10, fond bgCanvas, contour borderControl ; au focus,
     /// un contour focusRing de 3 qui déborde un peu.
-    func doneField(focused: Bool, height: CGFloat? = 32) -> some View {
+    func doneField(focused: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
         return textFieldStyle(.plain)
             .font(.done(.body))
             .foregroundStyle(DoneColor.textPrimary)
             .padding(.horizontal, 10)
-            .frame(height: height)
+            .frame(height: 32)
             .background(DoneColor.bgCanvas, in: shape)
             .overlay {
                 if focused {
@@ -1140,7 +1140,7 @@ struct ListShortcutHints: View {
                 ShortcutHint(keys: ["⌘", "↑", "↓"], label: "Déplacer")
             }
         }
-        .help("Raccourcis de la liste, quand elle a le focus : Tab depuis le champ d'ajout, Échap pour y revenir")
+        .help("Raccourcis de la liste, quand elle a le focus : un clic, ou ↑ depuis la barre de saisie ; Échap y revient")
     }
 }
 
@@ -1201,7 +1201,7 @@ struct NavItem: View {
             .padding(.horizontal, 10)
             .frame(height: 32)
             .background(isSelected ? DoneColor.surfaceSelected : (hovered ? DoneColor.surfaceHover : Color.clear), in: shape)
-            .overlay(shape.strokeBorder(DoneColor.focusRing, lineWidth: isDropTarget ? 2 : 0))
+            .overlay(shape.strokeBorder(DoneColor.focusRing, lineWidth: isDropTarget ? 3 : 0))
             .contentShape(shape)
             .animation(DoneMotion.hover, value: hovered)
         }
