@@ -6,7 +6,7 @@ L'esprit : une app qui a l'air livrée avec le Mac. La police du système, des g
 
 ## Passage à la v8
 
-Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Il reste Notes et Stats, et les feuilles du bilan du soir et du découpage : ils gardent leur mise en page de la v7, sur les nouveaux composants, jusqu'à leur étape.
+Le passage depuis la v7 « Mymind » s'est fait en sept étapes, une par commit. Il est terminé : tous les écrans suivent la v8.
 
 | Étape | Contenu | État |
 |---|---|---|
@@ -16,9 +16,9 @@ Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Il
 | 4 | Ma journée et la session, dans la page, avec l'anneau | Fait |
 | 5 | Fin de pomodoro, barre de menus et saisie flottante | Fait |
 | 6 | Calendrier, Listes et Plan du jour | Fait |
-| 7 | Notes, Stats, bilan du soir et découpage | À faire |
+| 7 | Notes, Stats, bilan du soir et découpage | Fait |
 
-Les sections Couleurs, Typographie, Mesures et Mouvement décrivent la v8. À partir de « Composants », le texte décrit l'app telle qu'elle est aujourd'hui ; chaque étape réécrit les parties qu'elle refait, d'après les fiches de la référence.
+Ce document décrit l'app telle qu'elle est. Pour une pièce nouvelle, partir de la fiche de la référence.
 
 ## Principes
 
@@ -37,7 +37,7 @@ Les sections Couleurs, Typographie, Mesures et Mouvement décrivent la v8. À pa
 - Interface en français, textes courts et directs, sans point d'exclamation. Verbes à l'infinitif sur les boutons : « Lancer le focus », « Capturer », « Découper… ».
 - L'en-tête de Ma journée dit la journée en une phrase de faits : « Bonjour Camille, trois tâches et deux réunions aujourd'hui. » Nombres en lettres jusqu'à dix. Pas de « Bravo », pas de « Super ».
 - La salutation dépend de la situation (congé, retour, deuxième ouverture, plan bouclé), du jour (lundi matin, vendredi, week-end) et du moment (très tôt, matin, midi, après-midi, fin de journée, soir, nuit) : « Salut Camille, », « Un café d'abord ? », « Deuxième mi-temps. ». Le prénom n'est pas partout. Après un point ou une question, la phrase de faits prend une majuscule. La formule reste la même tout un moment de la journée, et jamais celle de la veille (`DayGreeting`).
-- Casse de phrase partout : « Plan du jour », « Terminées récemment », « Toutes les notes ».
+- Casse de phrase partout : « Plan du jour », « Terminées récemment », « Liée depuis ».
 - Formats : « 1 h 30 », « 45 min », « 14:00 », minuteur « 18:42 », date courte « mar. 3 nov. », dates relatives « Auj. », « Demain », « Hier » (`Format.chipDate`), rang « 1er », « 2e » (`Format.ordinal`).
 - Les textes d'aide donnent un vrai exemple : « Appeler le transporteur demain P2 ».
 - Pas d'emoji.
@@ -63,7 +63,7 @@ Le code passe par des rôles (`DoneColor`), qui changent de valeur entre clair e
 | `textDisabled` | #B4B4B9 | #5F5F64 | Désactivé |
 | `actionPrimary` (survol, appui) | #1573DD (#1267C7, #0F58AB) | les mêmes | Bouton principal, tuile pleine du plan |
 | `actionOnPrimary` | #FFFFFF | #FFFFFF | Texte et coche sur `actionPrimary` |
-| `actionSecondary` | #E8E8EC | #3C3C40 | Bouton secondaire (étape 2) |
+| `actionSecondary` | #E8E8EC | #3C3C40 | Bouton secondaire |
 | `actionDisabled` | #ECECEF | #343438 | Bouton désactivé |
 | `focusRing` | #1573DD | #5AA2F0 | Focus, cible de dépôt, champ actif |
 | `stateActive` | #1573DD | #5AA2F0 | Bleu en forme : barre, courbe, point |
@@ -72,13 +72,13 @@ Le code passe par des rôles (`DoneColor`), qui changent de valeur entre clair e
 | `accentText` | #B33A0C | #FF9B77 | Braise en texte : « En focus » |
 | `stateRisk`, `stateRiskText` | #C9242F | #FF7B80 | Échéance dépassée ou erreur, avec le triangle ou « En retard » |
 | `meetingBg` | #DCDCE1 | #48484D | Réunion |
-| `blockPlanned` / `blockPlannedText` | #D9E7FA / #0C4A94 | #1C3A5E / #B9D8FB | Travail réservé (étape 2) |
+| `blockPlanned` / `blockPlannedText` | #D9E7FA / #0C4A94 | #1C3A5E / #B9D8FB | Travail réservé |
 | `stateDone` / `stateOnDone` | #E9E9ED / #66666B | #333337 / #A8A8AE | Passé, terminé |
 | `stateBlocked` / `stateOnBlocked` | #E8E8EC / #1D1D1F | #3C3C40 / #F5F5F7 | Puce « Bloquée » |
 | `stateWaiting` | #86868B | #85858B | Pointillé : emplacement libre |
 | `pomodoroFocus`, `pomodoroBreak`, `pomodoroPaused` | #FF5924, #1573DD, #86868B | #FF6A3D, #5AA2F0, #85858B | Anneau en concentration, en pause, à l'arrêt |
 | `pomodoroTrack` | #E8E8ED | #3C3C40 | Piste des anneaux et des barres |
-| `chart0` à `chart4` | #E6E6EA, #D3E4FA, #9CC4F4, #5499E8, #0F5BB5 | #38383C, #1D3654, #275690, #4488D8, #8FC3FB | Carte des créneaux de Stats, d'aucun à quatre pomodoros (étape 7) |
+| `chart0` à `chart4` | #E6E6EA, #D3E4FA, #9CC4F4, #5499E8, #0F5BB5 | #38383C, #1D3654, #275690, #4488D8, #8FC3FB | Carte des créneaux de Stats, d'aucun à quatre pomodoros ou plus |
 
 Les teintes `sidebarFill`, `glassFill` et `glassFillStrong` de la référence n'ont pas de rôle dans le code : le matériau du système les remplace.
 
@@ -103,7 +103,7 @@ Dans le code, `.doneText(.style)` applique la police et l'interlignage. `Font.sa
 | `title` | 15/20 | Semibold | Titre d'un groupe |
 | `body` / `bodyStrong` | 13/18 | Regular / Medium | Texte courant / titre de tâche ou de note |
 | `callout` | 15/20 | Regular | Phrase sous un grand titre, en `textSecondary` |
-| `noteBody` | 15/23 | Regular | Corps d'une note ouverte (étape 7) |
+| `noteBody` | 15/23 | Regular | Corps d'une note ouverte |
 | `caption` | 12/16 | Regular | Métadonnées |
 | `label` | 12/16 | Semibold | En-têtes de colonne et intertitres (`Eyebrow`) |
 | `micro` | 11/14 | Regular | Heures d'une grille, graduations. Rien de plus petit |
@@ -122,11 +122,11 @@ Aucune police n'est embarquée : l'app n'emploie que celle du système.
   - `xs` 6 : tuile numérotée, case de la carte des créneaux ;
   - `sm` 9 : blocs du calendrier, champs, éléments de la barre latérale ;
   - `md` 10 : lignes de tâche et ligne choisie, cartes serrées d'une feuille ;
-  - `lg` 16 : groupes, cartes de contenu, encadrés, cartes de note ;
+  - `lg` 16 : groupes, cartes de contenu, encadrés, bande de chiffres ;
   - `sidebar` 18, `popover` 22, `sheet` 30 : barre latérale, résultats de la recherche et saisie flottante, carte de fin de pomodoro ;
-  - `pill` (et `chip`, son alias) : boutons, puces, sélecteur, recherche, saisie.
-- **Contours** : 1 en `borderSubtle` ou `borderDefault` ; 1,5 pour la case à cocher et le pointillé `stateWaiting` ; 3 en `focusRing` pour un champ, un bloc ouvert ou qu'on glisse, et ce qui reçoit une tâche glissée (2 dans l'édition d'une note, jusqu'à son étape) ; 6 pour les anneaux.
-- **Hauteurs cibles** : contrôle 36, compact 28, segment 26, puce 22, case ronde 20, ligne 46, élément de navigation 32, barre latérale 228, barre d'outils 60, saisie 48, anneau 172, heure 60 (calendrier). Les composants les prennent quand leur étape vient ; en attendant, leurs mesures sont dans « Composants ».
+  - `pill` : boutons, puces, sélecteur, recherche, saisie.
+- **Contours** : 1 en `borderSubtle` ou `borderDefault` ; 1,5 pour la case à cocher et le pointillé `stateWaiting` ; 3 en `focusRing` pour un champ, un bloc ouvert ou qu'on glisse, et ce qui reçoit une tâche glissée ; 6 pour les anneaux.
+- **Hauteurs cibles** : contrôle 36, compact 28, segment 26, puce 22, case ronde 20, ligne 46, élément de navigation 32, barre latérale 228, barre d'outils 60, saisie 48, anneau 172, heure 60 (calendrier).
 - **Ombres**, noires : `shadowGlass` et `shadowGlassNear` pour le verre avant macOS 26 (ensuite, le système la fournit), `shadowControl` pour le segment choisi et l'élément qu'on glisse. Le contenu n'en porte pas.
 
 ## Mouvement
@@ -173,7 +173,7 @@ Les moments animés :
 
 ## Composants
 
-État de l'app aujourd'hui. Les pièces de base (agir, puces, lignes, blocs) ont leur forme v8. Les écrans gardent celle de la v7, dans les couleurs et la police de la v8, tant que leur étape n'est pas passée.
+Les pièces communes à tous les écrans, puis chaque écran.
 
 ### Agir et saisir (`Theme.swift`)
 
@@ -183,7 +183,7 @@ Les moments animés :
 - **Stepper** (`DoneStepper`) : « − » et « + » dans une même pilule de 28, 36 de large chacun, séparés par un trait ; la valeur à gauche en `numericM`.
 - **Sélecteur** (`DoneSegmented`) : piste `bgSunken` en pilule, marge 2 ; segments de 26 à largeurs égales. Le segment choisi est sur `surfaceThumb` avec `shadowControl`, son texte en 13 Semibold ; les autres en 13 Regular, tous en `textPrimary`.
 - **Champ** (`doneField`) : hauteur 32, rayon `sm`, marge 10, fond `bgCanvas`, contour 1 en `borderControl` ; contour `focusRing` de 3 au focus. Pour ajouter une tâche, `CaptureBar` plutôt qu'un champ.
-- **Case à cocher** (`TaskCheckbox`) : ronde de 20, contour 1,5 en `borderControl`, sans fond ; cochée, plein `actionPrimary` et coche `actionOnPrimary`. Avec `bursts`, l'éclat accompagne la coche. Zone de clic de 36, et `title` pour VoiceOver (« Cocher Relire trois fiches produit »). `size` la ramène à 16 dans une note et à 14 sur une carte de note.
+- **Case à cocher** (`TaskCheckbox`) : ronde de 20, contour 1,5 en `borderControl`, sans fond ; cochée, plein `actionPrimary` et coche `actionOnPrimary`. Avec `bursts`, l'éclat accompagne la coche. Zone de clic de 36, et `title` pour VoiceOver (« Cocher Relire trois fiches produit »). `size` la ramène à 16 dans le texte d'une note.
 
 ### Puces et étiquettes
 
@@ -197,7 +197,6 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
 - **`PriorityChip`** : « P1 » à « P3 » en 12 secondaire, sans couleur. Rien pour P4, la priorité de départ : une colonne de « P4 » n'apprendrait rien.
 - **`TagChip`** : icône `tag` et nom en `caption` secondaire, sous le titre, dans Listes seulement. Dans la vue d'une étiquette, celle-ci n'est pas répétée.
 - **`FoundChip`** : la seule puce sur teinte, pilule de 24 en `stateActiveText` sur `stateActiveTint`. Réservée à ce que Done a compris pendant la saisie (`QuickEntryHint`).
-- **`TagPill`** : pilule de 22 à contour coloré, marge 10, 12 Semibold, texte et contour de la même couleur sur fond transparent. Le type d'une note ou une étiquette dans une carte, en `textSecondary` : pas de couleur par type.
 - **Éditeur d'étiquettes** (`TagEditor`, dans la carte des détails) : jetons en pilule de 24 sur `actionSecondary`, avec une croix, un champ « Ajouter » et le menu des étiquettes existantes. Absent pour une étape.
 
 ### Regrouper
@@ -205,10 +204,8 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
 - **Groupe** (`doneCard`) : aplat `surfaceDefault`, rayon `lg`, sans contour ni ombre.
 - **Verre** (`doneGlass(in:)`) : `glassEffect` depuis macOS 26 ; avant, un matériau `regularMaterial` avec le reflet `glassRim` et `shadowGlass`. `doneRaised` est la carte de verre qui flotte : fin de pomodoro (rayon `sheet`), résultats de la recherche (rayon `popover`).
 - **Groupe avec en-tête** (`GroupCard`, `Components.swift`) : `doneCard`, marges 12 × 16 (12 × 8 quand il porte des lignes, pour que le survol ait sa place) ; en-tête de 30, avec le titre en `title`, une précision en `body` secondaire à la suite (« 1 sur 4 faites », « prochaine réunion à 14:00 ») et un contrôle à droite. Deux groupes côte à côte prennent la hauteur du plus haut.
-- **Carte widget** (`WidgetCard`, `StatsView.swift`) : la carte de la v7, pour Stats jusqu'à l'étape 7. `doneCard` avec des marges de 22 × 20, l'`Eyebrow` en tête.
+- **Bande de chiffres** (`MetricStrip`, `Components.swift`) : un seul groupe de quatre chiffres au plus, séparés par des filets verticaux `borderSubtle` ; le nom en `caption` secondaire, la valeur en `numericL` ; marges de 12 en hauteur et 20 par colonne. Un chiffre qui change monte de 8 en fondu. Dans Stats et le bilan du soir.
 - **Encadré** (`NoticeBox`) : un groupe de 46 de haut au moins, rayon `lg`, marges 16 × 10, icône de 15 en `textSecondary` et une phrase en `body` ; arrive en fondu. `info` : « i » ; `success` : coche ; `error` : triangle, icône et texte en `stateRiskText`. Jamais dans une carte : là, une phrase en `body` secondaire suffit.
-- **Carte de note** (`NoteCard`, `NoteViews.swift`) : groupe de rayon `lg`, marges 16 × 14, `surfaceHover` au survol. `TagPill` du type, titre en `bodyStrong`, extrait en `body` sur trois lignes, jusqu'à trois cases cliquables (de 14). La tuile « Nouvelle note… » (`NewNoteTile`) est en pointillé `stateWaiting`.
-- **Mosaïque** (`MasonryLayout`) : chaque carte dans la colonne la plus courte, écart de 10 ; quatre colonnes au plus (220 de large au moins).
 
 ### Listes et lignes
 
@@ -238,8 +235,8 @@ La fenêtre est une `NavigationSplitView` (`RootView`) : macOS dessine le verre 
   |---|---|---|---|
   | Ma journée | La salutation (`DayGreeting`), sans ponctuation finale : « Bonjour Camille » | La phrase de faits (`DaySummary`) : « Trois tâches et deux réunions aujourd'hui » | |
   | Calendrier | « Calendrier » | « Du 14 au 18 décembre, 4 réunions, 2 tâches à caler, 2 h 10 de focus » | Semaine précédente, « Aujourd'hui », suivante |
-  | Notes | « Notes » | Le nombre de notes | |
-  | Stats | « Stats » | « Cette semaine · du 14 au 20 décembre » | Semaine précédente, « Cette semaine », suivante |
+  | Notes | « Notes » | Le nombre de notes, précédé du type filtré : « Réunions, 12 notes » | Filtrer par type, nouvelle note (`square.and.pencil` ; la flèche propose les types) |
+  | Stats | « Stats » | « Cette semaine, du 14 au 20 décembre » | Semaine précédente, « Cette semaine », suivante |
   | Une liste | Son nom | Le nombre de tâches ouvertes | « Détails » (`sidebar.right`, ⌥⌘I) : le panneau de détail |
 
 - **Semaine** (`WeekNavigation`, `Toolbar.swift`) : un groupe de trois boutons, que macOS pose sur un même verre.
@@ -312,9 +309,17 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
 
 ## Notes
 
-- **Écran** : champ pour chercher dans le texte des notes, filtre « Type : … » et « Nouvelle » en haut ; dessous, la mosaïque des cartes de note, fermée par « Nouvelle note… ». Une note ouverte prend toute la largeur, avec « Toutes les notes » pour revenir.
-- **Note** : puce du type, « Modifiée … » en `caption`, titre en `displayL` sans contour, carte des rattachements (`DetailRow`), puis le contenu. Aperçu (`MarkdownView`) : titres en `displayM`, `title` et `bodyStrong` ; texte en `body` ; cases `TaskCheckbox` ; citations avec un filet de 3 en `borderDefault` ; code sur `bgSunken` ; liens [[Titre]] en texte actif. Édition : `TextEditor` en `body`, contour `focusRing` de 2.
-- **Ailleurs** : carte « Documentation » en haut de la vue d'un projet ; « Prendre des notes » dans la fiche d'une réunion ; liste « Notes » dans la fiche d'une tâche. Une note ouverte ailleurs que dans l'écran Notes s'affiche dans une feuille (`NoteSheet`, 760 × 680) avec « Retour » quand on suit un lien.
+- **Écran** (`NotesView`) : à gauche, la liste, 312 de large ; un trait `borderSubtle` ; à droite, la note choisie. Aucune note n'est choisie d'office : la place vide propose d'en choisir une ou d'en commencer une.
+- **Liste** : le champ « Chercher dans les notes », puis les notes par date de modification (`NoteGroups`) : « Aujourd'hui », « Hier », « 7 derniers jours », puis par mois. Une ligne (`NoteListRow`) : le titre en `bodyStrong`, l'heure (ou le jour) et le début du texte, puis « Réunion, Boutique », en `caption` ; rayon `md`, marge 8 × 12. Choisie, elle est en plein `actionPrimary`. ↑ ↓ passent d'une note à l'autre.
+- **Note ouverte** (`NoteDetailView`) : 760 de large au plus, marges de 28. De haut en bas :
+  - « Réunion, modifiée hier à 15:40 » en `caption`, « Modifier » (⌘E) et une corbeille ;
+  - le titre en `displayL`, sans contour, puis le texte ;
+  - « À faire », les tâches rattachées : cochées ici, ouvertes d'un clic, détachées par la croix au survol ;
+  - les détails (`DetailRow` : type, projet, étiquettes, date, « Rattacher… » une tâche existante), « Liens » et « Liée depuis », les notes qui la citent ;
+  - en bas, la barre de saisie (440 au plus) : « Ajouter une tâche à cette note ».
+  - Changer de note : le contenu monte de 8 en fondu.
+- **Texte d'une note** (`MarkdownView`) : en `noteBody` ; titres en `displayM` puis `title` ; cases `TaskCheckbox` ; citations avec un filet de 3 en `borderDefault` ; code sur `bgSunken` ; liens [[Titre]] en texte actif. Un double-clic ou « Modifier » passe en édition : `TextEditor` en `noteBody`, contour `focusRing` de 3, le rappel du Markdown et « Lier une note » dessous.
+- **Ailleurs** : groupe « Documentation » en haut de la vue d'un projet ; « Prendre des notes » dans la fiche d'une réunion ; notes rattachées dans la fiche d'une tâche. Une note y est une `NoteRow` : icône du type, titre, « Réunion, Boutique, hier à 15:40 ». Elle s'ouvre dans une feuille (`NoteSheet`, 760 × 680), avec « Retour » quand on suit un lien.
 - **Note d'avancement** (type Avancement, `chart.line.uptrend.xyaxis`) : « Note d'avancement » en bouton discret dans la carte Documentation d'un projet ; dans l'en-tête de la note, « Copier pour Odoo » en bouton secondaire compact, qui devient « Copiée » avec une coche pendant deux secondes.
 
 ## Calendrier
@@ -370,14 +375,17 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
 ## Stats
 
 - **Semaine** : la période et ses flèches sont dans la barre d'outils (`WeekNavigation`).
-- **Grille** : six cartes widget (`WidgetCard`, comme Ma journée), trois colonnes (1 / 1,25 / 1) sur deux rangées, écart de 16, les graphiques dans la colonne large ; sous 1 150 de large utile, deux colonnes. Les cartes d'une rangée prennent la hauteur de la plus haute, et l'écran défile.
-  1. **Focus de la semaine** : le total en `numericXL` (`stateActiveText`), l'écart avec la semaine d'avant en `body` secondaire, puis les lignes Sessions, Tâches cochées et Plans bouclés (valeur en `numericM`, en `accentText` quand des plans ont été bouclés), séparées par un `Hairline`.
-  2. **Par jour** : barres de 32 en `stateActive` (piste `pomodoroTrack` pour un jour vide), la durée au-dessus en `caption`, le jour en dessous ; les pomodoros en pastilles braise de 6 (5 au plus, puis « +2 » en `accentText`). Un soleil braise au-dessus de la meilleure journée ; un petit soleil à côté des jours où le plan a été bouclé.
-  3. **Pomodoros et série** : le nombre en `numericL` ; une pastille de 10 par jour ouvré (et par jour de week-end travaillé), pleine en braise avec au moins un pomodoro, cerclée `borderDefault` sinon, en pointillé pour les jours à venir ; puis Série en cours (en `accentText`), Meilleur jour et Par jour travaillé.
-  4. **Par projet** : jauges `ProgressBar` de 8.
-  5. **Tes meilleures heures** : la phrase en `body`, la période en `caption` secondaire, puis une barre par heure (8 h à 19 h au moins), les meilleures heures en `stateActive`, les autres en `stateActiveTint` ; l'heure sous une barre sur deux.
-  6. **Interruptions** : le nombre en `numericL`, la part des sessions sans interruption en `body` secondaire, puis une jauge par raison.
-- **Mouvement** : les barres poussent l'une après l'autre (`arrive`, 40 ms d'écart), puis le soleil de la meilleure journée rebondit (`pop`). Avec « Réduire les animations », tout arrive en fondu.
+- **Bande de chiffres** (`MetricStrip`) : Tâches faites, Pomodoros, Par jour travaillé, Plans bouclés.
+- **Temps de focus** et **Tes meilleures heures**, côte à côte, sur les quatre semaines qui finissent avec celle qu'on regarde. En tête de chaque groupe, un chiffre en `numericL` et une ligne de `caption` : le total de la semaine et l'écart avec celle d'avant, les deux heures d'affilée les plus concentrées. À droite de l'en-tête de la courbe, la série, « 5 jours d'affilée », en `accentText`.
+  - **Courbe** (`FocusCurve`, dessinée à la main) : 150 de haut, trait de 2,5 en `stateActive`, aire à 10 %, trois filets `borderSubtle` et leurs graduations en `micro`, la date de début de chaque semaine dessous. Un jour par point ; un week-end sans session n'y est pas. Au survol, un point de 12 et une bulle de verre de 26, « Mar. 15 déc., 2 h 55 ».
+  - **Créneaux** (`SlotMap`) : une case de 26 par jour et par heure, rayon `xs`, écart de 3, de `chart0` (aucun pomodoro) à `chart4` (quatre ou plus), avec la légende dessous et la valeur au survol. De 8 h à 18 h, élargi à ce qui a servi ; le week-end seulement s'il a servi.
+- **Par projet** et **Interruptions**, sur la semaine : une barre (`ProgressBar`) par projet (six au plus, puis « Autres projets ») ou par raison, le nom et la valeur en `caption`.
+- **Mouvement** : à l'arrivée et quand on change de semaine, la courbe se découvre de gauche à droite et les barres poussent (`draw`, 700 ms). Avec « Réduire les animations », tout arrive en fondu.
+
+## Bilan du soir et découpage
+
+- **Bilan du soir** (`ReviewSheet`, 660 × 620) : `Eyebrow`, « Ta journée » en `displayM`, une bande de chiffres (temps de focus, sessions, tâches faites, interruptions), puis « Pas terminé » et « Terminé aujourd'hui » en `GroupCard`. Chaque tâche non finie va à « Demain » ou « Plus tard » (`DoneSegmented`). Plan terminé ou absent : un `NoticeBox`.
+- **Découpage** (`BreakdownSheet`, 540) : la question en `displayM`, la tâche, puis les étapes numérotées (`NumberTile`) dans un groupe, sans filet entre elles. Entrée ajoute une ligne, ⌘ Entrée valide.
 
 ## Logo
 
@@ -403,6 +411,9 @@ La référence a été écrite depuis un état de Done plus ancien. Ce qu'elle n
 - **Pas de vues Jour et Mois** au calendrier : Done garde la semaine.
 - **À caler** en haut de chaque jour, au lieu d'un panneau à part : l'échéance dit déjà le jour.
 - **« Modifier… » dans la fiche d'un bloc**, à la place de « Fermer » : un clic à côté ou Échap la ferme.
+- **Notes : le texte avant les détails**, et les tâches rattachées sous « À faire », avec leur vraie case.
+- **Stats : la semaine sous la courbe**, et la comparaison en phrase (« 45 min de plus qu'à ce moment la semaine dernière ») plutôt qu'un écart signé.
+- **Bulle de la courbe avec le jour**, en plus de la valeur : la courbe n'a pas de date par point.
 - **Listes en groupes**, pas en tableau triable (`Table`) : l'ordre est celui qu'on a rangé à la main.
 - **macOS 14** reste le minimum : le verre du système vient avec macOS 26, un matériau le remplace avant.
 - **Cocher laisse une seconde**, et la ligne cochée descend de 12 en s'effaçant.

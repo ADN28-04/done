@@ -1,37 +1,16 @@
 import SwiftData
 import SwiftUI
 
+/// La semaine en chiffres : une bande de quatre chiffres clés, puis le temps de focus et les meilleures
+/// heures (sur quatre semaines), le focus par projet et les interruptions.
 struct StatsView: View {
-    var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                FocusStatsView(width: max(proxy.size.width - 2 * DoneSpace.s40, 0))
-                    .padding(.horizontal, DoneSpace.s40)
-                    .padding(.top, DoneSpace.s12)
-                    .padding(.bottom, DoneSpace.s24)
-            }
-            .scrollIndicators(.never)
-        }
-        .environment(\.locale, Locale(identifier: "fr_FR"))
-    }
-}
-
-// MARK: Focus
-
-/// Les stats d'une semaine en six cartes widget, comme Ma journée : le focus de la semaine, les
-/// pomodoros et la série, le focus par jour, tes meilleures heures (sur quatre semaines), le focus
-/// par projet et les interruptions.
-struct FocusStatsView: View {
-    let width: CGFloat
     @Environment(AppModel.self) private var model
     @Query(sort: \FocusSession.startedAt) private var sessions: [FocusSession]
     @Query(sort: \DayPlan.day) private var plans: [DayPlan]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var weekOffset = 0
-    /// Faux le temps de faire pousser les barres : à l'arrivée sur l'écran et à chaque semaine.
-    @State private var grown = false
-
-    private static let spacing: CGFloat = 16
+    /// Faux le temps de découvrir la courbe et de faire pousser les barres : à l'arrivée et à chaque semaine.
+    @State private var drawn = false
 
     var body: some View {
         let now = Date.now
@@ -39,18 +18,35 @@ struct FocusStatsView: View {
         let week = Stats.week(containing: reference)
         let numbers = WeekNumbers(week: week, isCurrent: weekOffset == 0, now: now, sessions: sessions.map(\.fact), plans: plans) { model.absence(on: $0) != nil }
 
-        grid(numbers)
-            .navigationTitle("Stats")
-            .navigationSubtitle("\(weekTitle) · \(Format.weekRange(week).lowercased())")
-            .toolbar { WeekNavigation(offset: $weekOffset, resetTitle: "Cette semaine", canGoForward: weekOffset < 0) }
-            // Les barres poussent à l'arrivée et quand on change de semaine : deux gestes de la personne.
-            .task(id: weekOffset) {
-                var reset = Transaction()
-                reset.disablesAnimations = true
-                withTransaction(reset) { grown = false }
-                try? await Task.sleep(for: .milliseconds(30))
-                withAnimation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion)) { grown = true }
+        ScrollView {
+            VStack(spacing: DoneSpace.s16) {
+                MetricStrip(metrics: [
+                    .init("Tâches faites", "\(numbers.checked)"),
+                    .init("Pomodoros", "\(numbers.pomodoros)"),
+                    .init("Par jour travaillé", numbers.pomodorosPerDay),
+                    .init("Plans bouclés", "\(numbers.finished)"),
+                ])
+                // Les deux graphiques, puis les deux listes : dans une rangée, la même hauteur.
+                pair { focusCard(numbers) } trailing: { hoursCard(numbers) }
+                pair { projectsCard(numbers) } trailing: { interruptionsCard(numbers) }
             }
+            .padding(.leading, 40)
+            .padding(.trailing, 28)
+            .padding(.top, DoneSpace.s12)
+            .padding(.bottom, DoneSpace.s24)
+        }
+        .scrollIndicators(.never)
+        .navigationTitle("Stats")
+        .navigationSubtitle("\(weekTitle), \(Format.weekRange(week).lowercased())")
+        .toolbar { WeekNavigation(offset: $weekOffset, resetTitle: "Cette semaine", canGoForward: weekOffset < 0) }
+        // La courbe se découvre à l'arrivée et quand on change de semaine : deux gestes de la personne.
+        .task(id: weekOffset) {
+            var reset = Transaction()
+            reset.disablesAnimations = true
+            withTransaction(reset) { drawn = false }
+            try? await Task.sleep(for: .milliseconds(30))
+            withAnimation(DoneMotion.motion(DoneMotion.draw, reduced: reduceMotion)) { drawn = true }
+        }
     }
 
     private var weekTitle: String {
@@ -61,208 +57,116 @@ struct FocusStatsView: View {
         }
     }
 
-    // MARK: Grille
+    private func pair(@ViewBuilder leading: () -> some View, @ViewBuilder trailing: () -> some View) -> some View {
+        HStack(alignment: .top, spacing: DoneSpace.s16) {
+            leading().frame(maxWidth: .infinity)
+            trailing().frame(maxWidth: .infinity)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
 
-    /// Trois colonnes (1 / 1,25 / 1) sur deux rangées, les graphiques dans la colonne large ; sous
-    /// 1 150 de large, deux colonnes. Les cartes d'une rangée prennent la hauteur de la plus haute.
-    @ViewBuilder
-    private func grid(_ numbers: WeekNumbers) -> some View {
-        let spacing = Self.spacing
-        if width >= 1150 {
-            let unit = (width - 2 * spacing) / 3.25
-            VStack(spacing: spacing) {
-                HStack(alignment: .top, spacing: spacing) {
-                    totalCard(numbers).frame(width: unit)
-                    dailyCard(numbers).frame(width: unit * 1.25)
-                    pomodoroCard(numbers).frame(width: unit)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .top, spacing: spacing) {
-                    projectsCard(numbers).frame(width: unit)
-                    hoursCard(numbers).frame(width: unit * 1.25)
-                    interruptionsCard(numbers).frame(width: unit)
-                }
-                .fixedSize(horizontal: false, vertical: true)
+    // MARK: Groupes
+
+    /// Le focus de la semaine, l'écart avec celle d'avant, et la courbe des quatre dernières. À droite de
+    /// l'en-tête, la série en cours.
+    private func focusCard(_ numbers: WeekNumbers) -> some View {
+        GroupCard(title: "Temps de focus", detail: "4 semaines") {
+            if numbers.streak > 1 {
+                Text("\(numbers.streak) jours d'affilée")
+                    .doneText(.caption)
+                    .foregroundStyle(DoneColor.accentText)
+                    .help("Jours d'affilée avec au moins un pomodoro. Les week-ends et les congés ne coupent pas la série.")
             }
-        } else {
-            let column = (width - spacing) / 2
-            VStack(spacing: spacing) {
-                HStack(alignment: .top, spacing: spacing) {
-                    totalCard(numbers).frame(width: column)
-                    pomodoroCard(numbers).frame(width: column)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .top, spacing: spacing) {
-                    dailyCard(numbers).frame(width: column)
-                    hoursCard(numbers).frame(width: column)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .top, spacing: spacing) {
-                    projectsCard(numbers).frame(width: column)
-                    interruptionsCard(numbers).frame(width: column)
-                }
-                .fixedSize(horizontal: false, vertical: true)
+        } content: {
+            VStack(alignment: .leading, spacing: DoneSpace.s16) {
+                KeyFigure(value: numbers.total > 0 ? Format.minutes(numbers.total) : "0 min", unit: weekTitle.lowercased(), detail: numbers.comparison)
+                FocusCurve(days: numbers.curve, drawn: drawn)
             }
         }
     }
 
-    // MARK: Cartes
-
-    /// Le total en grand, l'écart avec la semaine d'avant, puis sessions, tâches cochées et plans bouclés.
-    private func totalCard(_ numbers: WeekNumbers) -> some View {
-        WidgetCard(title: "Focus de la semaine") {
-            VStack(alignment: .leading, spacing: DoneSpace.s12) {
-                TimerText(text: numbers.total > 0 ? Format.minutes(numbers.total) : "0 min", color: DoneColor.stateActiveText)
-                Text(numbers.comparison)
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: DoneSpace.s8)
-                VStack(spacing: DoneSpace.s8) {
-                    StatLine(title: "Sessions", value: "\(numbers.facts.count)")
-                    Hairline()
-                    StatLine(title: "Tâches cochées", value: "\(numbers.checked)")
-                    Hairline()
-                    StatLine(title: "Plans bouclés", value: "\(numbers.finished.count)", highlighted: !numbers.finished.isEmpty)
-                }
-            }
-        }
-    }
-
-    private func dailyCard(_ numbers: WeekNumbers) -> some View {
-        WidgetCard(title: "Par jour") {
-            DailyBars(days: numbers.days, best: Stats.bestDay(numbers.days), finished: numbers.finished, grown: grown)
-        }
-    }
-
-    /// Les pomodoros de la semaine, la série (jours d'affilée avec au moins un pomodoro), le meilleur
-    /// jour et la moyenne par jour travaillé.
-    private func pomodoroCard(_ numbers: WeekNumbers) -> some View {
-        WidgetCard(title: "Pomodoros et série") {
-            VStack(alignment: .leading, spacing: DoneSpace.s12) {
-                HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
-                    Text("\(numbers.pomodoros)")
-                        .doneText(.numericL)
-                        .foregroundStyle(DoneColor.textPrimary)
-                    Text(numbers.pomodoros > 1 ? "pomodoros" : "pomodoro")
-                        .doneText(.body)
-                        .foregroundStyle(DoneColor.textSecondary)
-                }
-                StreakDots(days: numbers.days, now: numbers.now)
-                Spacer(minLength: DoneSpace.s8)
-                VStack(spacing: DoneSpace.s8) {
-                    StatLine(
-                        title: numbers.isCurrent ? "Série en cours" : "Série en fin de semaine",
-                        value: numbers.streak == 0 ? "Aucune" : plural(numbers.streak, "jour"),
-                        highlighted: numbers.streak > 0
-                    )
-                    Hairline()
-                    StatLine(title: "Meilleur jour", value: numbers.bestPomodoroDay.map { "\(Format.weekdayShort($0.day)) · \($0.pomodoros)" } ?? "Aucun")
-                    Hairline()
-                    StatLine(title: "Par jour travaillé", value: numbers.pomodorosPerDay)
-                }
+    /// Les pomodoros par jour et par heure, et les deux heures d'affilée les plus concentrées.
+    private func hoursCard(_ numbers: WeekNumbers) -> some View {
+        GroupCard(title: "Tes meilleures heures", detail: "4 semaines") {
+            VStack(alignment: .leading, spacing: DoneSpace.s16) {
+                KeyFigure(
+                    value: numbers.bestHours.map { "\($0.lowerBound) h à \($0.upperBound) h" } ?? "Aucune",
+                    detail: numbers.bestHours == nil ? "Pas encore de session sur ces quatre semaines." : "C'est là que tu te concentres le plus."
+                )
+                SlotMap(slots: numbers.slots)
             }
         }
     }
 
     private func projectsCard(_ numbers: WeekNumbers) -> some View {
-        WidgetCard(title: "Par projet") {
+        GroupCard(title: "Par projet", detail: weekTitle.lowercased()) {
             if numbers.projects.isEmpty {
-                EmptyLine(text: "Pas encore de session cette semaine.")
+                emptyLine
             } else {
                 let longest = numbers.projects.map(\.minutes).max() ?? 1
-                VStack(spacing: DoneSpace.s16) {
+                VStack(spacing: DoneSpace.s12) {
                     ForEach(numbers.projects) { project in
-                        MeterRow(label: project.name, value: Format.minutes(project.minutes), fraction: project.minutes / max(longest, 1), grown: grown)
+                        MeterRow(label: project.name, value: Format.minutes(project.minutes), fraction: project.minutes / max(longest, 1), grown: drawn)
                     }
                 }
             }
         }
     }
 
-    /// Le focus par heure de la journée, sur les quatre semaines qui finissent avec celle-ci, et les
-    /// deux heures d'affilée les plus concentrées.
-    private func hoursCard(_ numbers: WeekNumbers) -> some View {
-        WidgetCard(title: "Tes meilleures heures") {
-            VStack(alignment: .leading, spacing: DoneSpace.s12) {
-                VStack(alignment: .leading, spacing: DoneSpace.s2) {
-                    Text(numbers.bestHours.map { "Tu te concentres le mieux de \($0.lowerBound) h à \($0.upperBound) h." } ?? "Pas encore assez de sessions pour le dire.")
-                        .doneText(.body)
-                        .foregroundStyle(DoneColor.textPrimary)
-                    Text(numbers.isCurrent ? "Sur les quatre dernières semaines." : "Sur les quatre semaines jusqu'au \(Format.dayAndMonth(numbers.week.end.addingTimeInterval(-1))).")
-                        .doneText(.caption)
-                        .foregroundStyle(DoneColor.textSecondary)
-                }
-                Spacer(minLength: DoneSpace.s8)
-                HourBars(minutes: numbers.hours, best: numbers.bestHours, grown: grown)
-            }
-        }
-    }
-
-    /// Le nombre d'interruptions, la part des sessions sans interruption, puis une jauge par raison.
+    /// Le nombre d'interruptions, les sessions sans interruption, puis une barre par raison.
     private func interruptionsCard(_ numbers: WeekNumbers) -> some View {
-        WidgetCard(title: "Interruptions") {
-            VStack(alignment: .leading, spacing: DoneSpace.s12) {
-                HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
-                    Text("\(numbers.interruptions)")
-                        .doneText(.numericL)
-                        .foregroundStyle(DoneColor.textPrimary)
-                    Text(numbers.interruptions > 1 ? "interruptions" : "interruption")
-                        .doneText(.body)
-                        .foregroundStyle(DoneColor.textSecondary)
-                }
-                if numbers.facts.isEmpty {
-                    EmptyLine(text: "Pas encore de session cette semaine.")
-                } else {
-                    Text("\(numbers.calmSessions) \(numbers.calmSessions > 1 ? "sessions" : "session") sur \(numbers.facts.count) sans interruption.")
-                        .doneText(.body)
-                        .foregroundStyle(DoneColor.textSecondary)
+        GroupCard(title: "Interruptions", detail: weekTitle.lowercased()) {
+            if numbers.facts.isEmpty {
+                emptyLine
+            } else {
+                VStack(alignment: .leading, spacing: DoneSpace.s12) {
+                    KeyFigure(
+                        value: "\(numbers.interruptions)",
+                        detail: "\(plural(numbers.calmSessions, "session")) sur \(numbers.facts.count) sans interruption."
+                    )
                     let reasons = numbers.reasons.filter { $0.count > 0 }
-                    if !reasons.isEmpty {
-                        let most = Double(reasons.map(\.count).max() ?? 1)
-                        Spacer(minLength: DoneSpace.s8)
-                        VStack(spacing: DoneSpace.s16) {
-                            ForEach(reasons) { reason in
-                                MeterRow(label: reason.reason.label, value: "\(reason.count)", fraction: Double(reason.count) / most, grown: grown)
-                            }
-                        }
+                    let most = Double(reasons.map(\.count).max() ?? 1)
+                    ForEach(reasons) { reason in
+                        MeterRow(label: reason.reason.label, value: "\(reason.count)", fraction: Double(reason.count) / most, grown: drawn)
                     }
                 }
             }
         }
+    }
+
+    private var emptyLine: some View {
+        Text(weekOffset == 0 ? "Pas encore de session cette semaine." : "Aucune session cette semaine-là.")
+            .doneText(.body)
+            .foregroundStyle(DoneColor.textSecondary)
     }
 }
 
-/// Les chiffres d'une semaine, calculés une fois pour les six cartes.
+/// Les chiffres d'une semaine, calculés une fois pour tout l'écran.
 private struct WeekNumbers {
-    let week: DateInterval
     let isCurrent: Bool
-    let now: Date
     let facts: [SessionFact]
-    let days: [Stats.DayFocus]
     let total: Double
     /// La semaine d'avant : en entier pour une semaine passée, jusqu'au même moment pour la semaine en cours.
     let previousTotal: Double
     let checked: Int
-    /// Jours où le plan a été bouclé : tout ce qui était prévu a été coché.
-    let finished: Set<Date>
+    /// Nombre de jours où le plan a été bouclé : tout ce qui était prévu a été coché.
+    let finished: Int
     let pomodoros: Int
+    let pomodorosPerDay: String
     let streak: Int
     let projects: [Stats.ProjectFocus]
     let reasons: [Stats.ReasonCount]
     let interruptions: Int
     let calmSessions: Int
-    /// Minutes par heure, sur les quatre semaines qui finissent avec celle-ci.
-    let hours: [Double]
+    /// Les quatre semaines qui finissent avec celle-ci : focus par jour, pomodoros par créneau.
+    let curve: [Stats.DayFocus]
+    let slots: [[Int]]
     let bestHours: Range<Int>?
 
     init(week: DateInterval, isCurrent: Bool, now: Date, sessions all: [SessionFact], plans: [DayPlan], isDayOff: (Date) -> Bool) {
         let calendar = Stats.calendar
-        self.week = week
         self.isCurrent = isCurrent
-        self.now = now
         facts = all.filter { week.contains($0.startedAt) }
-        days = Stats.byDay(facts, in: week)
         total = Stats.totalMinutes(facts)
         let previousStart = calendar.date(byAdding: .weekOfYear, value: -1, to: week.start) ?? week.start
         let previousEnd = isCurrent ? (calendar.date(byAdding: .weekOfYear, value: -1, to: now) ?? week.start) : week.start
@@ -270,16 +174,20 @@ private struct WeekNumbers {
         checked = facts.filter { $0.outcome == .done }.count
         finished = Set(plans
             .filter { week.contains($0.day) && DayAgenda.isPlanFinished(plan: $0.taskIDs, done: $0.doneIDs) { _ in true } }
-            .map { calendar.startOfDay(for: $0.day) })
+            .map { calendar.startOfDay(for: $0.day) }).count
+        let days = Stats.byDay(facts, in: week)
         pomodoros = days.reduce(0) { $0 + $1.pomodoros }
+        pomodorosPerDay = Stats.perWorkedDay(days)
         streak = Stats.streak(all, through: isCurrent ? now : week.end.addingTimeInterval(-1), isDayOff: isDayOff)
         projects = Self.grouped(Stats.byProject(facts))
         reasons = Stats.interruptions(facts)
         interruptions = reasons.reduce(0) { $0 + $1.count }
         calmSessions = facts.filter(\.interruptions.isEmpty).count
-        let fourWeeks = DateInterval(start: calendar.date(byAdding: .weekOfYear, value: -3, to: week.start) ?? week.start, end: week.end)
-        hours = Stats.byHour(all.filter { fourWeeks.contains($0.startedAt) })
-        bestHours = Stats.bestHours(hours)
+        let period = Stats.fourWeeks(endingWith: week)
+        let recent = all.filter { period.contains($0.startedAt) }
+        curve = Stats.curve(recent, in: period, now: now)
+        slots = Stats.slots(recent)
+        bestHours = Stats.bestHours(Stats.byHour(recent))
     }
 
     /// Six projets au plus ; au-delà, le reste dans « Autres projets ».
@@ -292,282 +200,287 @@ private struct WeekNumbers {
     var comparison: String {
         Stats.comparison(total: total, previous: previousTotal, isCurrent: isCurrent)
     }
-
-    /// Le jour aux plus de pomodoros. Aucun sans pomodoro ; le premier en cas d'égalité.
-    var bestPomodoroDay: Stats.DayFocus? {
-        guard let most = days.map(\.pomodoros).max(), most > 0 else { return nil }
-        return days.first { $0.pomodoros == most }
-    }
-
-    var pomodorosPerDay: String {
-        Stats.perWorkedDay(days)
-    }
 }
 
-/// Une ligne de chiffre : libellé à gauche, valeur à droite, en braise quand elle mérite d'être vue.
-private struct StatLine: View {
-    let title: String
+// MARK: Pièces
+
+/// Le chiffre d'un groupe, et ce qu'il veut dire dessous.
+private struct KeyFigure: View {
     let value: String
-    var highlighted = false
+    var unit: String?
+    let detail: String
 
     var body: some View {
-        HStack {
-            Text(title)
-                .doneText(.body)
+        VStack(alignment: .leading, spacing: DoneSpace.s2) {
+            HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s6) {
+                Text(value)
+                    .doneText(.numericL)
+                    .foregroundStyle(DoneColor.textPrimary)
+                if let unit {
+                    Text(unit)
+                        .doneText(.body)
+                        .foregroundStyle(DoneColor.textSecondary)
+                }
+            }
+            Text(detail)
+                .doneText(.caption)
                 .foregroundStyle(DoneColor.textSecondary)
-            Spacer()
-            Text(value)
-                .doneText(.numericM)
-                .foregroundStyle(highlighted ? DoneColor.accentText : DoneColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .lineLimit(2)
     }
 }
 
-private struct EmptyLine: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .doneText(.body)
-            .foregroundStyle(DoneColor.textSecondary)
-    }
-}
-
-/// La série de la semaine : une pastille par jour ouvré (et par jour de week-end travaillé), pleine
-/// en braise quand le jour a eu au moins un pomodoro, vide sinon ; les jours à venir en pointillé.
-private struct StreakDots: View {
-    let days: [Stats.DayFocus]
-    let now: Date
-
-    var body: some View {
-        let calendar = Stats.calendar
-        let shown = days.filter { !calendar.isDateInWeekend($0.day) || $0.pomodoros > 0 }
-        HStack(spacing: DoneSpace.s8) {
-            ForEach(shown) { day in
-                let future = day.day > now
-                VStack(spacing: DoneSpace.s4) {
-                    Group {
-                        if day.pomodoros > 0 {
-                            Circle().fill(DoneColor.accent)
-                        } else {
-                            Circle().strokeBorder(DoneColor.borderDefault, style: StrokeStyle(lineWidth: 1.5, dash: future ? [2, 2] : []))
-                        }
-                    }
-                    .frame(width: 10, height: 10)
-                    Text(Format.weekdayInitial(day.day))
-                        .doneText(.caption)
-                        .foregroundStyle(calendar.isDate(day.day, inSameDayAs: now) ? DoneColor.textPrimary : DoneColor.textSecondary)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(shown.filter { $0.pomodoros > 0 }.count) jours avec au moins un pomodoro")
-    }
-}
-
-/// Focus par heure de la journée : une barre par heure, de 8 h à 19 h au moins (élargi aux heures
-/// travaillées), les meilleures heures en plein, les autres en teinte ; l'heure sous une barre sur deux.
-private struct HourBars: View {
-    let minutes: [Double]
-    let best: Range<Int>?
-    let grown: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let barHeight: CGFloat = 120
-
-    var body: some View {
-        let worked = minutes.indices.filter { minutes[$0] > 0 }
-        let first = min(worked.first ?? 8, 8)
-        let last = max((worked.last ?? 18) + 1, 19)
-        let hours = Array(first..<last)
-        let most = max(minutes.max() ?? 0, 1)
-        HStack(alignment: .bottom, spacing: DoneSpace.s4) {
-            ForEach(Array(hours.enumerated()), id: \.element) { index, hour in
-                let isBest = best?.contains(hour) ?? false
-                VStack(spacing: DoneSpace.s6) {
-                    if minutes[hour] > 0 {
-                        RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
-                            .fill(isBest ? DoneColor.stateActive : DoneColor.stateActiveTint)
-                            .frame(height: grown || reduceMotion ? max(6, Self.barHeight * minutes[hour] / most) : 0)
-                            .opacity(grown || !reduceMotion ? 1 : 0)
-                    } else {
-                        RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
-                            .fill(DoneColor.pomodoroTrack)
-                            .frame(height: 4)
-                    }
-                    Text(hour.isMultiple(of: 2) ? "\(hour) h" : " ")
-                        .doneText(.caption)
-                        .foregroundStyle(isBest ? DoneColor.textPrimary : DoneColor.textSecondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                .frame(maxWidth: .infinity)
-                .help("\(hour) h : \(Format.minutes(minutes[hour]))")
-                .animation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion).delay(reduceMotion ? 0 : Double(index) * 0.03), value: grown)
-            }
-        }
-        .frame(height: Self.barHeight + 24, alignment: .bottom)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(best.map { "Meilleures heures : de \($0.lowerBound) h à \($0.upperBound) h" } ?? "Pas encore de focus")
-    }
-}
-
-/// Barres de minutes par jour, du lundi au dimanche. Sous chaque jour, la série de ses pomodoros
-/// (une pastille braise chacun, 5 au plus et le reste en nombre) ; un soleil sur la meilleure journée,
-/// un petit soleil à côté du jour quand le plan du jour a été bouclé. Les barres poussent l'une après
-/// l'autre ; avec « Réduire les animations », elles arrivent en fondu.
-private struct DailyBars: View {
-    let days: [Stats.DayFocus]
-    let best: Date?
-    let finished: Set<Date>
-    let grown: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let longest = max(days.map(\.minutes).max() ?? 0, 60)
-        let barHeight: CGFloat = 140
-        HStack(alignment: .bottom, spacing: 0) {
-            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                let isToday = Calendar.current.isDateInToday(day.day)
-                let isBest = best.map { Stats.calendar.isDate($0, inSameDayAs: day.day) } ?? false
-                VStack(spacing: DoneSpace.s8) {
-                    Image(systemName: "sun.max")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(DoneColor.accent)
-                        .scaleEffect(isBest && grown || reduceMotion ? 1 : 0.6)
-                        .opacity(isBest && grown ? 1 : 0)
-                        .animation(DoneMotion.motion(DoneMotion.pop, reduced: reduceMotion).delay(reduceMotion ? 0 : DoneMotion.slow), value: grown)
-                        .help("Meilleure journée de la semaine")
-                        .accessibilityHidden(!isBest)
-                    if day.minutes > 0 {
-                        Text(Format.minutes(day.minutes))
-                            .doneText(.caption)
-                            .foregroundStyle(DoneColor.textSecondary)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .opacity(grown ? 1 : 0)
-                        RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
-                            .fill(DoneColor.stateActive)
-                            .frame(width: 32, height: grown || reduceMotion ? max(8, barHeight * day.minutes / longest) : 0)
-                            .opacity(grown || !reduceMotion ? 1 : 0)
-                    } else {
-                        RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
-                            .fill(DoneColor.pomodoroTrack)
-                            .frame(width: 32, height: 6)
-                    }
-                    HStack(spacing: DoneSpace.s2) {
-                        Text(Format.weekdayShort(day.day))
-                            .font(isToday ? .sans(12, .semibold) : .done(.caption))
-                            .foregroundStyle(isToday ? DoneColor.textPrimary : DoneColor.textSecondary)
-                        if finished.contains(Stats.calendar.startOfDay(for: day.day)) {
-                            Image(systemName: "sun.max")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(DoneColor.accent)
-                                .help("Plan du jour bouclé")
-                        }
-                    }
-                    PomodoroDots(count: day.pomodoros)
-                        .opacity(grown ? 1 : 0)
-                }
-                .frame(maxWidth: .infinity)
-                .animation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion).delay(reduceMotion ? 0 : Double(index) * 0.04), value: grown)
-            }
-        }
-        .frame(height: 230, alignment: .bottom)
-    }
-}
-
-/// Pomodoros d'une journée : une pastille braise de 6 par pomodoro, 5 au plus, puis le reste en nombre.
-private struct PomodoroDots: View {
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: DoneSpace.s2) {
-            ForEach(0..<min(count, 5), id: \.self) { _ in
-                Circle()
-                    .fill(DoneColor.accent)
-                    .frame(width: 6, height: 6)
-            }
-            if count > 5 {
-                Text("+\(count - 5)")
-                    .font(.done(.numericS))
-                    .foregroundStyle(DoneColor.accentText)
-            }
-        }
-        .frame(height: 14)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(plural(count, "pomodoro"))
-    }
-}
-
-// MARK: Composants des stats
-
-/// Une ligne de jauge : libellé, valeur et barre proportionnelle, qui pousse avec les barres du jour.
+/// Une barre proportionnelle : le nom à gauche, la valeur à droite. Elle pousse avec la courbe.
 private struct MeterRow: View {
     let label: String
     let value: String
     let fraction: Double
-    var grown = true
+    let grown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: DoneSpace.s8) {
+        VStack(spacing: DoneSpace.s6) {
             HStack {
                 Text(label)
+                    .doneText(.caption)
                     .foregroundStyle(DoneColor.textPrimary)
                     .lineLimit(1)
                 Spacer()
                 Text(value)
+                    .doneText(.numericS)
                     .foregroundStyle(DoneColor.textSecondary)
             }
-            .doneText(.body)
             ProgressBar(fraction: grown || reduceMotion ? fraction : 0)
                 .opacity(grown || !reduceMotion ? 1 : 0)
         }
-        .animation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion), value: grown)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// Résumé d'une journée, partagé avec le bilan du soir.
-struct StatTile: View {
-    let title: String
-    let value: String
+/// Le temps de focus jour par jour : une courbe de 2,5 et son aire à 10 %, trois filets, le lundi de
+/// chaque semaine dessous. Au survol, un point suit le jour le plus proche et une bulle de verre dit sa
+/// valeur. Le trait se découvre de gauche à droite.
+private struct FocusCurve: View {
+    let days: [Stats.DayFocus]
+    let drawn: Bool
+    @State private var hovered: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let height: CGFloat = 150
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DoneSpace.s6) {
-            Eyebrow(text: title)
-            Text(value)
-                .doneText(.numericL)
-                .foregroundStyle(DoneColor.textPrimary)
+        let top = Stats.curveTop(days)
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(Format.minutes(top))
+                Spacer(minLength: 0)
+                Text(Format.minutes(top / 2))
+                Spacer(minLength: 0)
+                Text("0")
+            }
+            .doneText(.micro)
+            .foregroundStyle(DoneColor.textSecondary)
+            .fixedSize(horizontal: true, vertical: false)
+            // Chaque graduation est centrée sur son filet.
+            .frame(height: Self.height + 14)
+            .padding(.vertical, -7)
+            VStack(alignment: .leading, spacing: DoneSpace.s8) {
+                GeometryReader { proxy in
+                    plot(points: points(top: top, in: proxy.size), in: proxy.size)
+                }
+                .frame(height: Self.height)
+                weekLabels
+            }
         }
-        .padding(DoneSpace.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .doneCard(radius: DoneRadius.lg)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary)
+    }
+
+    private func plot(points: [CGPoint], in size: CGSize) -> some View {
+        VStack(spacing: 0) {
+            gridLine
+            Spacer(minLength: 0)
+            gridLine
+            Spacer(minLength: 0)
+            gridLine
+        }
+        .overlay {
+            ZStack {
+                CurveShape(points: points, isClosed: true)
+                    .fill(DoneColor.stateActive.opacity(0.1))
+                CurveShape(points: points, isClosed: false)
+                    .stroke(DoneColor.stateActive, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            }
+            .mask {
+                Rectangle()
+                    .padding(-DoneSpace.s4)
+                    .scaleEffect(x: drawn || reduceMotion ? 1 : 0, y: 1, anchor: .leading)
+            }
+            .opacity(drawn || !reduceMotion ? 1 : 0)
+        }
+        .overlay(alignment: .topLeading) {
+            if let hovered, points.indices.contains(hovered) {
+                Circle()
+                    .fill(DoneColor.stateActive)
+                    .overlay(Circle().strokeBorder(DoneColor.surfaceDefault, lineWidth: 2.5))
+                    .frame(width: 12, height: 12)
+                    .offset(x: points[hovered].x - 6, y: points[hovered].y - 6)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if let hovered, points.indices.contains(hovered) {
+                bubble(for: days[hovered], at: points[hovered], width: size.width)
+            }
+        }
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let location):
+                hovered = points.indices.min { abs(points[$0].x - location.x) < abs(points[$1].x - location.x) }
+            case .ended:
+                hovered = nil
+            }
+        }
+    }
+
+    private var gridLine: some View {
+        Rectangle()
+            .fill(DoneColor.borderSubtle)
+            .frame(height: 1)
+    }
+
+    /// « Mar. 15 déc., 2 h 55 », au-dessus du point, sans sortir de la courbe sur les côtés.
+    private func bubble(for day: Stats.DayFocus, at point: CGPoint, width: CGFloat) -> some View {
+        Text("\(Format.weekdayShort(day.day)). \(Format.shortDate(day.day)), \(day.minutes > 0 ? Format.minutes(day.minutes) : "aucun focus")")
+            .font(.sans(12, .semibold).monospacedDigit())
+            .foregroundStyle(DoneColor.textPrimary)
+            .padding(.horizontal, DoneSpace.s12)
+            .frame(height: 26)
+            .fixedSize()
+            .doneGlass(in: Capsule(style: .continuous))
+            .allowsHitTesting(false)
+            .alignmentGuide(.leading) { bubble in
+                bubble.width / 2 - min(max(point.x, bubble.width / 2), width - bubble.width / 2)
+            }
+            .alignmentGuide(.top) { bubble in bubble.height + 14 - point.y }
+    }
+
+    /// Sous la courbe, la date du premier jour de chaque semaine.
+    private var weekLabels: some View {
+        let starts = days.indices.filter { $0 == 0 || !Stats.calendar.isDate(days[$0].day, equalTo: days[$0 - 1].day, toGranularity: .weekOfYear) }
+        return GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                ForEach(starts, id: \.self) { index in
+                    Text(Format.shortDate(days[index].day))
+                        .doneText(.micro)
+                        .foregroundStyle(DoneColor.textSecondary)
+                        .fixedSize()
+                        // La semaine commencée aujourd'hui tombe au bout : sa date reste dans la carte.
+                        .offset(x: min(x(index, in: proxy.size.width), proxy.size.width - 44))
+                }
+            }
+        }
+        .frame(height: 14)
+    }
+
+    private func x(_ index: Int, in width: CGFloat) -> CGFloat {
+        days.count > 1 ? width * CGFloat(index) / CGFloat(days.count - 1) : 0
+    }
+
+    private func points(top: Double, in size: CGSize) -> [CGPoint] {
+        days.indices.map { index in
+            CGPoint(x: x(index, in: size.width), y: size.height * (1 - days[index].minutes / top))
+        }
+    }
+
+    private var summary: String {
+        let most = days.map(\.minutes).max() ?? 0
+        guard most > 0 else { return "Aucun focus sur ces quatre semaines" }
+        return "Temps de focus par jour sur quatre semaines, jusqu'à \(Format.minutes(most))"
+    }
+}
+
+/// Une ligne brisée d'un jour à l'autre ; fermée, l'aire entre elle et le bas.
+private struct CurveShape: Shape {
+    let points: [CGPoint]
+    let isClosed: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard let first = points.first, let last = points.last else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() { path.addLine(to: point) }
+        if isClosed {
+            path.addLine(to: CGPoint(x: last.x, y: rect.maxY))
+            path.addLine(to: CGPoint(x: first.x, y: rect.maxY))
+            path.closeSubpath()
+        }
+        return path
+    }
+}
+
+/// Carte des créneaux : une case par jour et par heure, de plus en plus foncée d'aucun à quatre
+/// pomodoros. Le week-end n'y est que s'il a servi. La valeur s'affiche au survol.
+private struct SlotMap: View {
+    let slots: [[Int]]
+
+    private static let shades = [DoneColor.chart0, DoneColor.chart1, DoneColor.chart2, DoneColor.chart3, DoneColor.chart4]
+    private static let days = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
+    private static let gap: CGFloat = 3
+    private static let dayWidth: CGFloat = 30
+
+    var body: some View {
+        let hours = Array(Stats.slotHours(slots))
+        let days = slots.indices.filter { $0 < 5 || slots[$0].contains { $0 > 0 } }
+        VStack(alignment: .leading, spacing: Self.gap) {
+            HStack(spacing: Self.gap) {
+                Color.clear.frame(width: Self.dayWidth, height: 14)
+                ForEach(hours, id: \.self) { hour in
+                    // Une heure sur deux : la place manque pour toutes.
+                    Text(hour.isMultiple(of: 2) ? "\(hour) h" : " ")
+                        .fixedSize()
+                        .frame(minWidth: 0, maxWidth: .infinity)
+                }
+            }
+            ForEach(days, id: \.self) { day in
+                HStack(spacing: Self.gap) {
+                    Text(Self.days[day])
+                        .frame(width: Self.dayWidth, alignment: .leading)
+                    ForEach(hours, id: \.self) { hour in
+                        RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
+                            .fill(Self.shade(slots[day][hour]))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 26)
+                            .help("\(Self.days[day]) à \(hour) h, \(plural(slots[day][hour], "pomodoro"))")
+                    }
+                }
+            }
+            HStack(spacing: Self.gap) {
+                Text("0")
+                    .padding(.trailing, DoneSpace.s2)
+                ForEach(Self.shades.indices, id: \.self) { level in
+                    RoundedRectangle(cornerRadius: DoneRadius.xs, style: .continuous)
+                        .fill(Self.shades[level])
+                        .frame(width: 26, height: 14)
+                }
+                Text("4 pomodoros ou plus")
+                    .padding(.leading, DoneSpace.s2)
+            }
+            .padding(.top, DoneSpace.s6)
+        }
+        .doneText(.micro)
+        .foregroundStyle(DoneColor.textSecondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Pomodoros par jour et par heure sur quatre semaines")
+    }
+
+    private static func shade(_ count: Int) -> Color {
+        shades[min(count, shades.count - 1)]
     }
 }
 
 /// « 1 réunion », « 3 réunions ».
 func plural(_ count: Int, _ singular: String, _ pluralForm: String? = nil) -> String {
     "\(count) \(count > 1 ? (pluralForm ?? singular + "s") : singular)"
-}
-
-// MARK: Carte widget
-
-/// Carte de Stats : étiquette, puis le contenu. Marges 22 × 20, rayon lg, sans contour ni ombre.
-struct WidgetCard<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DoneSpace.s12) {
-            Eyebrow(text: title)
-                .frame(minHeight: 22)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-        .padding(.horizontal, 22)
-        .padding(.vertical, DoneSpace.s20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .doneCard()
-    }
 }

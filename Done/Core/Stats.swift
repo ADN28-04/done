@@ -105,10 +105,33 @@ enum Stats {
         }
     }
 
-    /// La meilleure journée de la semaine : le plus de focus. Aucune sans focus ; la première en cas d'égalité.
-    static func bestDay(_ days: [DayFocus]) -> Date? {
-        guard let best = days.max(by: { $0.minutes < $1.minutes }), best.minutes > 0 else { return nil }
-        return days.first { $0.minutes == best.minutes }?.day
+    /// Les quatre semaines qui finissent avec `week` : la période des graphiques.
+    static func fourWeeks(endingWith week: DateInterval) -> DateInterval {
+        DateInterval(start: calendar.date(byAdding: .weekOfYear, value: -3, to: week.start) ?? week.start, end: week.end)
+    }
+
+    /// Le focus jour par jour, pour la courbe : de `period.start` à aujourd'hui au plus. Un week-end sans
+    /// session n'y est pas, sinon la courbe retomberait à zéro chaque semaine ; un jour ouvré vide, si.
+    static func curve(_ sessions: [SessionFact], in period: DateInterval, now: Date) -> [DayFocus] {
+        let calendar = Stats.calendar
+        let byDay = Dictionary(grouping: sessions) { calendar.startOfDay(for: $0.startedAt) }
+        var days: [DayFocus] = []
+        var day = calendar.startOfDay(for: period.start)
+        while day < period.end, day <= now {
+            let items = byDay[day] ?? []
+            if !items.isEmpty || !calendar.isDateInWeekend(day) {
+                days.append(DayFocus(day: day, minutes: totalMinutes(items), sessions: items.count, pomodoros: pomodoros(items, on: day)))
+            }
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return days
+    }
+
+    /// Le haut de l'échelle de la courbe, en minutes : l'heure entière au-dessus du plus grand jour, une
+    /// heure au moins.
+    static func curveTop(_ days: [DayFocus]) -> Double {
+        max(((days.map(\.minutes).max() ?? 0) / 60).rounded(.up), 1) * 60
     }
 
     static func byProject(_ sessions: [SessionFact]) -> [ProjectFocus] {
@@ -152,6 +175,25 @@ enum Stats {
         while upper - lower > 1, byHour[lower] == 0 { lower += 1 }
         while upper - lower > 1, byHour[upper - 1] == 0 { upper -= 1 }
         return lower..<upper
+    }
+
+    /// Pomodoros par créneau, pour la carte des meilleures heures : sept jours depuis lundi, 24 heures
+    /// chacun. Un pomodoro compte dans l'heure où il a commencé.
+    static func slots(_ sessions: [SessionFact]) -> [[Int]] {
+        let calendar = Stats.calendar
+        var slots = Array(repeating: Array(repeating: 0, count: 24), count: 7)
+        for session in sessions where isPomodoro(session) {
+            // Dimanche vaut 1 dans Calendar : lundi passe en tête.
+            let weekday = (calendar.component(.weekday, from: session.startedAt) + 5) % 7
+            slots[weekday][calendar.component(.hour, from: session.startedAt)] += 1
+        }
+        return slots
+    }
+
+    /// Les heures que montre la carte des créneaux : de 8 h à 18 h, élargies à celles qui ont un pomodoro.
+    static func slotHours(_ slots: [[Int]]) -> Range<Int> {
+        let used = (0..<24).filter { hour in slots.contains { $0[hour] > 0 } }
+        return min(8, used.first ?? 8)..<max(18, (used.last ?? 17) + 1)
     }
 
     // MARK: Interruptions

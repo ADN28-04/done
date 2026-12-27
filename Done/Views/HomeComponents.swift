@@ -180,7 +180,7 @@ struct HomeCaptureBar: View {
     var body: some View {
         CaptureBar(text: $text, kind: $kind, onSubmit: submit, onExpand: expand, onFocus: onFocus)
             .sheet(isPresented: $fullCapture) {
-                CaptureSheet(draft: TaskDraft(title: text)) { text = "" }
+                CaptureSheet(draft: TaskDraft(title: text)) { _ in text = "" }
                     .environment(model)
             }
             .sheet(item: $meetingRequest) { request in
@@ -243,7 +243,9 @@ struct ListCaptureBar: View {
     let draft: (String) -> TaskDraft
     let placeholder: String
     var focusRequests = 0
-    let onLeave: () -> Void
+    var onLeave: (() -> Void)?
+    /// La tâche qui vient d'être créée : une note ouverte se la rattache.
+    var onAdded: (TodoTask) -> Void = { _ in }
     @State private var text = ""
     @State private var fullCapture = false
 
@@ -259,7 +261,10 @@ struct ListCaptureBar: View {
             onLeave: onLeave
         )
         .sheet(isPresented: $fullCapture) {
-            CaptureSheet(draft: draft(text)) { text = "" }
+            CaptureSheet(draft: draft(text)) { task in
+                text = ""
+                onAdded(task)
+            }
                 .environment(model)
         }
     }
@@ -267,6 +272,7 @@ struct ListCaptureBar: View {
     private func submit() -> String? {
         guard let task = model.addTask(draft(text).applying(QuickEntry.parse(text))) else { return nil }
         text = ""
+        onAdded(task)
         return model.addedMessage(for: task)
     }
 }

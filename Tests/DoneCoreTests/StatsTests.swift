@@ -75,7 +75,50 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(days.count, 7)
         XCTAssertEqual(days[0].minutes, 25, accuracy: 0.001)
         XCTAssertEqual(days[2].minutes, 50, accuracy: 0.001)
-        XCTAssertEqual(Stats.bestDay(days), startOf(day(16)))
+    }
+
+    func testCurveCoversFourWeeksUpToToday() {
+        let week = Stats.week(containing: day(16))
+        let period = Stats.fourWeeks(endingWith: week)
+        XCTAssertEqual(period.start, startOf(day(23, month: 11)))
+        // Samedi 12 travaillé, dimanche 13 vide.
+        let days = Stats.curve([session(at: day(12, 10), minutes: 50), session(at: day(16, 10), minutes: 25)], in: period, now: day(16, 18))
+        XCTAssertEqual(days.first?.day, startOf(day(23, month: 11)))
+        XCTAssertEqual(days.last?.day, startOf(day(16)), "la courbe s'arrête aujourd'hui")
+        XCTAssertEqual(days.last?.minutes ?? 0, 25, accuracy: 0.001)
+        XCTAssertTrue(days.contains { $0.day == startOf(day(12)) }, "un samedi travaillé compte")
+        XCTAssertFalse(days.contains { $0.day == startOf(day(13)) }, "un week-end vide n'y est pas")
+        XCTAssertEqual(days.count, 19, "18 jours ouvrés et un samedi")
+    }
+
+    func testCurveScaleEndsOnAWholeHour() {
+        func top(_ minutes: Double) -> Double {
+            Stats.curveTop([Stats.DayFocus(day: day(14), minutes: minutes, sessions: 1)])
+        }
+        XCTAssertEqual(Stats.curveTop([]), 60)
+        XCTAssertEqual(top(25), 60)
+        XCTAssertEqual(top(120), 120)
+        XCTAssertEqual(top(175), 180)
+    }
+
+    func testSlotsCountPomodorosByStartingHour() {
+        let slots = Stats.slots([
+            session(at: day(14, 9, 50), minutes: 25),
+            session(at: day(7, 9), minutes: 25),
+            session(at: day(20, 16), minutes: 25),
+            session(at: day(15, 9), minutes: 10),
+        ])
+        XCTAssertEqual(slots.count, 7)
+        XCTAssertEqual(slots[0][9], 2, "deux lundis, à l'heure du départ")
+        XCTAssertEqual(slots[6][16], 1, "dimanche en dernier")
+        XCTAssertEqual(slots[1][9], 0, "une session arrêtée n'est pas un pomodoro")
+        XCTAssertEqual(Stats.slotHours(slots), 8..<18)
+    }
+
+    func testSlotHoursWidenToWhatWasDone() {
+        XCTAssertEqual(Stats.slotHours(Stats.slots([])), 8..<18)
+        let slots = Stats.slots([session(at: day(14, 6), minutes: 25), session(at: day(15, 21), minutes: 25)])
+        XCTAssertEqual(Stats.slotHours(slots), 6..<22)
     }
 
     func testFocusByProject() {

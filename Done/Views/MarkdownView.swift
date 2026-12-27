@@ -4,6 +4,8 @@ import SwiftUI
 /// filets. [[Titre]] devient un lien vers la note du même titre.
 struct MarkdownView: View {
     let text: String
+    /// Le texte courant : `noteBody` dans une note ouverte, `body` pour un extrait.
+    var style: DoneTextStyle = .noteBody
     /// Indice de ligne de la case cliquée.
     var onToggle: (Int) -> Void = { _ in }
     /// Titre d'un lien [[Titre]] cliqué.
@@ -30,12 +32,12 @@ struct MarkdownView: View {
         switch block {
         case .heading(let level, let text):
             Text(Self.inline(text))
-                .doneText(level == 1 ? .displayM : (level == 2 ? .title : .bodyStrong))
+                .doneText(level == 1 ? .displayM : (level == 2 || style == .noteBody ? .title : .bodyStrong))
                 .foregroundStyle(DoneColor.textPrimary)
                 .padding(.top, level == 1 ? DoneSpace.s8 : DoneSpace.s4)
         case .paragraph(let text):
             Text(Self.inline(text))
-                .doneText(.body)
+                .doneText(style)
                 .foregroundStyle(DoneColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         case .bullet(let indent, let text):
@@ -45,18 +47,18 @@ struct MarkdownView: View {
                 Text(Self.inline(text))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .doneText(.body)
+            .doneText(style)
             .foregroundStyle(DoneColor.textPrimary)
             .padding(.leading, CGFloat(indent) * 18)
         case .numbered(let number, let indent, let text):
             HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
                 Text("\(number).")
-                    .font(.done(.numericM))
+                    .monospacedDigit()
                     .foregroundStyle(DoneColor.textSecondary)
                 Text(Self.inline(text))
-                    .doneText(.body)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .doneText(style)
             .foregroundStyle(DoneColor.textPrimary)
             .padding(.leading, CGFloat(indent) * 18)
         case .task(let checked, let indent, let text, let line):
@@ -65,7 +67,7 @@ struct MarkdownView: View {
                     // Centrée sur la hauteur des capitales du texte.
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
                 Text(Self.inline(text))
-                    .doneText(.body)
+                    .doneText(style)
                     .strikethrough(checked, color: DoneColor.stateOnDone)
                     .foregroundStyle(checked ? DoneColor.textSecondary : DoneColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -77,7 +79,7 @@ struct MarkdownView: View {
                     .fill(DoneColor.borderDefault)
                     .frame(width: 3)
                 Text(Self.inline(text))
-                    .doneText(.body)
+                    .doneText(style)
                     .foregroundStyle(DoneColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -94,6 +96,22 @@ struct MarkdownView: View {
             Hairline()
                 .padding(.vertical, DoneSpace.s4)
         }
+    }
+
+    /// Le début d'une note, sans mise en forme, sur une ligne : l'extrait d'une liste.
+    static func excerpt(_ text: String, limit: Int = 120) -> String {
+        var excerpt = ""
+        for block in MarkdownBlocks.parse(text) {
+            let part: String
+            switch block {
+            case .heading(_, let value), .paragraph(let value), .bullet(_, let value), .numbered(_, _, let value), .quote(let value), .task(_, _, let value, _): part = value
+            case .code(let code): part = code
+            case .rule: continue
+            }
+            excerpt += (excerpt.isEmpty ? "" : " ") + String(inline(part).characters).replacingOccurrences(of: "\n", with: " ")
+            if excerpt.count >= limit { break }
+        }
+        return String(excerpt.prefix(limit))
     }
 
     private static let scheme = "done-note"

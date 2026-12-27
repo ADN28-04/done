@@ -375,6 +375,54 @@ struct GroupCard<Control: View, Content: View>: View {
     }
 }
 
+/// Une bande de quatre chiffres au plus, séparés par des filets : le nom au-dessus, la valeur en grand.
+/// Un chiffre qui change monte de 8 en fondu. Dans Stats et le bilan du soir.
+struct MetricStrip: View {
+    struct Metric: Identifiable {
+        let title: String
+        let value: String
+        var id: String { title }
+
+        init(_ title: String, _ value: String) {
+            self.title = title
+            self.value = value
+        }
+    }
+
+    let metrics: [Metric]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(metrics) { metric in
+                VStack(alignment: .leading, spacing: DoneSpace.s2) {
+                    Text(metric.title)
+                        .doneText(.caption)
+                        .foregroundStyle(DoneColor.textSecondary)
+                    Text(metric.value)
+                        .doneText(.numericL)
+                        .foregroundStyle(DoneColor.textPrimary)
+                        .doneArrive(rise: DoneSpace.s8, scale: 1, animation: DoneMotion.appear)
+                        .id(metric.value)
+                }
+                .lineLimit(1)
+                .padding(.horizontal, DoneSpace.s20)
+                .padding(.vertical, DoneSpace.s2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    if metric.id != metrics.first?.id {
+                        Rectangle()
+                            .fill(DoneColor.borderSubtle)
+                            .frame(width: 1)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, DoneSpace.s12)
+        .doneCard()
+    }
+}
+
 extension GroupCard where Control == EmptyView {
     init(title: String, detail: String? = nil, hasRows: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title

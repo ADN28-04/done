@@ -7,39 +7,41 @@ struct NoteRef: Identifiable, Hashable {
 
 // MARK: Écran Notes
 
-/// Toutes les notes : en haut, chercher dans les notes, filtrer par type et créer ; dessous, la mosaïque
-/// des cartes de note. Une note ouverte prend toute la largeur, avec « Retour » vers la mosaïque.
+/// Toutes les notes : à gauche, la liste par date de modification, avec sa recherche ; à droite, la note
+/// choisie. Filtrer par type et créer se font dans la barre d'outils. ↑ ↓ passent d'une note à l'autre.
 struct NotesView: View {
-    @Environment(AppModel.self) private var model
     @State private var selection: String?
     @State private var query = ""
     @State private var filter: NoteKind?
+    @State private var hovered: String?
     @FocusState private var searchFocused: Bool
+    @FocusState private var listFocused: Bool
+
+    private static let listWidth: CGFloat = 312
 
     private var book: NoteBook { NoteBook.shared }
 
     var body: some View {
-        Group {
-            if let selection, book.note(selection) != nil {
-                VStack(alignment: .leading, spacing: 0) {
-                    Button {
-                        self.selection = nil
-                    } label: {
-                        Label("Toutes les notes", systemImage: "chevron.left")
-                    }
-                    .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
-                    .padding(.horizontal, DoneSpace.s20)
-                    .padding(.top, DoneSpace.s8)
-                    NoteDetailView(noteID: selection) { self.selection = $0 }
-                        .id(selection)
-                }
-            } else {
-                mosaic
-            }
+        let shown = filtered
+        HStack(spacing: 0) {
+            list(NoteGroups.byDate(shown))
+                .frame(width: Self.listWidth)
+            Rectangle()
+                .fill(DoneColor.borderSubtle)
+                .frame(width: 1)
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { listFocused = true }
         .navigationTitle("Notes")
-        .navigationSubtitle(book.notes.isEmpty ? "" : plural(book.notes.count, "note"))
+        .navigationSubtitle(subtitle(count: shown.count))
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                filterMenu
+                newMenu
+            }
+        }
     }
 
     private var filtered: [Note] {
@@ -50,222 +52,198 @@ struct NotesView: View {
         }
     }
 
-    private var mosaic: some View {
-        VStack(alignment: .leading, spacing: DoneSpace.s16) {
-            HStack(alignment: .center, spacing: DoneSpace.s12) {
-                HStack(spacing: DoneSpace.s8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(DoneColor.textSecondary)
-                    TextField("Chercher dans les notes", text: $query)
-                        .textFieldStyle(.plain)
-                        .focused($searchFocused)
+    private func subtitle(count: Int) -> String {
+        guard !book.notes.isEmpty else { return "" }
+        let notes = count == 0 ? "Aucune note" : plural(count, "note")
+        guard let filter else { return notes }
+        return "\(filter.plural), \(notes.lowercased())"
+    }
+
+    // MARK: Barre d'outils
+
+    private var filterMenu: some View {
+        Menu {
+            Picker("Type", selection: $filter) {
+                Text("Tous les types").tag(NoteKind?.none)
+                ForEach(NoteKind.allCases) { kind in
+                    Text(kind.plural).tag(NoteKind?.some(kind))
                 }
-                .doneField(focused: searchFocused)
-                .frame(maxWidth: 260)
-                Spacer(minLength: DoneSpace.s16)
-                Menu {
-                    Button("Tous les types") { filter = nil }
-                    Divider()
-                    ForEach(NoteKind.allCases) { kind in
-                        Button(kind.plural) { filter = kind }
-                    }
-                } label: {
-                    Text("Type : \(filter?.plural.lowercased() ?? "tous")")
-                        .font(.done(.body))
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                NewNoteMenu(title: "Nouvelle") { kind in create(kind) }
             }
-            if let message = book.errorMessage {
-                NoticeBox(text: message, tone: .error)
-            }
-            GeometryReader { proxy in
-                ScrollView {
-                    if filtered.isEmpty && !(filter == nil && query.isEmpty) {
-                        Text("Aucune note ne correspond.")
-                            .doneText(.body)
-                            .foregroundStyle(DoneColor.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    // Quatre colonnes au plus, 220 de large au moins.
-                    MasonryLayout(columns: max(2, min(4, Int(proxy.size.width / 220))), spacing: 10) {
-                        ForEach(filtered) { note in
-                            NoteCard(note: note) { selection = note.id }
-                        }
-                        if filter == nil && query.isEmpty {
-                            NewNoteTile { create(.note) }
-                        }
-                    }
-                    .padding(.bottom, DoneSpace.s24)
-                }
-                .scrollIndicators(.never)
-            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Label("Filtrer par type", systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
         }
-        .padding(.horizontal, DoneSpace.s32)
-        .padding(.top, DoneSpace.s12)
+        .menuIndicator(.hidden)
+        .help(filter.map { "Filtre : \($0.plural.lowercased())" } ?? "Filtrer par type")
+    }
+
+    /// Un clic crée une note simple ; la flèche propose les autres types.
+    private var newMenu: some View {
+        Menu {
+            ForEach(NoteKind.creatable) { kind in
+                Button {
+                    create(kind)
+                } label: {
+                    Label(kind.label, systemImage: kind.symbol)
+                }
+            }
+        } label: {
+            Label("Nouvelle note", systemImage: "square.and.pencil")
+        } primaryAction: {
+            create(.note)
+        }
+        .help("Nouvelle note, ou un autre type avec la flèche")
     }
 
     private func create(_ kind: NoteKind) {
         selection = book.create(Note(kind: kind, title: "Nouvelle \(kind.label.lowercased())", date: kind == .meeting ? .now : nil)).id
-    }
-}
-
-/// Mosaïque : chaque carte va dans la colonne la plus courte, de gauche à droite, avec le même écart
-/// entre colonnes et entre cartes.
-struct MasonryLayout: Layout {
-    var columns: Int
-    var spacing: CGFloat = 10
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 800
-        return CGSize(width: width, height: arrange(width: width, subviews: subviews).height)
+        // La nouvelle note se voit dans la liste.
+        query = ""
+        if filter != kind { filter = nil }
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = arrange(width: bounds.width, subviews: subviews).frames
-        for (subview, frame) in zip(subviews, frames) {
-            subview.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                proposal: ProposedViewSize(width: frame.width, height: frame.height)
-            )
-        }
-    }
+    // MARK: Liste
 
-    private func arrange(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
-        let count = max(columns, 1)
-        let columnWidth = max((width - spacing * CGFloat(count - 1)) / CGFloat(count), 0)
-        // Bas de chaque colonne ; nil tant qu'elle est vide.
-        var bottoms = [CGFloat?](repeating: nil, count: count)
-        var frames: [CGRect] = []
-        for subview in subviews {
-            let column = bottoms.indices.min { (bottoms[$0] ?? 0) < (bottoms[$1] ?? 0) } ?? 0
-            let height = subview.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height
-            let top = bottoms[column].map { $0 + spacing } ?? 0
-            frames.append(CGRect(x: CGFloat(column) * (columnWidth + spacing), y: top, width: columnWidth, height: height))
-            bottoms[column] = top + height
-        }
-        return (frames, bottoms.compactMap { $0 }.max() ?? 0)
-    }
-}
-
-/// Carte de note de la mosaïque : étiquette du type, titre en bodyStrong, extrait sur trois lignes et
-/// jusqu'à trois cases, cliquables. Pas de couleur par type. Rayon lg, marges 16 × 14.
-struct NoteCard: View {
-    let note: Note
-    let open: () -> Void
-    @State private var hovered = false
-
-    /// Une case de la note, avec sa ligne dans le texte.
-    private struct Todo: Identifiable {
-        let checked: Bool
-        let text: String
-        let line: Int
-        var id: Int { line }
-    }
-
-    private var book: NoteBook { NoteBook.shared }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.lg, style: .continuous)
-        let blocks = MarkdownBlocks.parse(note.body)
-        let todos = Array(blocks.compactMap(Self.todo).prefix(3))
-        let excerpt = Self.excerpt(blocks)
-        VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            TagPill(title: note.kind.label)
-            Text(note.title)
-                .doneText(.bodyStrong)
-                .foregroundStyle(DoneColor.textPrimary)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            if !excerpt.isEmpty {
-                Text(excerpt)
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textPrimary)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+    private func list(_ groups: [NoteGroup]) -> some View {
+        let order = groups.flatMap { $0.notes.map(\.id) }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: DoneSpace.s8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(DoneColor.textSecondary)
+                TextField("Chercher dans les notes", text: $query)
+                    .textFieldStyle(.plain)
+                    .focused($searchFocused)
+                    .onExitCommand { query = "" }
             }
-            ForEach(todos) { todo in
-                HStack(spacing: DoneSpace.s8) {
-                    TaskCheckbox(isDone: todo.checked, size: 14) { toggle(todo.line) }
-                    Text(MarkdownView.inline(todo.text))
-                        .font(.sans(12))
-                        .strikethrough(todo.checked, color: DoneColor.stateOnDone)
-                        .foregroundStyle(DoneColor.textSecondary)
-                        .lineLimit(1)
+            .doneField(focused: searchFocused)
+            .padding(.horizontal, DoneSpace.s12)
+            .padding(.vertical, DoneSpace.s12)
+            if let message = book.errorMessage {
+                NoticeBox(text: message, tone: .error)
+                    .padding(.horizontal, DoneSpace.s12)
+                    .padding(.bottom, DoneSpace.s8)
+            }
+            if order.isEmpty {
+                Text(book.notes.isEmpty ? "Pas encore de note." : "Aucune note ne correspond.")
+                    .doneText(.body)
+                    .foregroundStyle(DoneColor.textSecondary)
+                    .padding(.horizontal, DoneSpace.s24)
+                    .padding(.top, DoneSpace.s8)
+                Spacer(minLength: 0)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        rows(groups)
+                    }
+                    .scrollIndicators(.never)
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($listFocused)
+                    .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                        selection = ListSelection.step(selection, by: press.key == .upArrow ? -1 : 1, in: order)
+                        if let selection { proxy.scrollTo(selection) }
+                        return .handled
+                    }
                 }
             }
         }
-        .padding(.horizontal, DoneSpace.s16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hovered ? DoneColor.surfaceHover : DoneColor.surfaceDefault, in: shape)
-        .contentShape(shape)
-        .onTapGesture(perform: open)
-        .onHover { hovered = $0 }
-        .animation(DoneMotion.hover, value: hovered)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: "Ouvrir", open)
-        .help("Ouvrir « \(note.title) »")
     }
 
-    private func toggle(_ line: Int) {
-        var updated = note
-        updated.body = MarkdownBlocks.toggleTask(in: note.body, line: line)
-        book.save(updated)
-    }
-
-    private static func todo(_ block: MarkdownBlock) -> Todo? {
-        if case let .task(checked, _, text, line) = block { return Todo(checked: checked, text: text, line: line) }
-        return nil
-    }
-
-    /// Le texte de la note, sans mise en forme ni cases : de quoi remplir trois lignes.
-    private static func excerpt(_ blocks: [MarkdownBlock]) -> String {
-        var parts: [String] = []
-        for block in blocks {
-            let line: String? = switch block {
-            case .heading(_, let value), .paragraph(let value), .bullet(_, let value), .numbered(_, _, let value), .quote(let value): value
-            case .code(let code): code
-            case .task, .rule: nil
+    private func rows(_ groups: [NoteGroup]) -> some View {
+        LazyVStack(alignment: .leading, spacing: DoneSpace.s2) {
+            ForEach(groups) { group in
+                Eyebrow(text: group.title)
+                    .padding(.horizontal, DoneSpace.s12)
+                    .padding(.top, group.id == groups.first?.id ? DoneSpace.s4 : DoneSpace.s16)
+                    .padding(.bottom, DoneSpace.s2)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(group.notes) { note in
+                    NoteListRow(note: note, state: RowState(hovered: hovered == note.id, selected: selection == note.id))
+                        .onTapGesture {
+                            selection = note.id
+                            listFocused = true
+                        }
+                        .onHover { inside in
+                            if inside { hovered = note.id } else if hovered == note.id { hovered = nil }
+                        }
+                        .id(note.id)
+                }
             }
-            if let line {
-                parts.append(String(MarkdownView.inline(line).characters))
-            }
-            if parts.joined(separator: " ").count > 240 { break }
         }
-        return parts.joined(separator: " ")
+        .padding(.horizontal, DoneSpace.s12)
+        .padding(.bottom, DoneSpace.s16)
+    }
+
+    // MARK: Note ouverte
+
+    @ViewBuilder
+    private var detail: some View {
+        if let selection, book.note(selection) != nil {
+            NoteDetailView(noteID: selection) { self.selection = $0 }
+                // Changer de note : le contenu monte de 8 en fondu.
+                .doneArrive(rise: DoneSpace.s8, scale: 1)
+                .id(selection)
+        } else {
+            VStack(spacing: DoneSpace.s16) {
+                Text(book.notes.isEmpty ? "Une réunion, une décision, une idée : note-la ici." : "Choisis une note, ou commences-en une.")
+                    .doneText(.body)
+                    .foregroundStyle(DoneColor.textSecondary)
+                Button("Nouvelle note") { create(.note) }
+                    .buttonStyle(DoneButtonStyle())
+            }
+        }
     }
 }
 
-/// Dernière tuile de la mosaïque : « Nouvelle note… » (ou un autre libellé), en pointillé.
-struct NewNoteTile: View {
-    var title = "Nouvelle note…"
-    let action: () -> Void
-    @State private var hovered = false
+/// Une note dans la liste de l'écran Notes : le titre, l'heure et le début du texte, puis le type et le
+/// projet en toutes lettres. Choisie, plein actionPrimary.
+private struct NoteListRow: View {
+    @Environment(AppModel.self) private var model
+    let note: Note
+    let state: RowState
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DoneRadius.lg, style: .continuous)
-        Button(action: action) {
-            Label(title, systemImage: "plus")
-                .font(.sans(13, .semibold))
-                .foregroundStyle(hovered ? DoneColor.textPrimary : DoneColor.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 64)
-                .background(hovered ? DoneColor.surfaceHover : Color.clear, in: shape)
-                .overlay(shape.strokeBorder(DoneColor.stateWaiting, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-                .contentShape(shape)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(note.title)
+                .doneText(.bodyStrong)
+                .foregroundStyle(state.primary)
+            Text("\(stamp)  \(MarkdownView.excerpt(note.body))")
+                .doneText(.caption)
+                .monospacedDigit()
+            Text(kindLine(of: note, in: model))
+                .doneText(.caption)
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .animation(DoneMotion.hover, value: hovered)
+        .foregroundStyle(state.secondary)
+        .lineLimit(1)
+        .padding(.horizontal, DoneSpace.s12)
+        .padding(.vertical, DoneSpace.s8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .doneRow(state)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(state == .selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// L'heure pour aujourd'hui et hier, que l'intertitre situe déjà ; sinon le jour.
+    private var stamp: String {
+        let calendar = Calendar.current
+        let isRecent = calendar.isDateInToday(note.updatedAt) || calendar.isDateInYesterday(note.updatedAt)
+        return isRecent ? Format.time(note.updatedAt) : Format.shortDate(note.updatedAt)
     }
 }
 
-/// Bouton « + » qui propose les types de note.
+/// « Réunion, Boutique » : le type, puis le projet de rattachement.
+@MainActor
+private func kindLine(of note: Note, in model: AppModel) -> String {
+    guard note.projectID != nil, note.kind != .project else { return note.kind.label }
+    return "\(note.kind.label), \(model.projectName(note.projectID))"
+}
+
+/// Bouton « + » d'un projet, qui propose les types de note.
 struct NewNoteMenu: View {
-    var title: String?
+    let title: String
     let create: (NoteKind) -> Void
 
     var body: some View {
@@ -278,13 +256,8 @@ struct NewNoteMenu: View {
                 }
             }
         } label: {
-            if let title {
-                Label(title, systemImage: "plus")
-                    .font(.done(.body))
-            } else {
-                Image(systemName: "plus")
-                    .font(.system(size: 13, weight: .semibold))
-            }
+            Label(title, systemImage: "plus")
+                .font(.done(.body))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -293,58 +266,50 @@ struct NewNoteMenu: View {
     }
 }
 
-/// Ligne de note : icône du type, titre, et une ligne de détails.
+/// Une note dans un groupe d'un autre écran, ou parmi les liens d'une note : icône du type, titre, et une
+/// ligne de détails.
 struct NoteRow: View {
     @Environment(AppModel.self) private var model
     let note: Note
-    var isSelected = false
     let action: () -> Void
     @State private var hovered = false
 
     var body: some View {
+        let state = RowState(hovered: hovered)
         Button(action: action) {
             HStack(alignment: .top, spacing: DoneSpace.s8) {
                 Image(systemName: note.kind.symbol)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(DoneColor.textSecondary)
+                    .foregroundStyle(state.secondary)
                     .frame(width: 16)
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: DoneSpace.s2) {
                     Text(note.title)
                         .doneText(.bodyStrong)
-                        .foregroundStyle(DoneColor.textPrimary)
+                        .foregroundStyle(state.primary)
                         .lineLimit(1)
-                    Text(details)
+                    Text("\(kindLine(of: note, in: model)), \(Format.moment(note.updatedAt))")
                         .doneText(.caption)
-                        .foregroundStyle(DoneColor.textSecondary)
+                        .foregroundStyle(state.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, DoneSpace.s8)
             .padding(.vertical, DoneSpace.s6)
-            .background(
-                isSelected ? DoneColor.surfaceSelected : (hovered ? DoneColor.surfaceHover : Color.clear),
-                in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
-            )
+            .doneRow(state)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
     }
-
-    private var details: String {
-        var parts = [note.kind.label]
-        if note.projectID != nil, note.kind != .project { parts.append(model.projectName(note.projectID)) }
-        parts.append(Format.moment(note.updatedAt))
-        return parts.joined(separator: " · ")
-    }
 }
 
 // MARK: Une note
 
-/// Une note : type, titre, rattachements (projet, étiquettes, date, tâches), contenu en aperçu ou en
-/// édition, liens sortants et notes qui la citent. Chaque modification est enregistrée après une
+/// Une note ouverte : son titre et son texte d'abord, en aperçu ou en édition, puis ses tâches (« À
+/// faire »), ses détails (type, projet, étiquettes, date), ses liens et les notes qui la citent (« Liée
+/// depuis »). La saisie au bas de la page y ajoute une tâche. Chaque modification est enregistrée après une
 /// courte pause.
 struct NoteDetailView: View {
     @Environment(AppModel.self) private var model
@@ -357,9 +322,15 @@ struct NoteDetailView: View {
     @State private var pendingSave: Task<Void, Never>?
     @State private var pickingTask = false
     @State private var confirmDelete = false
+    @State private var openedTask: TaskRef?
     /// « Copiée » pendant deux secondes après « Copier pour Odoo ».
     @State private var copiedForOdoo = false
     @FocusState private var bodyFocused: Bool
+
+    /// Une tâche ouverte en feuille.
+    private struct TaskRef: Identifiable {
+        let id: String
+    }
 
     private var book: NoteBook { NoteBook.shared }
 
@@ -368,11 +339,24 @@ struct NoteDetailView: View {
             if let note = Binding($draft) {
                 ScrollView {
                     content(note)
-                        .padding(DoneSpace.s24)
+                        .padding(.horizontal, 28)
+                        .padding(.top, DoneSpace.s12)
+                        .padding(.bottom, DoneSpace.s16)
                         .frame(maxWidth: 760, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollIndicators(.never)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    ListCaptureBar(
+                        draft: { TaskDraft(title: $0, projectID: draft?.projectID) },
+                        placeholder: "Ajouter une tâche à cette note",
+                        onAdded: { attach($0) }
+                    )
+                    .frame(maxWidth: 440)
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 18)
+                    .frame(maxWidth: .infinity)
+                }
             } else {
                 Text("Cette note n'existe plus.")
                     .doneText(.body)
@@ -385,10 +369,12 @@ struct NoteDetailView: View {
         .onChange(of: draft) { scheduleSave() }
         .onChange(of: book.notes) { refreshFromDisk() }
         .sheet(isPresented: $pickingTask) {
-            TaskPickerView(title: "Rattacher une tâche") { task in
-                if draft?.taskIDs.contains(task.id) == false { draft?.taskIDs.append(task.id) }
-            }
-            .environment(model)
+            TaskPickerView(title: "Rattacher une tâche") { attach($0) }
+                .environment(model)
+        }
+        .sheet(item: $openedTask) { ref in
+            TaskEditorSheet(taskID: ref.id)
+                .environment(model)
         }
     }
 
@@ -396,55 +382,21 @@ struct NoteDetailView: View {
     private func content(_ note: Binding<Note>) -> some View {
         let current = note.wrappedValue
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: DoneSpace.s8) {
-                Label(current.kind.label, systemImage: current.kind.symbol)
-                    .font(.sans(12, .medium))
-                    .foregroundStyle(DoneColor.stateActiveText)
-                    .padding(.horizontal, DoneSpace.s8)
-                    .frame(height: 22)
-                    .background(DoneColor.stateActiveTint, in: RoundedRectangle(cornerRadius: DoneRadius.chip, style: .continuous))
-                Text("Modifiée \(Format.moment(current.updatedAt).lowercased())")
-                    .doneText(.caption)
-                    .foregroundStyle(DoneColor.textSecondary)
-                Spacer()
-                if current.kind == .progress {
-                    // Le texte à coller dans la carte Odoo du projet, sans la mise en forme Markdown.
-                    Button {
-                        SystemBridge.copyToClipboard(ProgressNote.plainText(title: current.title, body: current.body))
-                        copiedForOdoo = true
-                        Task {
-                            try? await Task.sleep(for: .seconds(2))
-                            copiedForOdoo = false
-                        }
-                    } label: {
-                        Label(copiedForOdoo ? "Copiée" : "Copier pour Odoo", systemImage: copiedForOdoo ? "checkmark" : "doc.on.doc")
-                    }
-                    .buttonStyle(DoneButtonStyle(compact: true))
-                    .help("Copie le texte, prêt à coller dans la carte du projet sur Odoo")
-                }
-                Menu {
-                    Button("Supprimer la note…", role: .destructive) { confirmDelete = true }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 12, weight: .semibold))
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .foregroundStyle(DoneColor.textSecondary)
-            }
-            TextField("Titre", text: note.title)
+            header(note)
+            TextField("Titre", text: note.title, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.done(.displayL))
                 .foregroundStyle(DoneColor.textPrimary)
                 .onSubmit(saveNow)
-                .padding(.top, DoneSpace.s12)
-            details(note)
-                .padding(.top, DoneSpace.s16)
+                .padding(.top, DoneSpace.s8)
             bodySection(note)
-                .padding(.top, DoneSpace.s20)
-            links(current)
-                .padding(.top, DoneSpace.s24)
+                .padding(.top, DoneSpace.s12)
+            VStack(alignment: .leading, spacing: DoneSpace.s16) {
+                if !current.taskIDs.isEmpty { tasksCard(note) }
+                details(note)
+                links(current)
+            }
+            .padding(.top, DoneSpace.s24)
         }
         .confirmationDialog("Supprimer « \(current.title) » ?", isPresented: $confirmDelete) {
             Button("Supprimer la note", role: .destructive) {
@@ -457,7 +409,71 @@ struct NoteDetailView: View {
         }
     }
 
-    // MARK: Rattachements
+    /// Le type et la date en toutes lettres, puis ce qu'on peut faire de la note.
+    private func header(_ note: Binding<Note>) -> some View {
+        let current = note.wrappedValue
+        return HStack(spacing: DoneSpace.s8) {
+            Text("\(current.kind.label), modifiée \(Format.moment(current.updatedAt))")
+                .doneText(.caption)
+                .foregroundStyle(DoneColor.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            if current.kind == .progress {
+                // Le texte à coller dans la carte Odoo du projet, sans la mise en forme Markdown.
+                Button {
+                    SystemBridge.copyToClipboard(ProgressNote.plainText(title: current.title, body: current.body))
+                    copiedForOdoo = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        copiedForOdoo = false
+                    }
+                } label: {
+                    Label(copiedForOdoo ? "Copiée" : "Copier pour Odoo", systemImage: copiedForOdoo ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(DoneButtonStyle(compact: true))
+                .help("Copie le texte, prêt à coller dans la carte du projet sur Odoo")
+            }
+            Button(editing ? "Terminer" : "Modifier") {
+                editing.toggle()
+                if editing { bodyFocused = true } else { saveNow() }
+            }
+            .buttonStyle(DoneButtonStyle(compact: true))
+            .keyboardShortcut("e", modifiers: .command)
+            .help(editing ? "Terminer (⌘E)" : "Modifier le texte (⌘E)")
+            Button {
+                confirmDelete = true
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
+            .help("Supprimer la note")
+            .accessibilityLabel("Supprimer la note")
+        }
+    }
+
+    // MARK: Tâches
+
+    /// Les tâches de la note : on les coche ici, un clic ouvre leur fiche.
+    private func tasksCard(_ note: Binding<Note>) -> some View {
+        let ids = note.wrappedValue.taskIDs
+        let open = ids.filter { model.store[$0]?.isOpen == true }.count
+        return GroupCard(title: "À faire", detail: open == 0 ? "Tout est fait" : plural(open, "tâche"), hasRows: true) {
+            VStack(spacing: 0) {
+                ForEach(ids, id: \.self) { id in
+                    NoteTaskRow(task: model.store[id], open: { openedTask = TaskRef(id: id) }) {
+                        note.wrappedValue.taskIDs.removeAll { $0 == id }
+                    }
+                }
+            }
+        }
+    }
+
+    private func attach(_ task: TodoTask) {
+        guard draft?.taskIDs.contains(task.id) == false else { return }
+        draft?.taskIDs.append(task.id)
+    }
+
+    // MARK: Détails
 
     private func details(_ note: Binding<Note>) -> some View {
         let current = note.wrappedValue
@@ -510,54 +526,37 @@ struct NoteDetailView: View {
                 }
             }
             Hairline().padding(.horizontal, DoneSpace.s16)
-            DetailRow("Tâches") {
-                HStack(spacing: DoneSpace.s6) {
-                    ForEach(current.taskIDs, id: \.self) { id in
-                        taskToken(id, note: note)
-                    }
-                    Button("Rattacher…") { pickingTask = true }
-                        .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
-                }
+            DetailRow("Tâche existante") {
+                Button("Rattacher…") { pickingTask = true }
+                    .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
             }
         }
-        .doneCard(radius: DoneRadius.md)
-    }
-
-    private func taskToken(_ id: String, note: Binding<Note>) -> some View {
-        let task = model.store[id]
-        return HStack(spacing: DoneSpace.s4) {
-            Text(task?.title ?? "Tâche supprimée")
-                .lineLimit(1)
-                .strikethrough(task?.isOpen == false)
-            Button {
-                note.wrappedValue.taskIDs.removeAll { $0 == id }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 8, weight: .bold))
-                    .frame(width: 12, height: 12)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Détacher la tâche")
-        }
-        .font(.sans(12, .medium))
-        .foregroundStyle(DoneColor.stateActiveText)
-        .padding(.leading, 7)
-        .padding(.trailing, 5)
-        .frame(maxWidth: 180)
-        .frame(height: 22)
-        .background(DoneColor.stateActiveTint, in: RoundedRectangle(cornerRadius: DoneRadius.chip, style: .continuous))
-        .fixedSize(horizontal: true, vertical: false)
+        .doneCard()
     }
 
     // MARK: Contenu
 
     private func bodySection(_ note: Binding<Note>) -> some View {
         VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            HStack(spacing: DoneSpace.s8) {
-                Eyebrow(text: "Contenu")
-                Spacer()
-                if editing {
+            if editing {
+                TextEditor(text: note.body)
+                    .doneText(.noteBody)
+                    .foregroundStyle(DoneColor.textPrimary)
+                    .scrollContentBackground(.hidden)
+                    .focused($bodyFocused)
+                    .padding(DoneSpace.s8)
+                    .frame(minHeight: 320)
+                    .background(DoneColor.bgCanvas, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
+                            .strokeBorder(bodyFocused ? DoneColor.focusRing : DoneColor.borderControl, lineWidth: bodyFocused ? 3 : 1)
+                    )
+                HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s16) {
+                    Text("Markdown : # titre, - liste, - [ ] case, **gras**, *italique*, [[Titre]] pour lier une note.")
+                        .doneText(.caption)
+                        .foregroundStyle(DoneColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                     Menu {
                         ForEach(book.notes.filter { $0.id != note.wrappedValue.id }.prefix(40)) { other in
                             Button(other.title) { note.wrappedValue.body += (note.wrappedValue.body.isEmpty ? "" : " ") + "[[\(other.title)]]" }
@@ -570,35 +569,13 @@ struct NoteDetailView: View {
                     .fixedSize()
                     .help("Ajoute [[Titre]] à la fin du texte")
                 }
-                Button(editing ? "Terminer" : "Modifier") {
-                    editing.toggle()
-                    if editing { bodyFocused = true } else { saveNow() }
-                }
-                .buttonStyle(DoneButtonStyle(compact: true))
-                .keyboardShortcut("e", modifiers: .command)
-                .help("⌘E")
-            }
-            .padding(.leading, DoneSpace.s2)
-            if editing {
-                TextEditor(text: note.body)
-                    .font(.done(.body))
-                    .foregroundStyle(DoneColor.textPrimary)
-                    .scrollContentBackground(.hidden)
-                    .focused($bodyFocused)
-                    .padding(DoneSpace.s8)
-                    .frame(minHeight: 320)
-                    .background(DoneColor.surfaceDefault, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous).strokeBorder(DoneColor.focusRing, lineWidth: 2))
-                Text("Markdown : # titre, - liste, - [ ] case, **gras**, *italique*, [[Titre]] pour lier une note.")
-                    .doneText(.caption)
-                    .foregroundStyle(DoneColor.textSecondary)
             } else if note.wrappedValue.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button {
                     editing = true
                     bodyFocused = true
                 } label: {
                     Text("Note vide. Clique pour écrire.")
-                        .doneText(.body)
+                        .doneText(.noteBody)
                         .foregroundStyle(DoneColor.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 80, alignment: .topLeading)
                         .padding(DoneSpace.s12)
@@ -631,34 +608,29 @@ struct NoteDetailView: View {
     private func links(_ note: Note) -> some View {
         let outgoing = NoteLinks.titles(in: note.body)
         let backlinks = book.backlinks(to: note)
-        if !outgoing.isEmpty || !backlinks.isEmpty {
-            VStack(alignment: .leading, spacing: DoneSpace.s16) {
-                if !outgoing.isEmpty {
-                    VStack(alignment: .leading, spacing: DoneSpace.s4) {
-                        Eyebrow(text: "Liens")
-                            .padding(.leading, DoneSpace.s2)
-                        ForEach(outgoing, id: \.self) { title in
-                            if let target = book.resolve(title) {
-                                NoteRow(note: target) { open(target.id) }
-                            } else {
-                                Button {
-                                    openLink(title)
-                                } label: {
-                                    Label("Créer « \(title) »", systemImage: "plus")
-                                        .font(.done(.body))
-                                }
-                                .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
+        if !outgoing.isEmpty {
+            GroupCard(title: "Liens", hasRows: true) {
+                VStack(alignment: .leading, spacing: DoneSpace.s2) {
+                    ForEach(outgoing, id: \.self) { title in
+                        if let target = book.resolve(title) {
+                            NoteRow(note: target) { open(target.id) }
+                        } else {
+                            Button {
+                                openLink(title)
+                            } label: {
+                                Label("Créer « \(title) »", systemImage: "plus")
                             }
+                            .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
                         }
                     }
                 }
-                if !backlinks.isEmpty {
-                    VStack(alignment: .leading, spacing: DoneSpace.s4) {
-                        Eyebrow(text: "Citée dans")
-                            .padding(.leading, DoneSpace.s2)
-                        ForEach(backlinks) { other in
-                            NoteRow(note: other) { open(other.id) }
-                        }
+            }
+        }
+        if !backlinks.isEmpty {
+            GroupCard(title: "Liée depuis", detail: plural(backlinks.count, "note"), hasRows: true) {
+                VStack(spacing: DoneSpace.s2) {
+                    ForEach(backlinks) { other in
+                        NoteRow(note: other) { open(other.id) }
                     }
                 }
             }
@@ -711,6 +683,50 @@ struct NoteDetailView: View {
         var copy = a
         copy.updatedAt = b.updatedAt
         return copy == b
+    }
+}
+
+/// Une tâche rattachée à une note : on la coche, un clic ouvre sa fiche, la croix la détache. Faite, elle
+/// reste, barrée ; un clic sur sa case la rouvre.
+private struct NoteTaskRow: View {
+    @Environment(AppModel.self) private var model
+    /// `nil` si la tâche a été supprimée.
+    let task: TodoTask?
+    let open: () -> Void
+    let detach: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        let state = RowState(hovered: hovered)
+        HStack(spacing: DoneSpace.s12) {
+            if let task {
+                let isDone = !task.isOpen || model.finishing.contains(task.id)
+                TaskCheckbox(isDone: isDone, bursts: true, title: task.title) {
+                    if task.isOpen { model.toggleSoon(task) } else { model.reopen(task) }
+                }
+                TaskRowContent(task: task, isFinishing: isDone)
+            } else {
+                Text("Tâche supprimée")
+                    .doneText(.body)
+                    .foregroundStyle(state.secondary)
+                Spacer(minLength: 0)
+            }
+            Button(action: detach) {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
+            .opacity(hovered || task == nil ? 1 : 0)
+            .help("Détacher de la note, sans supprimer la tâche")
+            .accessibilityLabel("Détacher de la note")
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, DoneSpace.s4)
+        .padding(.vertical, DoneSpace.s4)
+        .frame(minHeight: 46)
+        .doneRow(state)
+        .contentShape(Rectangle())
+        .onTapGesture { if task != nil { open() } }
+        .onHover { hovered = $0 }
     }
 }
 
@@ -786,7 +802,7 @@ struct ProjectNotesCard: View {
             }
         } content: {
             if let page, !page.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                MarkdownView(text: Self.excerpt(page.body))
+                MarkdownView(text: Self.excerpt(page.body), style: .body)
                     .frame(maxHeight: 120, alignment: .top)
                     .clipped()
                     .padding(.horizontal, DoneSpace.s8)
@@ -852,7 +868,7 @@ struct TaskNotesList: View {
                     }
                 }
                 .padding(DoneSpace.s6)
-                .doneCard(radius: DoneRadius.md)
+                .doneCard()
             }
             .sheet(item: $opened) { ref in
                 NoteSheet(noteID: ref.id)

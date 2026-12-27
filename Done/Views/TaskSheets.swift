@@ -678,16 +678,16 @@ struct CaptureForm: View {
 struct CaptureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: TaskDraft
-    private let onAdded: () -> Void
+    private let onAdded: (TodoTask) -> Void
 
-    init(draft: TaskDraft = TaskDraft(), onAdded: @escaping () -> Void = {}) {
+    init(draft: TaskDraft = TaskDraft(), onAdded: @escaping (TodoTask) -> Void = { _ in }) {
         _draft = State(initialValue: draft)
         self.onAdded = onAdded
     }
 
     var body: some View {
-        CaptureForm(draft: $draft, onCancel: { dismiss() }, onAdded: { _ in
-            onAdded()
+        CaptureForm(draft: $draft, onCancel: { dismiss() }, onAdded: { task in
+            onAdded(task)
             dismiss()
         })
         .padding(DoneSpace.s24)

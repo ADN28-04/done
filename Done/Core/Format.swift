@@ -54,6 +54,16 @@ enum Format {
     private static let dayNumber = french("d")
     private static let weekdayDayMonth = french("EEEE d MMMM")
 
+    private static let monthName = french("LLLL")
+    private static let monthYear = french("LLLL yyyy")
+
+    /// « Novembre », ou « Novembre 2025 » pour une autre année que celle de `now`.
+    static func monthTitle(_ date: Date, now: Date) -> String {
+        let sameYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
+        let month = (sameYear ? monthName : monthYear).string(from: date)
+        return month.prefix(1).uppercased() + month.dropFirst()
+    }
+
     /// « jeudi 6 novembre ».
     static func longDay(_ date: Date) -> String { weekdayDayMonth.string(from: date) }
 
@@ -115,12 +125,6 @@ enum Format {
     /// « 8 oct. » pour les axes des graphiques.
     static func shortDate(_ date: Date) -> String {
         dayShortMonth.string(from: date)
-    }
-
-    /// Initiale du jour, semaine commençant le lundi : L M M J V S D.
-    static func weekdayInitial(_ date: Date) -> String {
-        let letters = ["D", "L", "M", "M", "J", "V", "S"]
-        return letters[Calendar(identifier: .gregorian).component(.weekday, from: date) - 1]
     }
 
     /// Numéro de semaine ISO : « S43 ».

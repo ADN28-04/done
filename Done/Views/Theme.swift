@@ -135,8 +135,6 @@ enum DoneRadius {
     /// Capsule : boutons, puces, sélecteur, recherche, saisie. Un rayon plus grand que la demi-hauteur
     /// donne une capsule.
     static let pill: CGFloat = 999
-    /// Puces sur fond : en capsule.
-    static let chip: CGFloat = pill
 }
 
 // MARK: Mouvement
@@ -1033,25 +1031,6 @@ struct TagChip: View {
         .doneText(.caption)
         .foregroundStyle(rowState.secondary)
         .fixedSize()
-    }
-}
-
-/// Le type d'une note sur sa carte, en pilule à contour : texte et contour de la même couleur, fond
-/// transparent ; 22 de haut, marge 10, 12 Semibold. Part à l'étape 7, avec les cartes de note.
-struct TagPill: View {
-    let title: String
-    /// Couleur du texte et du contour. Pas de couleur par type de note.
-    var color: Color = DoneColor.textSecondary
-
-    var body: some View {
-        Text(title)
-            .font(.sans(12, .semibold))
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .padding(.horizontal, 10)
-            .frame(height: 22)
-            .overlay(Capsule(style: .continuous).strokeBorder(color, lineWidth: 1))
-            .fixedSize()
     }
 }
 

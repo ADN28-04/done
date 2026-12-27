@@ -65,9 +65,6 @@ struct BreakdownSheet: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { offset, step in
-                        if offset > 0 {
-                            Hairline().padding(.horizontal, DoneSpace.s12)
-                        }
                         HStack(spacing: DoneSpace.s12) {
                             NumberTile(position: offset + 1)
                             TextField(offset == 0 ? "Ex. : lister les fiches à mettre à jour" : "Étape suivante", text: text(of: step.id))
@@ -79,12 +76,8 @@ struct BreakdownSheet: View {
                                 removeStep(step.id)
                             } label: {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(DoneColor.textSecondary)
-                                    .frame(width: 20, height: 20)
-                                    .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
                             .help("Retirer cette étape")
                             .opacity(steps.count > 1 ? 1 : 0)
                             .disabled(steps.count <= 1)
@@ -93,11 +86,11 @@ struct BreakdownSheet: View {
                         .frame(height: Self.rowHeight)
                     }
                 }
-                .padding(4)
+                .padding(DoneSpace.s4)
             }
             .scrollIndicators(.never)
             // Six lignes visibles, la liste défile au-delà.
-            .frame(height: min(CGFloat(steps.count), 6) * (Self.rowHeight + 1) + 8)
+            .frame(height: min(CGFloat(steps.count), 6) * Self.rowHeight + 8)
             .doneCard()
             Button {
                 insertStep(after: steps.last?.id)
@@ -165,80 +158,39 @@ struct ReviewSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Eyebrow(text: "Bilan du soir")
             Text("Ta journée")
-                .doneText(.displayL)
+                .doneText(.displayM)
                 .padding(.top, DoneSpace.s8)
-
-            HStack(spacing: DoneSpace.s8) {
-                StatTile(title: "Temps de focus", value: Format.minutes(summary.focusMinutes))
-                StatTile(title: "Sessions", value: "\(summary.sessions)")
-                StatTile(title: "Tâches cochées", value: "\(summary.checked)")
-                StatTile(title: "Interruptions", value: "\(summary.interruptions)")
-            }
+            MetricStrip(metrics: [
+                .init("Temps de focus", summary.focusMinutes > 0 ? Format.minutes(summary.focusMinutes) : "0 min"),
+                .init("Sessions", "\(summary.sessions)"),
+                .init("Tâches faites", "\(summary.checked)"),
+                .init("Interruptions", "\(summary.interruptions)"),
+            ])
             .padding(.top, DoneSpace.s16)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: DoneSpace.s20) {
-                    if !checked.isEmpty {
-                        VStack(alignment: .leading, spacing: DoneSpace.s8) {
-                            Eyebrow(text: "Terminé aujourd'hui")
-                                .padding(.leading, DoneSpace.s2)
-                            VStack(alignment: .leading, spacing: DoneSpace.s8) {
-                                ForEach(checked, id: \.self) { title in
-                                    HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundStyle(DoneColor.stateActiveText)
-                                        Text(title)
-                                            .doneText(.body)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, DoneSpace.s16)
-                            .padding(.vertical, DoneSpace.s12)
-                            .doneCard()
-                        }
+                VStack(alignment: .leading, spacing: DoneSpace.s16) {
+                    if model.planIDs.isEmpty {
+                        NoticeBox(text: "Pas de plan aujourd'hui : rien à reporter.")
+                    } else if unfinished.isEmpty {
+                        NoticeBox(text: "Tout le plan du jour est terminé.", tone: .success)
+                    } else {
+                        unfinishedCard(unfinished)
                     }
-
-                    VStack(alignment: .leading, spacing: DoneSpace.s8) {
-                        Eyebrow(text: "Pas terminé")
-                            .padding(.leading, DoneSpace.s2)
-                        if unfinished.isEmpty {
-                            Text("Tout le plan du jour est terminé.")
-                                .doneText(.body)
-                                .foregroundStyle(DoneColor.stateActiveText)
-                                .padding(.leading, DoneSpace.s2)
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(unfinished.enumerated()), id: \.element.id) { offset, task in
-                                    if offset > 0 {
-                                        Hairline().padding(.horizontal, DoneSpace.s12)
-                                    }
-                                    unfinishedRow(task)
-                                }
-                            }
-                            .padding(6)
-                            .doneCard()
-                            Text("« Demain » remet la tâche dans le plan de demain matin. « Plus tard » la laisse dans ta liste, hors du plan.")
-                                .doneText(.caption)
-                                .foregroundStyle(DoneColor.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.leading, DoneSpace.s2)
-                        }
+                    if !checked.isEmpty {
+                        checkedCard(checked)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, DoneSpace.s20)
-                .padding(.bottom, DoneSpace.s2)
+                .padding(.vertical, DoneSpace.s16)
             }
             .scrollIndicators(.never)
 
             HStack(spacing: DoneSpace.s8) {
-                Button("Annuler") { dismiss() }
-                    .buttonStyle(DoneButtonStyle(kind: .plain))
-                    .keyboardShortcut(.cancelAction)
                 Spacer()
+                Button("Annuler") { dismiss() }
+                    .buttonStyle(DoneButtonStyle())
+                    .keyboardShortcut(.cancelAction)
                 Button("Terminer la journée") {
                     model.completeReview(Review.carryOver(decisions, plan: unfinished.map(\.id), on: .now))
                     dismiss()
@@ -246,7 +198,6 @@ struct ReviewSheet: View {
                 .buttonStyle(DoneButtonStyle(kind: .primary))
                 .keyboardShortcut(.defaultAction)
             }
-            .padding(.top, DoneSpace.s20)
         }
         .padding(DoneSpace.s24)
         .frame(width: 660, height: 620)
@@ -254,6 +205,39 @@ struct ReviewSheet: View {
         .sheet(item: $breakdownTask) { task in
             BreakdownSheet(task: task, onAdded: { _ in decisions[task.id] = .tomorrow })
                 .environment(model)
+        }
+    }
+
+    /// Ce qui reste du plan : chaque tâche va à demain ou à plus tard.
+    private func unfinishedCard(_ tasks: [TodoTask]) -> some View {
+        GroupCard(title: "Pas terminé", detail: plural(tasks.count, "tâche"), hasRows: true) {
+            VStack(alignment: .leading, spacing: DoneSpace.s4) {
+                ForEach(tasks) { unfinishedRow($0) }
+                Text("« Demain » remet la tâche dans le plan de demain matin. « Plus tard » la laisse dans ta liste, hors du plan.")
+                    .doneText(.caption)
+                    .foregroundStyle(DoneColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DoneSpace.s8)
+                    .padding(.vertical, DoneSpace.s4)
+            }
+        }
+    }
+
+    private func checkedCard(_ titles: [String]) -> some View {
+        GroupCard(title: "Terminé aujourd'hui", detail: plural(titles.count, "tâche")) {
+            VStack(alignment: .leading, spacing: DoneSpace.s8) {
+                ForEach(titles, id: \.self) { title in
+                    HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(DoneColor.stateActiveText)
+                        Text(title)
+                            .doneText(.body)
+                            .foregroundStyle(DoneColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
         }
     }
 
@@ -273,8 +257,9 @@ struct ReviewSheet: View {
                 options: Review.Decision.allCases.map { (value: $0, title: $0.label) }
             )
         }
-        .padding(.horizontal, DoneSpace.s12)
-        .padding(.vertical, DoneSpace.s8)
+        .padding(.horizontal, DoneSpace.s8)
+        .padding(.vertical, DoneSpace.s4)
+        .frame(minHeight: 46)
     }
 
     private func uniqueTitles(_ sessions: [FocusSession]) -> [String] {

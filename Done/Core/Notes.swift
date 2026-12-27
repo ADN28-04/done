@@ -105,6 +105,41 @@ struct Note: Identifiable, Equatable {
     }
 }
 
+// MARK: Liste
+
+/// Des notes modifiées à la même période, dans la liste de l'écran Notes.
+struct NoteGroup: Identifiable, Equatable {
+    let title: String
+    let notes: [Note]
+    var id: String { title }
+}
+
+enum NoteGroups {
+    /// Les notes par date de modification, les plus récentes d'abord : « Aujourd'hui », « Hier »,
+    /// « 7 derniers jours », puis par mois, avec l'année quand ce n'est pas celle-ci.
+    static func byDate(_ notes: [Note], now: Date = .now) -> [NoteGroup] {
+        var titles: [String] = []
+        var groups: [String: [Note]] = [:]
+        for note in notes.sorted(by: { $0.updatedAt > $1.updatedAt }) {
+            let title = title(for: note.updatedAt, now: now)
+            if groups[title] == nil { titles.append(title) }
+            groups[title, default: []].append(note)
+        }
+        return titles.map { NoteGroup(title: $0, notes: groups[$0] ?? []) }
+    }
+
+    private static func title(for date: Date, now: Date) -> String {
+        let calendar = Calendar.current
+        let age = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        switch age {
+        case ...0: return "Aujourd'hui"
+        case 1: return "Hier"
+        case 2...7: return "7 derniers jours"
+        default: return Format.monthTitle(date, now: now)
+        }
+    }
+}
+
 // MARK: Format du fichier
 
 /// Un fichier de note : un en-tête entre deux lignes « --- » (une clé par ligne), puis le corps
