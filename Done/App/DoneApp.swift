@@ -8,7 +8,6 @@ struct DoneApp: App {
     @State private var engine: FocusEngine
 
     init() {
-        FontLoader.registerBundledFonts()
         let container: ModelContainer
         do {
             container = try ModelContainer(for: DayPlan.self, FocusSession.self, Interruption.self, BacklogSnapshot.self)

@@ -34,7 +34,6 @@ Ces deux fichiers restent hors de `Done/` : dans le dossier synchronisé, Xcode 
 | UserNotifications | Notifications et leurs boutons | `Notifier` |
 | EventKit | Lire et vider la liste de capture de Rappels | `RemindersBridge` |
 | Carbon (HIToolbox) | Raccourci global de la saisie flottante (`RegisterEventHotKey`) | `GlobalHotKey` |
-| CoreText | Charger les polices embarquées | `FontLoader` |
 | Dispatch | Surveiller le dossier des données | `FolderWatcher` |
 | UniformTypeIdentifiers | Types de fichiers de l'export | `ExportViews`, `SettingsView` |
 | Glibc | Seulement sous Linux, pour `flock` quand ces fichiers y sont compilés | `TaskStorage`, `ConnectorFiles` (import conditionnel) |
@@ -66,11 +65,7 @@ Rien de tout cela n'est obligatoire : Done fonctionne sans, avec moins de confor
 
 ## Polices
 
-L'interface est en SF Pro, la police du système : rien à installer. Une seule police reste embarquée dans `Done/Fonts`, chargée au lancement par `FontLoader`, avec sa licence SIL Open Font License dans `docs/fonts/`. Elle partira avec le minuteur actuel (`docs/design-system.md`, « Passage à la v8 »).
-
-| Fichier | Usage |
-|---|---|
-| `Oswald-SemiBold.ttf` | Chiffres du minuteur de session seulement (`Font.timer`) |
+L'interface est en SF Pro, la police du système : rien à installer, rien d'embarqué dans l'app.
 
 `Assets.xcassets` contient l'icône de l'app (`AppIcon`), la couleur d'accent (`AccentColor`) et le glyphe de la barre de menus (`DoneGlyph`).
 

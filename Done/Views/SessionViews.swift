@@ -28,106 +28,138 @@ struct ReasonMenu: View {
     }
 }
 
-/// Fin du minuteur, ou action cochée en avance : carte de fin de pomodoro du design system (PomodoroDone),
-/// posée au centre de Ma journée, qui reste visible dessous. Elle monte de 12 en arrivant ; l'anneau se referme, la coche se trace,
-/// l'éclat part, puis la pastille de la série du jour rebondit. Rien ne se rejoue.
+/// Fin de pomodoro, ou étape cochée en avance (composant PomodoroDone du design system) : une carte de verre
+/// de 300, au centre de Ma journée, qui reste visible dessous. L'anneau de la page vient de se fermer ; la
+/// carte monte de 40 en rebond, la coche se trace et l'éclat part. Rien ne se rejoue.
+///
+/// La pause est l'action principale (Entrée), parce qu'elle ne coche rien ; ⌘ Entrée coche la tâche, comme
+/// pendant la session. Sur le verre, tout le texte est en textPrimary.
 struct OutcomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(FocusEngine.self) private var engine
     @Query(sort: \FocusSession.startedAt) private var sessions: [FocusSession]
-    /// On écrit dans la barre de saisie : Entrée est à elle, et ne coche pas la tâche.
+    /// On écrit dans la barre de saisie : Entrée est à elle, et ne lance pas la pause.
     let isCapturing: Bool
     let onBlocked: () -> Void
     @FocusState private var noteFocused: Bool
 
     var body: some View {
         if let current = engine.current {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 0) {
+                ClosedRing()
                 if let checked = engine.checkedAction, let followUp = engine.followUp {
                     checkedContent(checked, followUp: followUp)
                 } else {
                     sessionEnded(current)
                 }
             }
-            .padding(DoneSpace.s24)
-            .frame(width: 520)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(DoneColor.textPrimary)
+            .padding(.horizontal, 18)
+            .padding(.top, 26)
+            .padding(.bottom, 18)
+            .frame(width: 300)
             .doneRaised()
-            .doneArrive(rise: 8)
+            .doneArrive(rise: 40, scale: 0.9, animation: DoneMotion.settle)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    /// Anneau qui se referme et titre de la carte ; pour un pomodoro terminé, la série du jour.
-    private func header(_ title: String, subtitle: String, pomodoros: Int? = nil) -> some View {
-        HStack(spacing: DoneSpace.s20) {
-            ClosingRing()
-            VStack(alignment: .leading, spacing: DoneSpace.s2) {
-                Text(title)
-                    .doneText(.displayM)
-                    .foregroundStyle(DoneColor.textPrimary)
-                Text(subtitle)
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let pomodoros, pomodoros > 0 {
-                    PomodoroSeries(count: pomodoros)
-                        .padding(.top, DoneSpace.s8)
-                }
-            }
-        }
+    /// Le titre, la durée et la tâche.
+    @ViewBuilder
+    private func heading(_ title: String, _ detail: String) -> some View {
+        Text(title)
+            .doneText(.displayM)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 14)
+        Text(detail)
+            .doneText(.body)
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, DoneSpace.s4)
     }
 
-    /// Minuteurs menés au bout aujourd'hui, celui qui vient de finir compris.
-    private var pomodorosToday: Int {
-        Stats.pomodoros(sessions.map(\.fact), on: .now)
+    /// Entrée, sauf quand on écrit dans la note de reprise ou la barre de saisie.
+    private var mainShortcut: KeyboardShortcut? {
+        noteFocused || isCapturing ? nil : .defaultAction
+    }
+
+    // MARK: Pomodoro terminé
+
+    @ViewBuilder
+    private func sessionEnded(_ current: FocusEngine.Current) -> some View {
+        let pomodoros = Stats.pomodoros(sessions.map(\.fact), on: .now)
+        heading("Pomodoro terminé", "\(Format.minutes(engine.stepElapsed / 60)) sur « \(current.action.title) »")
+        if pomodoros > 0 {
+            Text("\(Format.ordinal(pomodoros)) pomodoro aujourd'hui")
+                .font(.sans(12, .semibold))
+                .foregroundStyle(DoneColor.accentText)
+                .padding(.top, DoneSpace.s6)
+        }
+        ResumeNoteField(taskID: current.action.id, placeholder: "Pas fini ? Où tu en es", focused: $noteFocused)
+            .padding(.top, 18)
+        VStack(spacing: DoneSpace.s8) {
+            Button("Faire une pause de \(engine.breakMinutesAfterSession) min") { engine.takeBreakAfterSession() }
+                .buttonStyle(DoneButtonStyle(kind: .primary, fullWidth: true))
+                .keyboardShortcut(mainShortcut)
+            Button("Cocher la tâche") { engine.markDone() }
+                .buttonStyle(DoneButtonStyle(fullWidth: true))
+                .keyboardShortcut(isCapturing ? nil : KeyboardShortcut(.return, modifiers: .command))
+                .help("Cocher la tâche (⌘↩)")
+            HStack(spacing: DoneSpace.s8) {
+                if engine.canExtend {
+                    Button("+ \(Rules.extensionStepMinutes) min") { engine.extend() }
+                        .buttonStyle(DoneButtonStyle(fullWidth: true, compact: true))
+                        .help("\(Rules.maxExtensionMinutes) minutes de plus au maximum par session")
+                }
+                Button("Bloqué…", action: onBlocked)
+                    .buttonStyle(DoneButtonStyle(fullWidth: true, compact: true))
+                    .help("Laisser cette étape ouverte, marquée bloquée, et passer à la suite")
+                Button("Arrêter là") { engine.stop(as: .partial) }
+                    .buttonStyle(DoneButtonStyle(fullWidth: true, compact: true))
+                    .help("Revenir à Ma journée sans pause ; la tâche reste ouverte")
+            }
+        }
+        .padding(.top, DoneSpace.s12)
+        if !engine.canExtend {
+            footnote("Déjà \(Rules.maxExtensionMinutes) min de plus : une pause avant de continuer.")
+        }
     }
 
     // MARK: Étape cochée avant la fin
 
     @ViewBuilder
     private func checkedContent(_ checked: TodoTask, followUp: Planner.FollowUp) -> some View {
-        header(title(for: followUp), subtitle: "« \(checked.title) » est cochée.")
+        heading(title(for: followUp), "« \(checked.title) » est cochée.")
         if let next = nextLine(for: followUp) {
-            VStack(alignment: .leading, spacing: DoneSpace.s6) {
-                Eyebrow(text: "Ensuite")
-                Text(next.title)
-                    .doneText(.title)
-                    .foregroundStyle(DoneColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let steps = next.stepsAfter {
-                    StepsBadge(stepsAfter: steps)
-                }
-            }
-            .padding(DoneSpace.s16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DoneColor.bgSunken, in: RoundedRectangle(cornerRadius: DoneRadius.md, style: .continuous))
-            .padding(.top, DoneSpace.s20)
+            Text(next)
+                .font(.sans(13, .medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, DoneSpace.s12)
         }
-        HStack(spacing: DoneSpace.s8) {
+        VStack(spacing: DoneSpace.s8) {
             switch followUp {
             case .step:
-                Button("Enchaîner · \(Format.clock(engine.remaining)) restantes") { engine.chainToNext() }
-                    .buttonStyle(DoneButtonStyle(kind: .primary))
-                    .keyboardShortcut(isCapturing ? nil : .defaultAction)
-            case .closeRoot(let root):
-                Button("Cocher « \(root.title) »") { engine.closeRoot() }
-                    .buttonStyle(DoneButtonStyle(kind: .primary))
-                    .keyboardShortcut(isCapturing ? nil : .defaultAction)
+                Button("Enchaîner, \(Format.clock(engine.remaining)) restantes") { engine.chainToNext() }
+                    .buttonStyle(DoneButtonStyle(kind: .primary, fullWidth: true))
+                    .keyboardShortcut(mainShortcut)
+            case .closeRoot:
+                Button("Cocher la tâche") { engine.closeRoot() }
+                    .buttonStyle(DoneButtonStyle(kind: .primary, fullWidth: true))
+                    .keyboardShortcut(mainShortcut)
             case .switchTask:
                 EmptyView()
             }
-            Button("Pause d'abord") { engine.takeBreakAfterSession() }
-                .buttonStyle(DoneButtonStyle())
-            Button("Arrêter là") { engine.stop(as: .done) }
-                .buttonStyle(DoneButtonStyle(kind: .plain))
+            HStack(spacing: DoneSpace.s8) {
+                Button("Pause d'abord") { engine.takeBreakAfterSession() }
+                    .buttonStyle(DoneButtonStyle(fullWidth: true, compact: true))
+                Button("Arrêter là") { engine.stop(as: .done) }
+                    .buttonStyle(DoneButtonStyle(fullWidth: true, compact: true))
+            }
         }
-        .padding(.top, DoneSpace.s20)
+        .padding(.top, 18)
         if case .closeRoot = followUp {
-            Text("Ensuite, \(engine.breakMinutesAfterSession) min de pause avant la tâche suivante.")
-                .doneText(.caption)
-                .foregroundStyle(DoneColor.textSecondary)
-                .padding(.top, DoneSpace.s12)
+            footnote("Puis \(engine.breakMinutesAfterSession) min de pause avant la tâche suivante.")
         }
     }
 
@@ -136,154 +168,59 @@ struct OutcomeView: View {
         return "Étape terminée"
     }
 
-    private func nextLine(for followUp: Planner.FollowUp) -> (title: String, stepsAfter: Int?)? {
-        guard case .step(let next) = followUp else { return nil }
-        return (next.title, Planner.stepsAfter(next, in: model.index))
+    /// « Ensuite : « Relire la page », puis encore 2 étapes. »
+    private func nextLine(for followUp: Planner.FollowUp) -> String? {
+        switch followUp {
+        case .step(let next):
+            switch Planner.stepsAfter(next, in: model.index) {
+            case nil: return "Ensuite : « \(next.title) »."
+            case 0?: return "Ensuite, la dernière étape : « \(next.title) »."
+            case let count?: return "Ensuite : « \(next.title) », puis encore \(plural(count, "étape"))."
+            }
+        case .closeRoot(let root):
+            return "Reste à cocher « \(root.title) »."
+        case .switchTask:
+            return nil
+        }
     }
 
-    // MARK: Minuteur fini
-
-    @ViewBuilder
-    private func sessionEnded(_ current: FocusEngine.Current) -> some View {
-        header("Pomodoro terminé", subtitle: "\(Format.minutes(engine.stepElapsed / 60)) sur « \(current.action.title) »", pomodoros: pomodorosToday)
-        ResumeNoteField(taskID: current.action.id, placeholder: "Pas fini ? Note où tu en es pour reprendre plus vite", focused: $noteFocused)
-            .padding(.top, DoneSpace.s20)
-        HStack(spacing: DoneSpace.s8) {
-            Button("Cocher la tâche") { engine.markDone() }
-                .buttonStyle(DoneButtonStyle(kind: .primary))
-                // Entrée dans le champ de note ou la barre de saisie ne coche pas la tâche.
-                .keyboardShortcut(noteFocused || isCapturing ? nil : .defaultAction)
-            if engine.canExtend {
-                Button("Encore \(Rules.extensionStepMinutes) min") { engine.extend() }
-                    .buttonStyle(DoneButtonStyle())
-            }
-            Button("Pause, puis je reprends") { engine.takeBreakAfterSession() }
-                .buttonStyle(DoneButtonStyle())
-        }
-        .padding(.top, DoneSpace.s16)
-        HStack(spacing: DoneSpace.s4) {
-            Button("Bloqué…", action: onBlocked)
-                .buttonStyle(DoneButtonStyle(kind: .plain))
-                .help("Laisser cette étape ouverte, marquée bloquée, et passer à la suite")
-            Button("Arrêter là") { engine.stop(as: .partial) }
-                .buttonStyle(DoneButtonStyle(kind: .plain))
-            Spacer(minLength: 0)
-        }
-        .padding(.top, DoneSpace.s8)
-        if !engine.canExtend {
-            Text("Déjà \(Rules.maxExtensionMinutes) min de plus : une pause avant de continuer.")
-                .doneText(.caption)
-                .foregroundStyle(DoneColor.textSecondary)
-                .padding(.top, DoneSpace.s4)
-        }
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .doneText(.caption)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 10)
     }
 }
 
-/// Anneau de 56 de la carte de fin : 260 ms après l'arrivée de la carte, il se referme (de 85 % à
-/// 100 %, en 520 ms), puis la coche se trace et huit pétales partent. Avec « Réduire les animations »,
-/// il arrive déjà fermé et coché.
-private struct ClosingRing: View {
+/// Anneau de 64 de la carte de fin, déjà fermé : 260 ms après l'arrivée de la carte, la coche se trace, puis
+/// l'éclat part. Avec « Réduire les animations », il arrive déjà coché.
+private struct ClosedRing: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var closed = false
     @State private var ticked = false
     @State private var bursts = 0
 
     var body: some View {
         ZStack {
-            Circle()
-                .stroke(DoneColor.pomodoroTrack, lineWidth: 6)
-            Circle()
-                .trim(from: 0, to: closed ? 1 : 0.85)
-                .stroke(DoneColor.pomodoroFocus, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            ProgressRing(fraction: 1, lineWidth: 4.5)
             CheckMarkShape()
                 .trim(from: 0, to: ticked ? 1 : 0)
-                .stroke(DoneColor.pomodoroFocus, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                .frame(width: 20, height: 20)
+                .stroke(DoneColor.textPrimary, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                .frame(width: 28, height: 28)
         }
-        .frame(width: 48, height: 48)
-        .frame(width: 56, height: 56)
+        .frame(width: 60, height: 60)
+        .frame(width: 64, height: 64)
         .background {
-            SunBurst(count: bursts, distance: 44)
+            SunBurst(count: bursts, distance: 84, scale: 1.6)
         }
         .accessibilityHidden(true)
         .task {
             guard !reduceMotion else {
-                closed = true
                 ticked = true
                 return
             }
             try? await Task.sleep(for: .milliseconds(260))
-            withAnimation(.easeOut(duration: 0.52)) { closed = true }
-            try? await Task.sleep(for: .milliseconds(520))
-            withAnimation(DoneMotion.hover) { ticked = true }
+            withAnimation(DoneMotion.move) { ticked = true }
             bursts += 1
-        }
-    }
-}
-
-/// Série du jour : une pastille braise (accent) par pomodoro fait (8 au plus), une pastille vide pour
-/// le prochain, et la même chose en mots, en accentText. La pastille du pomodoro qui vient de finir
-/// arrive en rebondissant, après l'éclat.
-private struct PomodoroSeries: View {
-    let count: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-
-    var body: some View {
-        let dots = min(count, 8)
-        HStack(spacing: DoneSpace.s6) {
-            ForEach(0..<dots, id: \.self) { index in
-                let isNew = index == dots - 1
-                Circle()
-                    .fill(DoneColor.accent)
-                    .frame(width: 10, height: 10)
-                    .scaleEffect(isNew && !shown ? 0.6 : 1)
-                    .opacity(isNew && !shown ? 0 : 1)
-            }
-            if count < 8 {
-                Circle()
-                    .strokeBorder(DoneColor.borderDefault, lineWidth: 1.5)
-                    .frame(width: 10, height: 10)
-            }
-            Text("\(Format.ordinal(count)) pomodoro aujourd'hui")
-                .font(.sans(12, .semibold))
-                .foregroundStyle(DoneColor.accentText)
-                .padding(.leading, DoneSpace.s4)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(count) pomodoro\(count > 1 ? "s" : "") aujourd'hui")
-        .task {
-            guard !reduceMotion else {
-                shown = true
-                return
-            }
-            // Après l'arrivée de la carte, l'anneau, la coche et le départ de l'éclat.
-            try? await Task.sleep(for: .milliseconds(940))
-            withAnimation(DoneMotion.pop) { shown = true }
-        }
-    }
-}
-
-/// Repère dans une tâche découpée : combien d'étapes restent après celle-ci.
-struct StepsBadge: View {
-    let stepsAfter: Int
-
-    var body: some View {
-        Text(text)
-            .font(.sans(12, .medium))
-            .foregroundStyle(DoneColor.stateActiveText)
-            .padding(.horizontal, DoneSpace.s8)
-            .frame(height: 22)
-            .background(DoneColor.stateActiveTint, in: RoundedRectangle(cornerRadius: DoneRadius.chip, style: .continuous))
-            .fixedSize()
-    }
-
-    private var text: String {
-        switch stepsAfter {
-        case 0: "Dernière étape"
-        case 1: "Encore 1 étape après celle-ci"
-        default: "Encore \(stepsAfter) étapes après celle-ci"
         }
     }
 }

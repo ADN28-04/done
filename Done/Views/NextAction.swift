@@ -195,7 +195,7 @@ struct NextAction: View {
                 key: "pause",
                 eyebrow: engine.breakIsMandatory ? "Pause avant la tâche suivante" : "Pause",
                 title: "Lève les yeux de l'écran",
-                line: nextUp.map { "Ensuite : \($0)" }
+                line: model.nextUp(suggestion).map { "Ensuite : \($0)" }
             )
         case .review:
             return Heading(
@@ -214,7 +214,7 @@ struct NextAction: View {
         case .ready(let action, let root):
             return Heading(
                 key: action.id,
-                eyebrow: readyEyebrow(root),
+                eyebrow: model.nextActionLabel(suggestion, blockEnd: blockEnd, now: now),
                 title: action.title,
                 line: model.actionLine(action, root: root, minutes: minutes(for: action))
             )
@@ -259,17 +259,6 @@ struct NextAction: View {
         }
     }
 
-    /// « Prochaine action, à 11:30 » quand la tâche a un bloc de travail aujourd'hui, « bloc jusqu'à 13:00 »
-    /// quand il est en cours, « hors plan » pour une tâche rapide avant une réunion.
-    private func readyEyebrow(_ root: TodoTask) -> String {
-        if let blockEnd { return "Prochaine action, bloc jusqu'à \(Format.time(blockEnd))" }
-        if suggestion.position == 0 { return "Prochaine action, hors plan" }
-        if let start = model.store.plannedStart(of: root.id, on: now, now: now), start > now {
-            return "Prochaine action, à \(Format.time(start))"
-        }
-        return "Prochaine action"
-    }
-
     private func line(of current: FocusEngine.Current) -> String {
         model.actionLine(current.action, root: current.root, minutes: Int((current.planned / 60).rounded()))
     }
@@ -283,13 +272,6 @@ struct NextAction: View {
     private var interruptionDuration: TimeInterval {
         guard let since = engine.interruptedAt else { return 0 }
         return max(0, engine.now.timeIntervalSince(since))
-    }
-
-    /// Ce qui vient après la pause, pour savoir où l'on repart.
-    private var nextUp: String? {
-        guard suggestion.status == .ready, let action = suggestion.action else { return nil }
-        guard let root = suggestion.planTask, root.id != action.id else { return "« \(action.title) »" }
-        return "« \(action.title) », dans « \(root.title) »"
     }
 
     /// Minutes de pause dues avant de lancer cette tâche, s'il y en a.

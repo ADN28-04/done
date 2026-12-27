@@ -64,26 +64,26 @@ final class QuickCapturePanel {
         panel?.orderOut(nil)
     }
 
-    /// La fiche se déplie : la fenêtre prend sa nouvelle taille, en gardant son bord haut.
+    /// La fiche se déplie, ou une étape s'ajoute : la fenêtre prend sa nouvelle taille, en gardant son bord haut.
     private func fitToContent() {
         guard let panel, let content = panel.contentView else { return }
         let top = panel.frame.maxY
         panel.setContentSize(content.fittingSize)
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: top - panel.frame.height))
+        panel.invalidateShadow()
     }
 
     private func makePanel(model: AppModel) -> CapturePanel {
         let panel = CapturePanel(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 480),
-            styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 100),
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            panel.standardWindowButton(button)?.isHidden = true
-        }
+        // La fenêtre est transparente : la vue dessine le fond arrondi, et macOS en déduit l'ombre.
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
         panel.isMovableByWindowBackground = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -99,13 +99,13 @@ final class QuickCapturePanel {
         let root = QuickCaptureView(state: state) { [weak self] in
             self?.close(clearing: true)
         } onResize: { [weak self] in
-            // Après le rendu de la fiche dépliée.
+            // Après le rendu.
             DispatchQueue.main.async { self?.fitToContent() }
         }
             .environment(model)
             .font(.done(.body))
             .foregroundStyle(DoneColor.textPrimary)
-            .tint(DoneColor.stateActive)
+            .tint(DoneColor.actionPrimary)
         panel.contentView = NSHostingView(rootView: root)
         return panel
     }
@@ -139,6 +139,7 @@ private struct QuickCaptureView: View {
     let onResize: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DoneRadius.popover, style: .continuous)
         Group {
             if state.expanded {
                 CaptureForm(draft: $state.draft, focusRequest: state.focusRequest, onCancel: onClose, onAdded: { _ in onClose() })
@@ -148,18 +149,20 @@ private struct QuickCaptureView: View {
                     state.expanded = true
                     state.focusRequest += 1
                 }
-                .padding(DoneSpace.s16)
             }
         }
         .frame(width: 560)
         .fixedSize(horizontal: false, vertical: true)
-        .background(DoneColor.bgCanvas)
-        .onChange(of: state.expanded) { onResize() }
+        // Pas de verre : la fenêtre se pose sur n'importe quelle app, et ce qu'on tape doit rester lisible.
+        .background(DoneColor.bgCanvas, in: shape)
+        .overlay(shape.strokeBorder(DoneColor.borderDefault, lineWidth: 0.5).allowsHitTesting(false))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in onResize() }
     }
 }
 
-/// La saisie en une ligne : une pilule de 48, ce que Done comprend de la fin du titre (« vite » en fait
-/// une express), la liste, et « Détails… » (⌘ Entrée) pour la fiche complète.
+/// La saisie en une ligne. La fenêtre est le champ : pas de cadre dans le cadre. Même anatomie que la barre
+/// de saisie de Ma journée (icône, texte, ce que Done reconnaît en puces, envoi) ; dessous, la liste, et
+/// « Détails… » (⌘ Entrée) pour la fiche complète. « vite » à la fin du titre en fait une express.
 private struct QuickCaptureLine: View {
     @Environment(AppModel.self) private var model
     @Binding var draft: TaskDraft
@@ -169,41 +172,30 @@ private struct QuickCaptureLine: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let entry = QuickEntry.parse(draft.title)
-        VStack(alignment: .leading, spacing: DoneSpace.s8) {
+        VStack(alignment: .leading, spacing: DoneSpace.s4) {
             HStack(spacing: DoneSpace.s12) {
                 Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(DoneColor.textSecondary)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(DoneColor.textPrimary)
+                    .frame(width: 20)
                 TextField("Ce que tu as à faire… « vite » à la fin pour une express", text: $draft.title)
                     .textFieldStyle(.plain)
-                    .font(.sans(16))
+                    .font(.sans(17))
                     .foregroundStyle(DoneColor.textPrimary)
                     .focused($focused)
                     .onSubmit(add)
-            }
-            .padding(.horizontal, 18)
-            .frame(height: 48)
-            .background(DoneColor.surfaceDefault, in: Capsule(style: .continuous))
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(focused ? DoneColor.focusRing : DoneColor.borderSubtle, lineWidth: focused ? 2 : 1)
-            )
-            QuickEntryHint(entry: entry)
-                .padding(.leading, 18)
-                .animation(DoneMotion.hover, value: entry.pieces)
-            HStack(spacing: DoneSpace.s8) {
-                Menu {
-                    Button("Inbox") { draft.projectID = nil }
-                    ForEach(model.projects) { project in
-                        Button(model.projectName(project.id)) { draft.projectID = project.id }
-                    }
-                } label: {
-                    Text("Dans : \(model.projectName(draft.projectID))")
-                        .font(.done(.body))
+                    .accessibilityLabel("Nouvelle tâche")
+                QuickEntryHint(entry: QuickEntry.parse(draft.title), isInline: true)
+                Button(action: add) {
+                    Image(systemName: "arrow.up")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .buttonStyle(DoneSendButtonStyle())
+                .disabled(!draft.hasTitle)
+                .help("Ajouter et fermer (Entrée)")
+            }
+            .frame(height: 40)
+            HStack(spacing: DoneSpace.s8) {
+                ListMenu(projectID: $draft.projectID)
                 Spacer(minLength: DoneSpace.s8)
                 Button(action: onExpand) {
                     HStack(spacing: DoneSpace.s6) {
@@ -215,8 +207,13 @@ private struct QuickCaptureLine: View {
                 .keyboardShortcut(.return, modifiers: .command)
                 .help("Saisir la priorité, le type, l'échéance, les notes et les étapes")
             }
-            .padding(.leading, 18)
+            // Sous le texte, pas sous l'icône.
+            .padding(.leading, 32)
         }
+        .padding(.leading, DoneSpace.s20)
+        .padding(.trailing, DoneSpace.s12)
+        .padding(.top, DoneSpace.s12)
+        .padding(.bottom, DoneSpace.s8)
         .onAppear { focused = true }
         .onChange(of: focusRequest) { focused = true }
     }

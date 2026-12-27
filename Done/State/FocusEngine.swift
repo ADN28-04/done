@@ -74,13 +74,10 @@ final class FocusEngine {
 
     var breakRemaining: TimeInterval { max(0, (breakEnd ?? now).timeIntervalSince(now)) }
 
-    /// Part écoulée du pomodoro, pour l'anneau qui se remplit depuis midi.
-    var elapsedFraction: Double { current == nil ? 0 : 1 - remainingFraction }
-
-    /// Part restante, pour le petit anneau de la barre de menus.
-    var remainingFraction: Double {
+    /// Part écoulée du pomodoro : les anneaux se remplissent depuis midi.
+    var elapsedFraction: Double {
         guard let planned = current?.planned, planned > 0 else { return 0 }
-        return remaining / planned
+        return 1 - remaining / planned
     }
 
     var breakElapsedFraction: Double {

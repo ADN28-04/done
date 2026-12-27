@@ -195,7 +195,7 @@ func taskRowTransition(reduced: Bool) -> AnyTransition {
 /// priorité, étiquettes. Chaque puce arrive en rebondissant. Rien quand il n'y a rien à lire.
 struct QuickEntryHint: View {
     let entry: QuickEntry
-    /// Dans la barre de saisie de Ma journée : les puces seules, trois au plus.
+    /// Dans une barre de saisie : les puces seules, trois au plus.
     var isInline = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -227,6 +227,27 @@ struct QuickEntryHint: View {
         case .recurrence(let recurrence): FoundChip(symbol: "arrow.clockwise", text: recurrence.label)
         case .express: FoundChip(symbol: "bolt", text: "Express")
         }
+    }
+}
+
+/// Où ranger la tâche saisie : « Dans : Inbox », et le menu des projets. Barre de menus et saisie flottante.
+struct ListMenu: View {
+    @Environment(AppModel.self) private var model
+    @Binding var projectID: String?
+
+    var body: some View {
+        Menu {
+            Button("Inbox") { projectID = nil }
+            ForEach(model.projects) { project in
+                Button(model.projectName(project.id)) { projectID = project.id }
+            }
+        } label: {
+            Text("Dans : \(model.projectName(projectID))")
+                .font(.done(.body))
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Ranger la tâche")
     }
 }
 

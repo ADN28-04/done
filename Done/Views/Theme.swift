@@ -83,10 +83,6 @@ enum DoneColor {
     static let shadowGlassNear = dynamic(0x000000, 0x000000, lightAlpha: 0.06, darkAlpha: 0.20)
     static let shadowControl = dynamic(0x000000, 0x000000, lightAlpha: 0.12, darkAlpha: 0.30)
 
-    // Rôles de la v7 encore cités par des composants à refaire (docs/design-system.md, « Passage à la v8 »).
-    // Ne pas s'en servir ailleurs : chacun part avec le dernier composant qui le cite.
-    static let accentTint = dynamic(0xFFECE4, 0x3A1D14)
-
     static func dynamic(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -196,13 +192,8 @@ enum DoneMotion {
     /// ease-out, dur-base : le fondu léger quand on change d'écran (un fondu, gardé avec « Réduire les animations »).
     static let screen = Animation.easeOut(duration: base)
 
-    // Minuteur de session (`FocusTimer`).
-    /// La barre glisse d'une seconde à l'autre.
+    /// L'anneau du minuteur glisse d'une seconde à l'autre.
     static let tick = Animation.linear(duration: 1)
-    /// Dernière minute : la lueur de la barre va et vient, 1,6 s dans chaque sens.
-    static let timerGlow = Animation.easeInOut(duration: 1.6)
-    /// En pause : les chiffres clignotent lentement, un battement de 2,4 s (1,2 s dans chaque sens).
-    static let timerBlink = Animation.easeInOut(duration: 1.2)
 
     /// L'animation demandée, ou un simple fondu si la personne a choisi de réduire les animations.
     static func motion(_ animation: Animation, reduced: Bool) -> Animation {
@@ -227,6 +218,7 @@ private struct PressEffect: ViewModifier {
 /// Avec « Réduire les animations », le fondu seul.
 private struct ArriveEffect: ViewModifier {
     let rise: CGFloat
+    let scale: CGFloat
     let animation: Animation
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -236,7 +228,7 @@ private struct ArriveEffect: ViewModifier {
         content
             .opacity(shown ? 1 : 0)
             .offset(y: moving ? rise : 0)
-            .scaleEffect(moving ? 0.98 : 1)
+            .scaleEffect(moving ? scale : 1)
             .onAppear {
                 withAnimation(DoneMotion.motion(animation, reduced: reduceMotion)) { shown = true }
             }
@@ -249,9 +241,10 @@ extension View {
         modifier(PressEffect(isPressed: isPressed, scale: scale))
     }
 
-    /// La vue arrive en fondu à son apparition ; avec `rise`, elle monte aussi de cette hauteur.
-    func doneArrive(rise: CGFloat = 0, animation: Animation = DoneMotion.arrive) -> some View {
-        modifier(ArriveEffect(rise: rise, animation: animation))
+    /// La vue arrive en fondu à son apparition ; avec `rise`, elle monte aussi de cette hauteur, en partant
+    /// un peu plus petite (`scale`).
+    func doneArrive(rise: CGFloat = 0, scale: CGFloat = 0.98, animation: Animation = DoneMotion.arrive) -> some View {
+        modifier(ArriveEffect(rise: rise, scale: scale, animation: animation))
     }
 }
 
@@ -283,7 +276,7 @@ struct CheckMarkShape: Shape {
 struct SunBurst: View {
     /// Augmente d'un à chaque réussite.
     let count: Int
-    /// Distance parcourue par les pétales : 24 depuis une case, 44 depuis l'anneau de fin.
+    /// Distance parcourue par les pétales : 24 depuis une case, 84 depuis l'anneau de fin.
     var distance: CGFloat = 24
     /// Taille des pétales : 1 pour une case ou un anneau, moins pour une icône.
     var scale: CGFloat = 1
@@ -426,12 +419,6 @@ extension Font {
     /// La police du système hors échelle : boutons, puces, blocs. Ajouter `.monospacedDigit()` pour un nombre.
     static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight)
-    }
-
-    /// Chiffres du minuteur de session (`FocusTimer`) : Oswald SemiBold, dernière police embarquée. Elle part
-    /// avec ce minuteur, que l'anneau du design system v8 remplace.
-    static func timer(_ size: CGFloat) -> Font {
-        .custom("Oswald-SemiBold", fixedSize: size)
     }
 }
 
@@ -638,6 +625,27 @@ private struct DoneIconButtonBody: View {
         if bare { return isEnabled && active ? DoneColor.surfaceHover : .clear }
         guard isEnabled else { return DoneColor.actionDisabled }
         return active ? DoneColor.surfaceSelected : DoneColor.actionSecondary
+    }
+}
+
+/// Bouton d'envoi d'une saisie : rond, 34 dans une barre de 48, 28 dans le champ de 40 de la barre de menus.
+/// Gris tant que le champ est vide, actionPrimary dès qu'il y a un texte.
+struct DoneSendButtonStyle: ButtonStyle {
+    var side: CGFloat = 34
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: side * 0.44, weight: .semibold))
+            .foregroundStyle(isEnabled ? DoneColor.actionOnPrimary : DoneColor.textPrimary)
+            .frame(width: side, height: side)
+            .background(
+                isEnabled ? (configuration.isPressed ? DoneColor.actionPrimaryPressed : DoneColor.actionPrimary) : DoneColor.actionSecondary,
+                in: Circle()
+            )
+            .contentShape(Circle())
+            .donePress(configuration.isPressed)
+            .animation(DoneMotion.hover, value: isEnabled)
     }
 }
 
@@ -1347,12 +1355,21 @@ struct ProgressRing: View {
     }
 }
 
-/// Minuteur de Ma journée : un anneau de 172 qui se remplit depuis midi avec le temps écoulé, les chiffres
-/// en numericXL et l'état en caption au centre. Prêt, la piste seule ; plan terminé, l'anneau fermé, une
-/// coche à la place des chiffres.
+/// Minuteur : un anneau qui se remplit depuis midi avec le temps écoulé, les chiffres et l'état au centre.
+/// 172 sur Ma journée, 96 dans le panneau de la barre de menus. Prêt, la piste seule ; terminé (pomodoro ou
+/// plan du jour), l'anneau fermé, une coche à la place des chiffres.
 struct TimerRing: View {
     enum Tone {
         case ready, focus, paused, onBreak, finished
+    }
+
+    enum Size {
+        case page, panel
+
+        var side: CGFloat { self == .page ? 172 : 96 }
+        var lineWidth: CGFloat { self == .page ? 6 : 5 }
+        var digits: DoneTextStyle { self == .page ? .numericXL : .numericL }
+        var caption: DoneTextStyle { self == .page ? .caption : .micro }
     }
 
     let tone: Tone
@@ -1364,6 +1381,7 @@ struct TimerRing: View {
     var caption = ""
     /// Augmente quand le plan du jour se boucle : un grand éclat part de l'anneau.
     var bursts = 0
+    var size = Size.page
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1371,29 +1389,30 @@ struct TimerRing: View {
             ProgressRing(
                 fraction: shownFraction,
                 color: color,
+                lineWidth: size.lineWidth,
                 motion: tone == .finished ? DoneMotion.motion(DoneMotion.close, reduced: reduceMotion) : DoneMotion.tick
             )
             .padding(3)
             if tone == .finished {
                 CheckMarkShape()
-                    .stroke(DoneColor.textPrimary, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                    .frame(width: 46, height: 46)
+                    .stroke(DoneColor.textPrimary, style: StrokeStyle(lineWidth: size.side * 0.03, lineCap: .round, lineJoin: .round))
+                    .frame(width: size.side * 0.27, height: size.side * 0.27)
             } else {
                 VStack(spacing: 0) {
-                    TimerText(text: time)
+                    TimerText(text: time, style: size.digits)
                     Text(caption)
-                        .doneText(.caption)
+                        .doneText(size.caption)
                         .foregroundStyle(DoneColor.textSecondary)
                 }
             }
         }
-        .frame(width: 172, height: 172)
+        .frame(width: size.side, height: size.side)
         .background {
             SunBurst(count: bursts, distance: 108, scale: 1.4)
         }
         .contentShape(Circle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tone == .finished ? "Plan du jour terminé" : "Minuteur : \(time), \(caption.lowercased())")
+        .accessibilityLabel(tone == .finished ? "Terminé" : "Minuteur : \(time), \(caption.lowercased())")
     }
 
     private var shownFraction: Double {

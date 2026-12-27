@@ -34,6 +34,10 @@ struct HomeView: View {
     @State private var openedBlock: WorkBlock?
     /// Le curseur est dans la barre de saisie : Entrée et ⌘ Entrée sont à elle.
     @State private var isCapturing = false
+    /// La carte de fin est posée sur la page.
+    @State private var showOutcome = false
+    /// La phase d'avant, pour savoir si le minuteur vient de sonner sous nos yeux.
+    @State private var lastPhase: FocusEngine.Phase?
     /// Moins de 900 de large : le plan et les express passent l'un sous l'autre.
     @State private var isNarrow = false
     @FocusState private var listFocused: Bool
@@ -50,9 +54,22 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay {
             // Fin du minuteur, ou tâche cochée : la carte se pose par-dessus la page, sans la remplacer.
-            if engine.phase == .awaitingOutcome {
+            if showOutcome, engine.phase == .awaitingOutcome {
                 OutcomeView(isCapturing: isCapturing) { showBlocked = true }
             }
+        }
+        // Le minuteur vient de sonner : l'anneau de la page finit de se fermer, puis la carte monte. Une tâche
+        // cochée d'un clic, ou un retour sur Ma journée, la montre tout de suite.
+        .task(id: engine.phase) {
+            let wasFocusing = lastPhase == .focusing
+            lastPhase = engine.phase
+            showOutcome = false
+            guard engine.phase == .awaitingOutcome else { return }
+            if wasFocusing, engine.checkedAction == nil, !reduceMotion {
+                try? await Task.sleep(for: .seconds(DoneMotion.celebrate))
+                guard !Task.isCancelled else { return }
+            }
+            showOutcome = true
         }
         // À l'ouverture, les listes ont le focus : leurs raccourcis marchent tout de suite.
         .onAppear {

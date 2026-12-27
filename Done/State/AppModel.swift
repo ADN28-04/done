@@ -153,13 +153,26 @@ final class AppModel {
         }
     }
 
-    /// Sous une action proposée : sa liste pour une tâche seule, sinon « Tâche · étape 2 sur 4 ».
-    func actionContext(_ action: TodoTask, root: TodoTask) -> String {
-        guard action.id != root.id else { return listName(for: root) }
-        return stepPlace(action, root: root).map { "\(root.title) · étape \($0)" } ?? root.title
+    /// Au-dessus de la prochaine action : « Prochaine action, à 11:30 » quand la tâche a un bloc de travail
+    /// aujourd'hui, « bloc jusqu'à 13:00 » quand il est en cours, « hors plan » pour une tâche rapide avant
+    /// une réunion.
+    func nextActionLabel(_ suggestion: Suggestion, blockEnd: Date?, now: Date) -> String {
+        if let blockEnd { return "Prochaine action, bloc jusqu'à \(Format.time(blockEnd))" }
+        if suggestion.position == 0 { return "Prochaine action, hors plan" }
+        if let root = suggestion.planTask, let start = store.plannedStart(of: root.id, on: now, now: now), start > now {
+            return "Prochaine action, à \(Format.time(start))"
+        }
+        return "Prochaine action"
     }
 
-    /// Sous le titre de la prochaine action, sur Ma journée : « Deepwork, 50 min, dans Catalogue », ou, pour
+    /// Ce qui vient après une pause : « « Écrire l'accroche », dans « Landing hiver » ».
+    func nextUp(_ suggestion: Suggestion) -> String? {
+        guard suggestion.status == .ready, let action = suggestion.action else { return nil }
+        guard let root = suggestion.planTask, root.id != action.id else { return "« \(action.title) »" }
+        return "« \(action.title) », dans « \(root.title) »"
+    }
+
+    /// Sous le titre de la prochaine action : « Deepwork, 50 min, dans Catalogue », ou, pour
     /// une étape, « Normale, 25 min, étape 2 sur 4 de « Landing hiver » ».
     func actionLine(_ action: TodoTask, root: TodoTask, minutes: Int) -> String {
         let kind = action.kind == .normal ? root.kind : action.kind
@@ -184,6 +197,12 @@ final class AppModel {
     func listName(for task: TodoTask) -> String {
         if project(task.projectID) != nil { return projectName(task.projectID) }
         return task.tags.first ?? "Inbox"
+    }
+
+    /// Confirmation d'une saisie : « Ajoutée à l'Inbox », « Ajoutée dans Catalogue ».
+    func addedMessage(for task: TodoTask) -> String {
+        let list = listName(for: task)
+        return "Ajoutée \(list == listName(.inbox) ? "à l'Inbox" : "dans \(list)")"
     }
 
     /// Tâches ouvertes de premier niveau d'une liste, dans l'ordre de la liste.

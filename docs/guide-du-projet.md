@@ -41,7 +41,6 @@ Done/
   State/      AppModel (tâches, plan, notes de reprise…), FocusEngine (minuteur), NoteBook, IdleWatcher
   Services/   fichiers, notifications, Rappels, raccourci global, « Ne pas déranger », appels AppKit
   Views/      écrans SwiftUI ; Theme.swift porte tout le design system
-  Fonts/      police du minuteur (licence dans docs/fonts/)
   Assets.xcassets/  icône, couleur d'accent, glyphe de la barre de menus
 ```
 
@@ -146,7 +145,7 @@ Un retour (« c'est coupé », « ce n'est pas harmonieux ») se traite comme un
 ### Ajouter une police
 Le design system n'utilise que la police du système : une police embarquée se discute avant de se coder.
 
-1. Le fichier `.ttf` statique dans `Done/Fonts` (chargé seul par `FontLoader`).
+1. Le fichier `.ttf` statique dans `Done/Fonts`, enregistré au lancement par `CTFontManagerRegisterFontsForURL`.
 2. Sa licence dans `docs/fonts/`.
 3. Un accès nommé dans `Theme.swift`, documenté dans `design-system.md` et `CLAUDE.md`.
 
@@ -185,7 +184,7 @@ Ces problèmes sont déjà arrivés ; les reconnaître fait gagner du temps.
 - **Une ligne choisie d'office.** Une sélection au clavier posée à l'ouverture colore une ligne sans action de la personne. La sélection n'apparaît qu'après une flèche ou un clic.
 - **`@State` lu dans `App.init`.** Lire l'état d'une vue hors de son corps renvoie une valeur figée. Créer l'objet dans une variable locale, puis le passer.
 - **`@Query` dans la barre de menus.** La scène `MenuBarExtra` a besoin de son propre `.modelContainer`.
-- **Fenêtre flottante non activante.** Le focus clavier et la taille de la fenêtre se gèrent à la main (`QuickCapturePanel`).
+- **Fenêtre flottante non activante.** Le focus clavier et la taille de la fenêtre se gèrent à la main (`QuickCapturePanel`). Elle est sans bordure : une barre de titre invisible prendrait les clics du haut de la fenêtre. Pas de matériau SwiftUI derrière un texte dans une fenêtre transparente : il ne floute pas forcément l'app du dessous.
 - **Le contexte de fichiers lourds.** `Theme.swift` (1 500 lignes) et `ConnectorTools.swift` (900 lignes) sont longs : lire la partie utile, pas tout le fichier.
 - **SwiftData et `#Predicate`.** Les prédicats ne capturent que des constantes locales simples. Calculer la valeur avant.
 

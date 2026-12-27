@@ -6,7 +6,7 @@ L'esprit : une app qui a l'air livrée avec le Mac. La police du système, des g
 
 ## Passage à la v8
 
-Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Ma journée est au nouveau style ; la fin de pomodoro, la barre de menus et les autres écrans gardent leur mise en page de la v7, sur les nouveaux composants, jusqu'à leur étape.
+Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Ma journée, la fin de pomodoro, la barre de menus et la saisie sont au nouveau style ; les autres écrans gardent leur mise en page de la v7, sur les nouveaux composants, jusqu'à leur étape.
 
 | Étape | Contenu | État |
 |---|---|---|
@@ -14,13 +14,11 @@ Le passage depuis la v7 « Mymind » se fait en sept étapes, une par commit. Ma
 | 2 | Boutons, cases, lignes, puces et blocs | Fait |
 | 3 | Barre latérale, barre d'outils et recherche | Fait |
 | 4 | Ma journée et la session, dans la page, avec l'anneau | Fait |
-| 5 | Fin de pomodoro, barre de menus et saisie flottante | À faire |
+| 5 | Fin de pomodoro, barre de menus et saisie flottante | Fait |
 | 6 | Calendrier et Listes | À faire |
 | 7 | Notes et Stats | À faire |
 
 Les sections Couleurs, Typographie, Mesures et Mouvement décrivent la v8. À partir de « Composants », le texte décrit l'app telle qu'elle est aujourd'hui ; chaque étape réécrit les parties qu'elle refait, d'après les fiches de la référence.
-
-Rôles et pièces de la v7 encore cités, à retirer avec le dernier composant qui s'en sert : `accentTint` (position dans le plan et lueur du minuteur, dans la barre de menus), `Font.timer` (Oswald) et `FontLoader`.
 
 ## Principes
 
@@ -109,13 +107,13 @@ Dans le code, `.doneText(.style)` applique la police et l'interlignage. `Font.sa
 | `caption` | 12/16 | Regular | Métadonnées |
 | `label` | 12/16 | Semibold | En-têtes de colonne et intertitres (`Eyebrow`) |
 | `micro` | 11/14 | Regular | Heures d'une grille, graduations. Rien de plus petit |
-| `numericXL` | 38/44 | Light | Minuteur dans l'anneau |
-| `numericL` | 22/28 | Semibold | Chiffres clés |
+| `numericXL` | 38/44 | Light | Minuteur dans l'anneau de Ma journée |
+| `numericL` | 22/28 | Semibold | Chiffres clés, minuteur de la barre de menus |
 | `numericM` / `numericS` | 13/18, 12/16 | Medium / Regular | Heure en bout de ligne / horaires, compteurs |
 
 Attention à `callout` : 13 en v7, 15 en v8. Le petit texte d'appoint est en `body`.
 
-**Oswald SemiBold** (`Font.timer`) reste la seule police embarquée, pour les chiffres du minuteur de la barre de menus (`FocusTimer`). Elle part avec lui, à l'étape 5.
+Aucune police n'est embarquée : l'app n'emploie que celle du système.
 
 ## Mesures
 
@@ -125,7 +123,7 @@ Attention à `callout` : 13 en v7, 15 en v8. Le petit texte d'appoint est en `bo
   - `sm` 9 : blocs du calendrier, champs, éléments de la barre latérale ;
   - `md` 10 : lignes de tâche et ligne choisie, cartes serrées d'une feuille ;
   - `lg` 16 : groupes, cartes de contenu, encadrés, cartes de note ;
-  - `sidebar` 18, `popover` 22, `sheet` 30 : barre latérale (étape 3), résultats de la recherche, carte de fin de pomodoro ;
+  - `sidebar` 18, `popover` 22, `sheet` 30 : barre latérale, résultats de la recherche et saisie flottante, carte de fin de pomodoro ;
   - `pill` (et `chip`, son alias) : boutons, puces, sélecteur, recherche, saisie.
 - **Contours** : 1 en `borderSubtle` ou `borderDefault` ; 1,5 pour la case à cocher et le pointillé `stateWaiting` ; 3 en `focusRing` pour un champ et un bloc qu'on glisse (2 ailleurs, le temps des étapes) ; 6 pour les anneaux.
 - **Hauteurs cibles** : contrôle 36, compact 28, segment 26, puce 22, case ronde 20, ligne 46, élément de navigation 32, barre latérale 228, barre d'outils 60, saisie 48, anneau 172, heure 60. Les composants les prennent quand leur étape vient ; en attendant, leurs mesures sont dans « Composants ».
@@ -147,14 +145,14 @@ Le mouvement dit d'où vient une chose, ou que c'est fait ; il ne décore pas.
 | ease-out, `dur-fast` (160 ms) | `hover`, `fade` | `.easeOut(duration: 0.16)` | Survol, coche, couleur d'état ; fondu de repli |
 | ease-out, `dur-base` (260 ms) | `appear`, `screen` | `.easeOut(duration: 0.26)` | Encadré, résultats, trait du titre barré ; fondu d'un écran à l'autre |
 | ease-in-out, `dur-base` | `move` | `.easeInOut(duration: 0.26)` | Segment choisi, section repliable |
-| ease-spring, `dur-base` | `pop` | `.spring(response: 0.3, dampingFraction: 0.55)` | Case cochée, puce « Fait », pastille de série |
+| ease-spring, `dur-base` | `pop` | `.spring(response: 0.3, dampingFraction: 0.55)` | Case cochée, puce « Fait » |
 | ease-out, `dur-slow` (420 ms) | `arrive` | `.smooth(duration: 0.42)` | Contenu qui change, barre latérale |
 | ease-in-out, `dur-slow` | `travel` | `.easeInOut(duration: 0.42)` | Ligne qui quitte sa liste |
-| ease-spring, `dur-slow` | `settle` | `.spring(response: 0.42, dampingFraction: 0.6)` | Puce de la saisie comprise ; verre qui s'ouvre |
+| ease-spring, `dur-slow` | `settle` | `.spring(response: 0.42, dampingFraction: 0.6)` | Puce de la saisie comprise ; carte de fin de pomodoro |
 | ease-in-out, `dur-draw` (700 ms) | `draw` | `.easeInOut(duration: 0.7)` | Courbe qui se dessine |
 | ease-out, `dur-celebrate` (900 ms) | `burst`, `close` | `.easeOut(duration: 0.9)`, `.smooth(duration: 0.9)` | Éclat des réussites ; anneau qui se ferme |
 
-Pièces communes, dans `Theme.swift` : `donePress` (appui, et `DonePressStyle` pour la case), `doneArrive` (fondu à l'apparition, avec une montée de 8 pour un contenu qui change), `CheckMarkShape` (coche à tracer avec `.trim`), `SunBurst` (huit pétales braise, un sur deux plus clair, qui partent une fois chaque fois que son compteur augmente).
+Pièces communes, dans `Theme.swift` : `donePress` (appui, et `DonePressStyle` pour la case), `doneArrive` (fondu à l'apparition, avec une montée de 8 pour un contenu qui change, de 40 pour la carte de fin), `CheckMarkShape` (coche à tracer avec `.trim`), `SunBurst` (huit pétales braise, un sur deux plus clair, qui partent une fois chaque fois que son compteur augmente).
 
 Les moments animés :
 
@@ -175,13 +173,13 @@ Les moments animés :
 
 ## Composants
 
-État de l'app aujourd'hui. Les pièces de base (agir, puces, lignes, blocs) ont leur forme v8. Les écrans, la navigation et le minuteur gardent celle de la v7, dans les couleurs et la police de la v8, tant que leur étape n'est pas passée.
+État de l'app aujourd'hui. Les pièces de base (agir, puces, lignes, blocs) ont leur forme v8. Les écrans gardent celle de la v7, dans les couleurs et la police de la v8, tant que leur étape n'est pas passée.
 
 ### Agir et saisir (`Theme.swift`)
 
 - **Boutons** (`DoneButtonStyle`) : pilule de 36 sans contour, marge 16. Principal en `actionPrimary`, 14 Semibold (un seul par vue) ; secondaire en `actionSecondary`, 14 Medium ; discret en texte seul (marge 10). Variante `compact` : 28, marge 12, texte 12. Désactivé en `actionDisabled` et `textDisabled`.
-- **Bouton à icône** (`DoneIconButtonStyle`) : rond de 36 sur `actionSecondary`, icône de 15 ; `compact`, 28 et 12, dans une ligne. Celui de la barre d'outils, en verre, vient à l'étape 3.
-- **Envoi** (`SendButtonStyle` de la barre de saisie) : rond de 34, `actionSecondary` tant que le champ est vide, `actionPrimary` dès qu'il y a un texte.
+- **Bouton à icône** (`DoneIconButtonStyle`) : rond de 36 sur `actionSecondary`, icône de 15 ; `compact`, 28 et 12, dans une ligne. Dans la barre d'outils, un simple `Button` : macOS dessine le verre.
+- **Envoi** (`DoneSendButtonStyle`) : rond de 34 (28 dans la barre de menus), `actionSecondary` tant que le champ est vide, `actionPrimary` dès qu'il y a un texte. Le même dans les trois saisies.
 - **Stepper** (`DoneStepper`) : « − » et « + » dans une même pilule de 28, 36 de large chacun, séparés par un trait ; la valeur à gauche en `numericM`.
 - **Sélecteur** (`DoneSegmented`) : piste `bgSunken` en pilule, marge 2 ; segments de 26 à largeurs égales. Le segment choisi est sur `surfaceThumb` avec `shadowControl`, son texte en 13 Semibold ; les autres en 13 Regular, tous en `textPrimary`.
 - **Champ** (`doneField`) : hauteur 32 (36 pour l'ajout des listes, qui porte un bouton), rayon `sm`, marge 10, fond `bgCanvas`, contour 1 en `borderControl` ; contour `focusRing` de 3 au focus.
@@ -194,17 +192,17 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
 - **`StateChip`** : icône et mot en 12 Semibold.
   - `inPlan`, « Dans le plan » : soleil, texte secondaire ;
   - `blocked`, « Bloquée » : interdit, texte principal ;
-  - `done`, « Fait » : coche, texte secondaire. Sert aussi à « Ajoutée dans Inbox ».
+  - `done`, « Fait » : coche, texte secondaire.
 - **`InfoChip`** : échéance, durée ou ancienneté en `numericS` secondaire. Une échéance dépassée passe en `stateRiskText`, avec un triangle.
 - **`PriorityChip`** : « P1 » à « P3 » en 12 secondaire, sans couleur. Rien pour P4, la priorité de départ : une colonne de « P4 » n'apprendrait rien.
 - **`TagChip`** : icône `tag` et nom en `caption` secondaire, sous le titre, dans Listes seulement. Dans la vue d'une étiquette, celle-ci n'est pas répétée.
 - **`FoundChip`** : la seule puce sur teinte, pilule de 24 en `stateActiveText` sur `stateActiveTint`. Réservée à ce que Done a compris pendant la saisie (`QuickEntryHint`).
 - **`TagPill`** : pilule de 22 à contour coloré, marge 10, 12 Semibold, texte et contour de la même couleur sur fond transparent. Le type d'une note ou une étiquette dans une carte, en `textSecondary` : pas de couleur par type.
-- **Éditeur d'étiquettes** (`TagEditor`, dans la carte des détails) : jetons sur teinte active avec une croix, un champ « Ajouter » et le menu des étiquettes existantes. Absent pour une étape.
+- **Éditeur d'étiquettes** (`TagEditor`, dans la carte des détails) : jetons en pilule de 24 sur `actionSecondary`, avec une croix, un champ « Ajouter » et le menu des étiquettes existantes. Absent pour une étape.
 
 ### Regrouper
 
-- **Groupe** (`doneCard`) : aplat `surfaceDefault`, rayon `lg`, sans contour ni ombre ; rayon `md` pour une carte serrée dans une feuille.
+- **Groupe** (`doneCard`) : aplat `surfaceDefault`, rayon `lg`, sans contour ni ombre.
 - **Verre** (`doneGlass(in:)`) : `glassEffect` depuis macOS 26 ; avant, un matériau `regularMaterial` avec le reflet `glassRim` et `shadowGlass`. `doneRaised` est la carte de verre qui flotte : fin de pomodoro (rayon `sheet`), résultats de la recherche (rayon `popover`).
 - **Groupe avec en-tête** (`GroupCard`, `Components.swift`) : `doneCard`, marges 12 × 16 (12 × 8 quand il porte des lignes, pour que le survol ait sa place) ; en-tête de 30, avec le titre en `title`, une précision en `body` secondaire à la suite (« 1 sur 4 faites », « prochaine réunion à 14:00 ») et un contrôle à droite. Deux groupes côte à côte prennent la hauteur du plus haut.
 - **Carte widget** (`WidgetCard`, `StatsView.swift`) : la carte de la v7, pour Stats jusqu'à l'étape 7. `doneCard` avec des marges de 22 × 20, l'`Eyebrow` en tête.
@@ -321,32 +319,38 @@ La vue d'un projet montre d'abord ses propres tâches, puis un groupe par sous-p
 ## Pomodoro
 
 - **Anneau** (`TimerRing`, sur `ProgressRing`) : 172, trait de 6 à bouts ronds sur `pomodoroTrack`. Il se remplit depuis midi avec le temps écoulé et glisse d'une seconde à l'autre (`DoneMotion.tick`). Au centre, le temps restant en `numericXL` et l'état en `caption` secondaire.
-  - « Prêt » : la piste seule. « Focus » : `pomodoroFocus`. « En pause » et « Interrompu » : `pomodoroPaused`. « Pause » : `pomodoroBreak`. Plan terminé : fermé, avec une coche.
+  - Deux tailles (`TimerRing.Size`) : 172 sur Ma journée (`page`) ; 96 dans le panneau de la barre de menus (`panel`), trait de 5, chiffres en `numericL`, état en `micro`.
+  - « Prêt » : la piste seule. « Focus » : `pomodoroFocus`. « En pause » et « Interrompu » : `pomodoroPaused`. « Pause » : `pomodoroBreak`. Terminé (le plan du jour, ou un pomodoro dans la barre de menus) : fermé, avec une coche.
   - Aucune couleur d'alerte, même à la fin.
 - **Session**, dans la tête de Ma journée : la ligne du haut dit l'état, « En focus » en `accentText`.
   - En focus : « Pause » en principal, « C'est fait » (⌘↩), « Interrompre… » (le menu des raisons), « Bloqué… », et « + 5 min » en discret tant que la rallonge le permet. En pause, « Reprendre » remplace « Pause ».
   - Interrompu : « Interrompu, urgence, depuis 02:10 », le champ de reprise, « Reprendre », « Choisir autre chose », « Tâche urgente… ».
   - Pause : « Lève les yeux de l'écran », « Ensuite : « … » », et « Passer la pause », sauf si elle est obligatoire.
-- **Minuteur de la barre de menus** (`FocusTimer`, `metrics: .panel`) : les grands chiffres de la v7 en Oswald et leur règle graduée, jusqu'à l'étape 5.
-- **Fin de pomodoro** (`OutcomeView`, composant `PomodoroDone` de la référence) : carte de verre de 520 (`doneRaised`, rayon `sheet`), au centre de Ma journée, qui reste visible dessous. L'étape 5 lui donne sa forme de la v8.
-  - Anneau de 56 au trait de 6 en `pomodoroFocus` qui se referme, puis une coche qui se trace au centre et l'éclat.
-  - « Pomodoro terminé » (ou le titre de l'étape cochée en avance) en `displayM`, la durée et la tâche en `body` secondaire.
-  - Pour un pomodoro terminé, la série du jour : une pastille `accent` de 10 par pomodoro fait (8 au plus), une pastille vide pour le prochain, et « 3e pomodoro aujourd'hui » en `accentText`. Un pomodoro est un minuteur mené au bout, rallonges comprises (`Stats.pomodoros`).
-  - Les actions de Done : « Cocher la tâche » en principal, « Encore 5 min » et « Pause, puis je reprends » en secondaire, « Bloqué… » et « Arrêter là » en discret.
-- **Barre de menus** : image « template » du système. Au repos, le glyphe de Done, ou `sun.max` une fois le plan du jour bouclé, monochrome comme toutes les icônes de la barre. En concentration, un mini-anneau de 16 et le temps restant ; à l'arrêt et en pause, les icônes pause et tasse ; à la fin, l'anneau plein et « Fini ».
-- **Panneau de la barre de menus** (`MenuBarView`, maquette validée : `docs/design/mymind/maquettes/panneau-barre-de-menus.html`) : 320 de large, sur `bgCanvas`, marges 16 × 14, écart de 14.
-  - La date : un soleil et « Lundi 9 novembre · semaine 46 » en 12 Semibold secondaire.
-  - La capture en pilule de 40 sur `surfaceDefault`, liseré `borderSubtle` (contour `focusRing` de 2 au focus) : un +, le champ, l'envoi rond de 28 en `actionPrimary`. Dessous, « Dans : Inbox » et « Détails… », et « Ajoutée dans … » (`StateChip` « Fait ») après un ajout.
-  - Une carte d'état (`PanelCard` : `surfaceDefault`, rayon `lg`, marges 16 × 14) : au repos, la prochaine action en `displayM` avec sa position (puce braise) ou la fin du bloc en cours (puce bleue), sa ligne de contexte, durée et priorité, « Lancer le focus » (ou la pause due d'abord) et la réunion en cours ou dans l'heure ; sinon « Pas encore de plan », « Tout le plan attend », « Pas le temps avant la réunion », « Plan du jour terminé » ou le jour de congé. En session, le minuteur en petit (`FocusTimer`, `metrics: .panel` : chiffres de 60, barre de 8, une graduation toutes les 5 min), Pause ou Reprendre, et C'est fait. En fin de pomodoro, l'anneau refermé de 40 avec la coche, la série du jour, « Cocher la tâche », « Encore 5 min » et « Pause ».
-  - « Aujourd'hui » : pastilles des pomodoros, focus du jour et « Plan 2 sur 5 » en 12 Semibold secondaire, sur une barre de 6 en `actionPrimary`, en braise une fois le plan bouclé.
+- **Fin de pomodoro** (`OutcomeView`, composant `PomodoroDone` de la référence) : carte de verre de 300 (`doneRaised`, rayon `sheet`, marges 26 × 18 × 18), au centre de Ma journée, qui reste visible dessous. Tout est centré, et tout le texte est en `textPrimary` : `textSecondary` n'est pas assez lisible sur le verre.
+  - Anneau de 64 fermé, coche en `textPrimary`. « Pomodoro terminé » en `displayM`, puis « 50 min sur « … » » en `body`, et « 3e pomodoro aujourd'hui » en `accentText`. Un pomodoro est un minuteur mené au bout, rallonges comprises (`Stats.pomodoros`).
+  - Le champ de reprise (« Pas fini ? Où tu en es »).
+  - Les boutons l'un sous l'autre : « Faire une pause de 5 min » en principal (Entrée), parce qu'elle ne coche rien ; « Cocher la tâche » (⌘↩, comme pendant la session) ; puis, en `compact` sur une ligne, « + 5 min », « Bloqué… » et « Arrêter là ».
+  - Étape cochée en avance : même carte, « Étape terminée », ce qui vient ensuite, « Enchaîner, 12:30 restantes » en principal, « Pause d'abord » et « Arrêter là ». Toutes les étapes faites : « Cocher la tâche ».
+  - Mouvement : quand le minuteur sonne, l'anneau de la page se ferme (900 ms), puis la carte monte de 40 en rebond (`settle`), la coche se trace 260 ms après et l'éclat part. Une tâche cochée d'un clic, ou un retour sur Ma journée, montre la carte tout de suite.
+- **Barre de menus** : image « template » du système. Au repos, le glyphe de Done, ou `sun.max` une fois le plan du jour bouclé, monochrome comme toutes les icônes de la barre. En concentration, un mini-anneau de 16 qui se remplit comme celui de Ma journée, et le temps restant ; à l'arrêt et en pause, les icônes pause et tasse ; à la fin, l'anneau plein et « Fini ».
+- **Panneau de la barre de menus** (`MenuBarView`) : Ma journée en réduction, 320 de large sur `bgCanvas`, marges 16 × 14, écart de 12. Les mêmes textes (`AppModel.nextActionLabel`, `actionLine`, `nextUp`), le même anneau et les mêmes boutons que la page.
+  - La date en `title`, « semaine 46 » à la suite en `body` secondaire.
+  - La saisie en pilule de 40 sur `surfaceDefault`, contour `focusRing` de 2 quand elle a le curseur : un +, le champ, l'envoi de 28. Dessous, les puces comprises, puis « Dans : Inbox » (`ListMenu`) et « Détails… ». Après un ajout, « Ajoutée à l'Inbox » et une coche prennent la place du texte, jusqu'à la saisie suivante.
+  - Un groupe (`doneCard`, marge 16) qui change avec la phase : la ligne du haut en `label`, le titre, sa ligne de contexte en `caption`.
+    - Au repos : la prochaine action en `displayM`, « Lancer le focus » (ou la pause due d'abord) et la réunion en cours ou dans l'heure ; sinon « Pas encore de plan », « Tout le plan attend », la réunion trop proche, « Tout le plan est fait » ou le jour de congé.
+    - En session et en pause : le titre en `title` et l'anneau de 96 à droite ; Pause ou Reprendre en principal, et C'est fait ; « Passer la pause » quand elle n'est pas obligatoire.
+    - En fin de pomodoro : l'anneau fermé, « Faire une pause de 5 min » en principal, « Cocher la tâche » et « + 5 min ». Le reste se fait dans Done.
+  - « Plan du jour, 2 sur 5 » et le focus du jour en 12, sur une `ProgressBar`, en braise une fois le plan bouclé.
   - En pied, sous un `Hairline`, « Ouvrir Done ⌘O » et « Quitter ⌘Q » en boutons discrets.
 
 ## Saisie d'une tâche
 
 - **Formulaire de capture** (`CaptureForm`) : la fiche d'une tâche, vide, sur 560 de large. `Eyebrow` « Nouvelle tâche », titre en `displayM` sans contour, notes, carte des détails (`TaskDetailsCard` : liste, étiquettes, priorité, type, échéance, répétition), puis la carte des étapes. Annuler et Ajouter (⌘ Entrée). La fiche d'une tâche existante (`TaskEditorSheet`) reprend les mêmes composants, avec la ligne « Bloquée » en plus.
-- **Fenêtre flottante** (`QuickCapturePanel`) : posée un peu au-dessus du centre de l'écran où se trouve la souris, au niveau flottant, sans faire passer Done au premier plan. Elle s'ouvre en une ligne (`QuickCaptureLine`, 560 de large, marges 16) : une pilule de 48 sur `surfaceDefault` (+, champ en 16, contour `focusRing` de 2 au focus), ce qui est compris de la fin du titre, puis « Dans : Inbox » et « Détails… ⌘↩ ». Entrée ajoute et ferme. ⌘ Entrée ou « Détails… » déplie le formulaire complet (`CaptureForm`) dans la même fenêtre, qui grandit vers le bas. « Détails… » de la barre de menus l'ouvre directement dépliée.
+- **Fenêtre flottante** (`QuickCapturePanel`) : 560 de large, posée un peu au-dessus du centre de l'écran où se trouve la souris, au niveau flottant, sans faire passer Done au premier plan. Fenêtre sans bordure, sur `bgCanvas`, rayon `popover`, trait `borderDefault` de 0,5 et ombre du système. Pas de verre : elle se pose sur n'importe quelle app, et ce qu'on tape doit rester lisible.
+  - Elle s'ouvre en une ligne (`QuickCaptureLine`), et la fenêtre est le champ : pas de cadre dans le cadre. Même anatomie que la barre de saisie de Ma journée : un +, le texte en 17, les puces comprises, l'envoi de 34 ; dessous, « Dans : Inbox » et « Détails… ⌘↩ ». Entrée ajoute et ferme.
+  - ⌘ Entrée ou « Détails… » déplie le formulaire complet (`CaptureForm`) dans la même fenêtre, qui grandit vers le bas, comme à chaque étape ajoutée. « Détails… » de la barre de menus l'ouvre directement dépliée.
 - **Barre de saisie de Ma journée** et **champ d'ajout des listes** : Entrée ajoute, la fin du titre est lue par `QuickEntry`.
-- **Lecture du titre** (`QuickEntry`, `QuickEntryHint`) : sous le champ, quand la fin du titre dit une échéance, une priorité, une étiquette ou une répétition, une ligne « Compris » suivie des puces lues arrive en fondu.
+- **Lecture du titre** (`QuickEntry`, `QuickEntryHint`) : quand la fin du titre dit une échéance, une priorité, une étiquette ou une répétition, les puces lues arrivent en rebond : à droite du texte dans les barres de saisie, sous le champ dans la barre de menus, et sous le champ après « Compris » dans une liste et le formulaire.
 
 ## Stats
 
@@ -378,6 +382,7 @@ La référence a été écrite depuis un état de Done plus ancien. Ce qu'elle n
 - **Salutation variée** (`DayGreeting`), à la place du seul « Bonjour ».
 - **« Interrompre » et « Bloqué… »** pendant une session, et « C'est fait » plutôt que « Terminer ».
 - **Changer de tâche et passer** : deux boutons à icône à côté de « Découper… ».
+- **Fin de pomodoro** : la carte porte aussi le rang du pomodoro, la note de reprise, « + 5 min », « Bloqué… » et « Arrêter là ».
 - **Genres de la barre de saisie** : le + ouvre le choix entre tâche, note et réunion.
 - **Journée à plat sans défilement** : les heures se resserrent, et un bloc trop étroit écrit son titre à sa droite.
 - **Pas de vues Jour et Mois** au calendrier : Done garde la semaine.

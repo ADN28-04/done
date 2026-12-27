@@ -111,7 +111,7 @@ struct TaskEditorSheet: View {
     private func stepsSection(_ task: TodoTask) -> some View {
         let steps = model.index.children(of: task.id)
         return VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            Eyebrow(text: steps.isEmpty ? "Étapes" : "Étapes · \(steps.count)")
+            Eyebrow(text: steps.isEmpty ? "Étapes" : plural(steps.count, "étape"))
                 .padding(.leading, DoneSpace.s2)
             VStack(spacing: 0) {
                 ForEach(steps) { step in
@@ -150,7 +150,7 @@ struct TaskEditorSheet: View {
                 .padding(.horizontal, DoneSpace.s12)
                 .frame(height: 40)
             }
-            .doneCard(radius: DoneRadius.md)
+            .doneCard()
         }
     }
 
@@ -246,7 +246,7 @@ struct TaskDetailsCard<Extra: View>: View {
             }
             extra
         }
-        .doneCard(radius: DoneRadius.md)
+        .doneCard()
     }
 }
 
@@ -380,11 +380,11 @@ struct TagEditor: View {
             .help("Retirer « \(tag) »")
         }
         .font(.sans(12, .medium))
-        .foregroundStyle(DoneColor.stateActiveText)
-        .padding(.leading, 7)
-        .padding(.trailing, 5)
-        .frame(height: 22)
-        .background(DoneColor.stateActiveTint, in: RoundedRectangle(cornerRadius: DoneRadius.chip, style: .continuous))
+        .foregroundStyle(DoneColor.textPrimary)
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .frame(height: 24)
+        .background(DoneColor.actionSecondary, in: Capsule(style: .continuous))
         .fixedSize()
     }
 
@@ -441,7 +441,7 @@ struct NotesEditor: View {
                 .padding(8)
         }
         .frame(height: height)
-        .background(DoneColor.surfaceDefault, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
+        .background(DoneColor.bgCanvas, in: RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous).strokeBorder(DoneColor.borderControl, lineWidth: 1))
     }
 }
@@ -533,7 +533,7 @@ struct CaptureForm: View {
 
     private var stepsSection: some View {
         VStack(alignment: .leading, spacing: DoneSpace.s8) {
-            Eyebrow(text: draft.steps.isEmpty ? "Étapes" : "Étapes · \(draft.steps.count)")
+            Eyebrow(text: draft.steps.isEmpty ? "Étapes" : plural(draft.steps.count, "étape"))
                 .padding(.leading, DoneSpace.s2)
             VStack(spacing: 0) {
                 ForEach(Array(draft.steps.enumerated()), id: \.offset) { index, step in
@@ -577,7 +577,7 @@ struct CaptureForm: View {
                 .padding(.horizontal, DoneSpace.s12)
                 .frame(height: 36)
             }
-            .doneCard(radius: DoneRadius.md)
+            .doneCard()
         }
     }
 

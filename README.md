@@ -107,7 +107,6 @@ Done/
   Services/   fichiers des tâches et des notes, connecteur Claude, notifications, « Ne pas déranger », Rappels, appels AppKit
   State/      AppModel (tâches, réunions, plan) et FocusEngine (minuteur)
   Views/      écrans SwiftUI (Ma journée dans HomeView), Theme.swift pour les tokens, le mouvement et les composants du design system v8 « macOS natif », Sidebar.swift et Toolbar.swift pour la barre latérale, la semaine et la recherche, HomeComponents.swift pour la barre de saisie
-  Fonts/      Oswald pour les chiffres du minuteur (licence OFL dans docs/fonts/) ; le reste est la police du système
   Assets.xcassets/  icône de l'app, couleur d'accent et glyphe de la barre de menus
 Tests/
   DoneCoreTests/    tests de la logique pure, lancés par `swift test` (Package.swift compile Done/Core seul)
@@ -132,7 +131,8 @@ Le projet utilise un dossier synchronisé : tout fichier ajouté dans `Done/` es
 - **Prochaine action** : la première étape ni bloquée ni datée plus tard, dans l'ordre de la liste.
 - **Durée** : 15 min pour une tâche rapide, 50 min pour une tâche Deepwork, 25 min sinon. Pause de 10 min après une session Deepwork, 5 min sinon.
 - **Enchaînement** : « C'est fait » coche l'action tout de suite. S'il reste au moins une minute et qu'une étape suit dans la même tâche, Done propose de l'enchaîner dans le même pomodoro ; sinon, pause. Chaque étape garde sa propre session dans les stats.
-- **Rallonge** : « Ajouter 5 min » pendant la session ou « Encore 5 min » à la fin, 10 min au plus par pomodoro. Au-delà, une pause avant de continuer la même étape.
+- **Rallonge** : « + 5 min » pendant la session ou à la fin, 10 min au plus par pomodoro. Au-delà, une pause avant de continuer la même étape.
+- **Fin de pomodoro** : une carte propose d'abord la pause (Entrée), qui ne coche rien ; ⌘↩ coche la tâche.
 - **Étape bloquée** : « Bloqué… » marque l'étape bloquée, garde la raison en note de reprise, puis passe à l'étape suivante de la même tâche. On la débloque dans sa liste (clic droit ou fiche de la tâche).
 - **Pause obligatoire** : changer de tâche principale passe par une pause qui ne se passe pas. Après une tâche cochée, elle démarre seule ; après « Arrêter là » ou une pause passée, Ma journée propose « Démarrer la pause » avant une autre tâche. Une interruption n'en impose pas, pour laisser passer une urgence.
 - **Réunions** : saisies à la main dans la ligne de temps de Ma journée, le calendrier ou la barre de saisie (titre, jour, début, fin). Done ne propose pas de session qui déborde sur la prochaine réunion, et prévient 5 minutes avant (réglable). Elles restent visibles jusqu'à la fin de la semaine.

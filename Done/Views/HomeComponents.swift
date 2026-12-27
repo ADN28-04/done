@@ -80,9 +80,8 @@ struct CaptureBar: View {
             }
             Button(action: submit) {
                 Image(systemName: "arrow.up")
-                    .font(.system(size: 15, weight: .semibold))
             }
-            .buttonStyle(SendButtonStyle())
+            .buttonStyle(DoneSendButtonStyle())
             .disabled(isEmpty)
             .help("Ajouter (Entrée), ou saisie complète (⌘ Entrée)")
             // ⌘ Entrée, tant que le curseur est dans la barre : ailleurs, il coche la tâche en cours.
@@ -138,24 +137,6 @@ struct CaptureBar: View {
             withAnimation(DoneMotion.fade) { confirmation = nil }
         }
     }
-
-    /// Bouton d'envoi : rond de 34, gris tant que le champ est vide, actionPrimary dès qu'il y a un texte.
-    private struct SendButtonStyle: ButtonStyle {
-        @Environment(\.isEnabled) private var isEnabled
-
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .foregroundStyle(isEnabled ? DoneColor.actionOnPrimary : DoneColor.textPrimary)
-                .frame(width: 34, height: 34)
-                .background(
-                    isEnabled ? (configuration.isPressed ? DoneColor.actionPrimaryPressed : DoneColor.actionPrimary) : DoneColor.actionSecondary,
-                    in: Circle()
-                )
-                .contentShape(Circle())
-                .donePress(configuration.isPressed)
-                .animation(DoneMotion.hover, value: isEnabled)
-        }
-    }
 }
 
 /// La barre de saisie branchée sur Done : une tâche passe par `QuickEntry` et va dans l'Inbox (ou le
@@ -195,7 +176,7 @@ struct HomeCaptureBar: View {
             let draft = TaskDraft(title: title).applying(QuickEntry.parse(title))
             guard let task = model.addTask(draft) else { return nil }
             text = ""
-            return "Ajoutée \(task.projectID == nil ? "à l'Inbox" : "dans " + model.projectName(task.projectID))"
+            return model.addedMessage(for: task)
         case .note:
             NoteBook.shared.create(Note(kind: .note, title: title))
             text = ""
