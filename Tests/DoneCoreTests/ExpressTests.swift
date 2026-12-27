@@ -54,4 +54,13 @@ final class ExpressTests: XCTestCase {
             "trois tâches et deux réunions aujourd'hui."
         )
     }
+
+    func testToolbarTitleAndSubtitle() {
+        XCTAssertEqual(DaySummary.title("Bonjour Camille,"), "Bonjour Camille")
+        XCTAssertEqual(DaySummary.title("Il se fait tard, Camille."), "Il se fait tard, Camille")
+        XCTAssertEqual(DaySummary.title("Un café d'abord\u{00A0}?"), "Un café d'abord\u{00A0}?", "une question reste une question")
+        XCTAssertEqual(DaySummary.subtitle("trois tâches et deux réunions aujourd'hui."), "Trois tâches et deux réunions aujourd'hui")
+        XCTAssertEqual(DaySummary.subtitle("jour de congé. Rien de prévu."), "Jour de congé. Rien de prévu")
+        XCTAssertEqual(DaySummary.subtitle(""), "")
+    }
 }

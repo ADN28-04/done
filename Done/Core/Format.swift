@@ -87,10 +87,6 @@ enum Format {
     }
 
     /// « Semaine du 19 au 25 octobre », ou « du 29 septembre au 5 octobre » à cheval sur deux mois.
-    static func weekTitle(_ week: DateInterval) -> String {
-        "Semaine \(span(week))"
-    }
-
     /// « Du 19 au 25 octobre ».
     static func weekRange(_ week: DateInterval) -> String {
         "D" + span(week).dropFirst()

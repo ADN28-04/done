@@ -1,75 +1,72 @@
 import SwiftUI
 
+/// La fenêtre : la barre latérale et l'écran choisi, sous la barre d'outils du système.
 struct RootView: View {
     enum Screen: Hashable {
-        /// Ma journée : l'écran d'arrivée, et la session de focus en plein écran.
+        /// Ma journée : l'écran d'arrivée, et la session de focus.
         case home
         case calendar
         case notes
-        /// L'écran Listes, sur une liste : l'Inbox, un projet ou une étiquette.
+        /// Une liste : toutes les tâches, l'Inbox, un projet ou une étiquette.
         case lists(TaskList)
         case stats
-        case settings
     }
 
     @Environment(AppModel.self) private var model
     @Environment(FocusEngine.self) private var engine
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen: Screen = .home
-    /// La dernière liste ouverte : ⌘4 et le rail y reviennent.
-    @State private var lastList: TaskList = .inbox
-    @State private var revealRail = false
+    /// Barre latérale montrée ou repliée ; repliée d'office pendant une session.
+    @State private var columns: NavigationSplitViewVisibility
+    /// Le choix de la personne (⌃⌘S), gardé d'une ouverture à l'autre.
+    @AppStorage(SettingsKey.sidebarHidden) private var sidebarHidden = false
     @State private var showCapture = false
-    /// ⌘K : la recherche de Ma journée prend le focus.
-    @State private var searchRequested = false
-    /// Augmente quand le plan du jour vient d'être bouclé : éclat sur le bouton Ma journée du rail.
+    /// Augmente d'un à chaque ⌘K : la recherche de la barre d'outils prend le curseur.
+    @State private var searchRequests = 0
+    /// Augmente quand le plan du jour vient d'être bouclé : éclat sur Ma journée dans la barre latérale.
     @State private var planCelebrations = 0
     /// Bloc de travail à déplacer, ouvert depuis son rappel.
     @State private var blockToMove: WorkBlock?
 
+    init() {
+        let hidden = UserDefaults.standard.bool(forKey: SettingsKey.sidebarHidden)
+        _columns = State(initialValue: hidden ? .detailOnly : .all)
+    }
+
     var body: some View {
-        ZStack(alignment: .leading) {
-            HStack(spacing: 0) {
-                if !inSession {
-                    rail
-                        .transition(railTransition)
-                }
-                content
-            }
-            if inSession {
-                // Bord gauche : le rail revient au survol, par-dessus la session.
-                Color.clear
-                    .frame(width: 12)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .onHover { inside in
-                        if inside { revealRail = true }
-                    }
-                if revealRail {
-                    rail
-                        .shadow(color: DoneColor.shadowGlass, radius: 11, x: 4)
-                        .onHover { inside in
-                            if !inside { revealRail = false }
+        NavigationSplitView(columnVisibility: $columns) {
+            Sidebar(screen: screen, planCelebrations: planCelebrations, open: open)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 228, max: 320)
+        } detail: {
+            content
+                .globalSearch(requests: searchRequests, on: screen)
+                .toolbar {
+                    ToolbarItem {
+                        Button {
+                            showCapture = true
+                        } label: {
+                            Label("Nouvelle tâche", systemImage: "plus")
                         }
-                        .transition(railTransition)
+                        .help("Nouvelle tâche (⌘N)")
+                    }
                 }
-            }
         }
-        .ignoresSafeArea(.container, edges: .top)
-        .animation(DoneMotion.motion(DoneMotion.move, reduced: reduceMotion), value: inSession)
-        .animation(DoneMotion.motion(DoneMotion.move, reduced: reduceMotion), value: revealRail)
         .background {
             ShortcutKeys(
                 open: open,
-                openLists: { open(.lists(lastList)) },
                 onCapture: { showCapture = true },
-                onSearch: {
-                    screen = .home
-                    if engine.phase == .idle { searchRequested = true }
-                }
+                onSearch: { searchRequests += 1 }
             )
         }
-        .onChange(of: inSession) { revealRail = false }
+        // La barre latérale s'efface pendant une session, et revient comme on l'avait laissée.
+        .onChange(of: inSession) { _, active in
+            withAnimation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion)) {
+                columns = active || sidebarHidden ? .detailOnly : .all
+            }
+        }
+        .onChange(of: columns) { _, visibility in
+            if !inSession { sidebarHidden = visibility == .detailOnly }
+        }
         .onChange(of: model.isPlanFinished) { _, finished in
             if finished { planCelebrations += 1 }
         }
@@ -96,43 +93,6 @@ struct RootView: View {
         .sheet(isPresented: $showCapture) {
             CaptureSheet()
                 .environment(model)
-        }
-    }
-
-    /// Le rail : l'écran affiché, l'Inbox à trier, et le minuteur d'une session qui tourne ailleurs.
-    private var rail: some View {
-        // Chaque seconde pendant une session, pour le minuteur ; sinon chaque minute.
-        TimelineView(.periodic(from: .now, by: engine.phase == .idle ? 60 : 1)) { _ in
-            Rail(
-                selection: railSelection,
-                inboxCount: model.openCount(in: .inbox),
-                timer: engine.phase == .idle || inSession ? nil : engine.menuBarText,
-                homeBursts: planCelebrations,
-                onCapture: { showCapture = true },
-                onSelect: { destination in
-                    revealRail = false
-                    switch destination {
-                    case .home: open(.home)
-                    case .calendar: open(.calendar)
-                    case .notes: open(.notes)
-                    case .lists: open(.lists(lastList))
-                    case .stats: open(.stats)
-                    case .settings: open(.settings)
-                    }
-                },
-                onTimer: { open(.home) }
-            )
-        }
-    }
-
-    private var railSelection: RailDestination? {
-        switch screen {
-        case .home: .home
-        case .calendar: .calendar
-        case .notes: .notes
-        case .lists: .lists
-        case .stats: .stats
-        case .settings: .settings
         }
     }
 
@@ -169,17 +129,12 @@ struct RootView: View {
     }
 
     private func open(_ target: Screen) {
-        if case .lists(let list) = target { lastList = list }
         screen = target
     }
 
-    /// Le rail glisse depuis la gauche ; avec « Réduire les animations », il apparaît en fondu.
-    private var railTransition: AnyTransition {
-        reduceMotion ? .opacity : .move(edge: .leading)
-    }
-
-    /// Sur Ma journée, toute phase autre que le repos est une session : le rail s'efface, il ne reste
-    /// que la tâche et le minuteur. Ailleurs, la session continue et le rail montre son minuteur.
+    /// Sur Ma journée, toute phase autre que le repos est une session : la barre latérale s'efface, il ne
+    /// reste que la tâche et le minuteur. Ailleurs, la session continue et Ma journée montre son minuteur
+    /// dans la barre latérale.
     private var inSession: Bool {
         screen == .home && engine.phase != .idle
     }
@@ -189,8 +144,7 @@ struct RootView: View {
             if let message = model.errorMessage {
                 ErrorBanner(message: message) { model.errorMessage = nil }
                     .padding(.horizontal, DoneSpace.s32)
-                    .padding(.top, DoneSpace.s20)
-                    .padding(.bottom, DoneSpace.s8)
+                    .padding(.top, DoneSpace.s12)
             }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -204,7 +158,7 @@ struct RootView: View {
     private var detail: some View {
         Group { screenContent }
             .transition(.opacity)
-            .animation(DoneMotion.screen, value: railSelection)
+            .animation(DoneMotion.screen, value: screen)
     }
 
     @ViewBuilder
@@ -212,35 +166,24 @@ struct RootView: View {
         switch screen {
         case .home:
             if engine.phase == .idle {
-                HomeView(searchRequested: $searchRequested, open: open)
+                HomeView(open: open)
             } else {
                 SessionScreen()
             }
         case .calendar:
             CalendarView()
-                .padding(.top, 26)
         case .notes:
             NotesView()
-                .padding(.top, 26)
-        case .lists:
-            ListsView(list: Binding(
-                get: {
-                    if case .lists(let list) = screen { return list }
-                    return lastList
-                },
-                set: { open(.lists($0)) }
-            ))
+        case .lists(let list):
+            TaskListView(list: list) { open(.lists($0)) }
+                .id(list)
         case .stats:
             StatsView()
-                .padding(.top, 26)
-        case .settings:
-            SettingsView()
-                .padding(.top, 26)
         }
     }
 }
 
-/// La session de focus en plein écran : une réunion en cours en haut quand la session est interrompue,
+/// La session de focus sur tout l'écran : une réunion en cours en haut quand la session est interrompue,
 /// puis la phase (minuteur, interruption, bilan de la session, pause).
 private struct SessionScreen: View {
     @Environment(AppModel.self) private var model
@@ -258,6 +201,7 @@ private struct SessionScreen: View {
             }
             FocusView()
         }
+        .navigationTitle("Ma journée")
     }
 
     private var isInterrupted: Bool {
@@ -266,11 +210,10 @@ private struct SessionScreen: View {
     }
 }
 
-/// Raccourcis clavier, toujours actifs, même en session quand le rail est masqué.
+/// Raccourcis clavier, toujours actifs, même quand la barre latérale est repliée. ⌘, est celui des
+/// réglages du système, et ⌃⌘S vient avec la barre latérale.
 private struct ShortcutKeys: View {
     let open: (RootView.Screen) -> Void
-    /// ⌘4 : la dernière liste ouverte.
-    let openLists: () -> Void
     let onCapture: () -> Void
     let onSearch: () -> Void
 
@@ -282,12 +225,10 @@ private struct ShortcutKeys: View {
                 .keyboardShortcut("2")
             Button("Notes") { open(.notes) }
                 .keyboardShortcut("3")
-            Button("Listes", action: openLists)
+            Button("Toutes les tâches") { open(.lists(.all)) }
                 .keyboardShortcut("4")
             Button("Stats") { open(.stats) }
                 .keyboardShortcut("5")
-            Button("Réglages") { open(.settings) }
-                .keyboardShortcut(",")
             Button("Nouvelle tâche", action: onCapture)
                 .keyboardShortcut("n")
             Button("Rechercher", action: onSearch)

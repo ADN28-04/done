@@ -1,7 +1,8 @@
 import Foundation
 
-/// Titre d'accueil de Ma journée : une salutation (`DayGreeting`), puis une phrase de faits sur ce qui
-/// reste à faire. Nombres en lettres jusqu'à dix, pas de point d'exclamation, pas de « Bravo ».
+/// Titre de Ma journée dans la barre d'outils : une salutation (`DayGreeting`), et dessous une phrase de
+/// faits sur ce qui reste à faire. Nombres en lettres jusqu'à dix, pas de point d'exclamation, pas de
+/// « Bravo ».
 enum DaySummary {
     /// Ce que dit la phrase : les faits de la journée.
     struct Facts: Equatable {
@@ -29,14 +30,27 @@ enum DaySummary {
         return fullName.split(whereSeparator: \.isWhitespace).first.map(String.init)
     }
 
-    /// La phrase de faits telle qu'elle suit la salutation : en minuscule après une virgule, avec une
-    /// majuscule après un point ou une question (« Un café d'abord ? Trois tâches… »).
-    static func sentence(_ sentence: String, after salutation: String) -> String {
-        guard let last = salutation.trimmingCharacters(in: .whitespaces).last, last == "." || last == "?" else { return sentence }
-        return sentence.prefix(1).uppercased() + sentence.dropFirst()
+    /// La salutation en titre : sans la virgule ni le point de sa fin (« Bonjour Camille »). Une question
+    /// garde son point d'interrogation.
+    static func title(_ salutation: String) -> String {
+        trimmingEnd(salutation, of: [",", "."])
     }
 
-    /// La phrase de faits, en minuscule après la salutation, avec son point final.
+    /// La phrase de faits sous le titre : avec une majuscule, sans point final (« Trois tâches et deux
+    /// réunions aujourd'hui »).
+    static func subtitle(_ sentence: String) -> String {
+        let text = trimmingEnd(sentence, of: ["."])
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    private static func trimmingEnd(_ text: String, of characters: Set<Character>) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard let last = trimmed.last, characters.contains(last) else { return trimmed }
+        return String(trimmed.dropLast())
+    }
+
+    /// La phrase de faits, en minuscule, avec son point final. `subtitle` la met en forme pour la barre
+    /// d'outils.
     static func sentence(_ facts: Facts, at date: Date = .now, calendar: Calendar = .current) -> String {
         if facts.absence != nil {
             return "jour de congé. Rien de prévu."

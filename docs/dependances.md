@@ -114,7 +114,7 @@ Domaine `com.adnan.done`. Les clés des réglages sont dans `SettingsKey` (`Core
 | `rules.idleReminder` | activé | Rappel quand rien n'est lancé depuis 20 min |
 | `capture.shortcut` | ⌃⌥N | Raccourci global (⌃⌥T, ⌃⌥Espace ou aucun) |
 | `reminders.enabled`, `reminders.list` | désactivé, `Done` | Boîte d'arrivée Rappels |
-| `sidebar.*` | rien de replié | Sections et projets repliés dans Listes |
+| `sidebar.*` | rien de replié | Barre latérale : repliée ou non (`sidebar.hidden`), sections et projets repliés |
 | `home.firstName` | vide | Prénom de la salutation (sinon celui du compte macOS) |
 | `home.lastOpen`, `home.greeting.*` | vide | Mémoire de la salutation |
 | `resume.notes` | vide | Notes de reprise, par tâche |

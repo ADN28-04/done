@@ -146,6 +146,7 @@ final class AppModel {
 
     func listName(_ list: TaskList) -> String {
         switch list {
+        case .all: "Toutes les tâches"
         case .inbox: "Inbox"
         case .project(let id): projectName(id)
         case .tag(let name): name

@@ -34,13 +34,11 @@ struct CalendarView: View {
             let busiest = days.map { dueTasks(on: $0, now: now).count }.max() ?? 0
             let dueHeight = min(max(CGFloat(busiest) * Self.dueRow + DoneSpace.s8, 40), 5 * Self.dueRow + DoneSpace.s8)
             VStack(alignment: .leading, spacing: 0) {
-                header(days: days, now: now)
                 row {
                     ForEach(days, id: \.self) { day in
                         dayHeader(day, now: now)
                     }
                 }
-                .padding(.top, DoneSpace.s20)
                 row {
                     ForEach(days, id: \.self) { day in
                         dueCell(day, now: now, height: dueHeight)
@@ -78,10 +76,13 @@ struct CalendarView: View {
                     }
                 }
             }
+            .navigationSubtitle(summary(days: days, now: now))
         }
+        .navigationTitle("Calendrier")
+        .toolbar { WeekNavigation(offset: $weekOffset, resetTitle: "Aujourd'hui") }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, DoneSpace.s40)
-        .padding(.top, DoneSpace.s4)
+        .padding(.top, DoneSpace.s12)
         .padding(.bottom, DoneSpace.s24)
         .sheet(item: $editing) { task in
             TaskEditorSheet(taskID: task.id)
@@ -123,38 +124,14 @@ struct CalendarView: View {
         }
     }
 
-    // MARK: En-tête
+    // MARK: Barre d'outils
 
-    private func header(days: [Date], now: Date) -> some View {
-        let week = WorkWeek.interval(containing: reference(now))
-        return HStack(alignment: .bottom, spacing: DoneSpace.s8) {
-            VStack(alignment: .leading, spacing: DoneSpace.s4) {
-                Text(Format.weekTitle(week))
-                    .doneText(.displayL)
-                    .foregroundStyle(DoneColor.textPrimary)
-                Text(summary(days: days, now: now))
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-            }
-            Spacer()
-            Button { weekOffset -= 1 } label: { Image(systemName: "chevron.left") }
-                .buttonStyle(DoneIconButtonStyle())
-                .help("Semaine précédente")
-            Button("Cette semaine") { weekOffset = 0 }
-                .buttonStyle(DoneButtonStyle())
-                .disabled(weekOffset == 0)
-            Button { weekOffset += 1 } label: { Image(systemName: "chevron.right") }
-                .buttonStyle(DoneIconButtonStyle())
-                .help("Semaine suivante")
-        }
-    }
-
-    /// « 4 réunions · 7 échéances · 2 h 10 de focus ».
+    /// Sous le titre : « Du 14 au 20 décembre · 4 réunions · 7 échéances · 2 h 10 de focus ».
     private func summary(days: [Date], now: Date) -> String {
         let meetings = days.reduce(0) { $0 + model.store.meetings(on: $1).count }
         let due = days.reduce(0) { $0 + dueTasks(on: $1, now: now).count }
         let focus = days.reduce(0) { $0 + focusMinutes(on: $1) }
-        var parts = [plural(meetings, "réunion"), plural(due, "échéance")]
+        var parts = [Format.weekRange(WorkWeek.interval(containing: reference(now))), plural(meetings, "réunion"), plural(due, "échéance")]
         if focus > 0 { parts.append("\(Format.minutes(focus)) de focus") }
         return parts.joined(separator: " · ")
     }

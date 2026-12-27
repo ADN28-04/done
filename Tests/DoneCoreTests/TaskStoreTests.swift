@@ -36,6 +36,46 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertTrue(store.contains(task, in: .inbox))
     }
 
+    // MARK: Listes
+
+    /// Deux projets, dont un avec un sous-projet, une tâche avec étiquette et une dans l'Inbox.
+    private func storeWithLists() throws -> (store: TaskStore, site: Project, home: Project, hiring: Project) {
+        var store = TaskStore()
+        let site = try XCTUnwrap(store.addProject(named: "Site"))
+        let home = try XCTUnwrap(store.addProject(named: "Accueil", parentID: site.id))
+        let hiring = try XCTUnwrap(store.addProject(named: "Recrutement"))
+        store.addTask(title: "Maquette", projectID: home.id)
+        store.addTask(title: "Idée", projectID: nil)
+        store.addTask(TaskDraft(title: "Reporting", tags: ["Run"]))
+        store.addTask(title: "Cadrage", projectID: site.id)
+        return (store, site, home, hiring)
+    }
+
+    func testAllTasksAreGroupedByProject() throws {
+        let (store, site, home, _) = try storeWithLists()
+        let groups = store.groups(of: store.tasks, in: .all)
+
+        XCTAssertEqual(groups.map(\.project?.id), [nil, site.id, home.id], "sans projet d'abord, puis l'ordre des projets, sans ceux qui sont vides")
+        XCTAssertEqual(groups.map { $0.tasks.map(\.title) }, [["Idée", "Reporting"], ["Cadrage"], ["Maquette"]])
+        XCTAssertTrue(store.tasks.allSatisfy { store.contains($0, in: .all) })
+    }
+
+    func testProjectShowsItsSubprojectsEvenEmpty() throws {
+        let (store, site, home, hiring) = try storeWithLists()
+        let shown = store.tasks.filter { store.contains($0, in: .project(site.id)) }
+        XCTAssertEqual(store.groups(of: shown, in: .project(site.id)).map(\.project?.id), [nil, home.id])
+        XCTAssertEqual(store.groups(of: [], in: .project(site.id)).map(\.project?.id), [home.id], "pas de premier groupe vide au-dessus d'un sous-projet")
+        XCTAssertEqual(store.groups(of: [], in: .project(hiring.id)), [TaskGroup(project: nil, tasks: [])])
+        XCTAssertEqual(store.groups(of: shown, in: .inbox).count, 1)
+    }
+
+    func testFilingIntoAllTasksChangesNothing() throws {
+        let (store, _, _, _) = try storeWithLists()
+        var after = store
+        after.file(try XCTUnwrap(store.tasks.first { $0.title == "Maquette" }).id, into: .all)
+        XCTAssertEqual(after, store)
+    }
+
     func testInboxHoldsOnlyTasksWithoutProjectOrTag() throws {
         var store = TaskStore()
         var tagged = try XCTUnwrap(store.addTask(title: "Reporting", projectID: nil))

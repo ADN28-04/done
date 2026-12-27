@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Les réglages, dans la fenêtre du système (menu Done, ou ⌘,).
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -50,10 +51,6 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DoneSpace.s24) {
-                Text("Réglages")
-                    .doneText(.displayL)
-                    .foregroundStyle(DoneColor.textPrimary)
-
                 SettingsSection("Accueil", footer: firstNameFooter) {
                     textRow("Prénom", text: $firstName)
                 }
@@ -274,11 +271,13 @@ struct SettingsView: View {
                 }
             }
             .frame(width: 600)
-            .padding(.top, DoneSpace.s4)
-            .padding(.bottom, DoneSpace.s24)
+            .padding(.vertical, DoneSpace.s24)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.never)
+        // La fenêtre des réglages a une taille fixe ; le contenu défile.
+        .frame(width: 680, height: 680)
+        .background(DoneColor.bgCanvas)
     }
 
     // MARK: Lignes

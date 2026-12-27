@@ -7,7 +7,7 @@ struct StatsView: View {
             ScrollView {
                 FocusStatsView(width: max(proxy.size.width - 2 * DoneSpace.s40, 0))
                     .padding(.horizontal, DoneSpace.s40)
-                    .padding(.top, DoneSpace.s4)
+                    .padding(.top, DoneSpace.s12)
                     .padding(.bottom, DoneSpace.s24)
             }
             .scrollIndicators(.never)
@@ -39,18 +39,18 @@ struct FocusStatsView: View {
         let week = Stats.week(containing: reference)
         let numbers = WeekNumbers(week: week, isCurrent: weekOffset == 0, now: now, sessions: sessions.map(\.fact), plans: plans) { model.absence(on: $0) != nil }
 
-        VStack(alignment: .leading, spacing: DoneSpace.s24) {
-            PeriodHeader(title: weekTitle, subtitle: Format.weekRange(week), canGoForward: weekOffset < 0) { weekOffset += $0 }
-            grid(numbers)
-        }
-        // Les barres poussent à l'arrivée et quand on change de semaine : deux gestes de la personne.
-        .task(id: weekOffset) {
-            var reset = Transaction()
-            reset.disablesAnimations = true
-            withTransaction(reset) { grown = false }
-            try? await Task.sleep(for: .milliseconds(30))
-            withAnimation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion)) { grown = true }
-        }
+        grid(numbers)
+            .navigationTitle("Stats")
+            .navigationSubtitle("\(weekTitle) · \(Format.weekRange(week).lowercased())")
+            .toolbar { WeekNavigation(offset: $weekOffset, resetTitle: "Cette semaine", canGoForward: weekOffset < 0) }
+            // Les barres poussent à l'arrivée et quand on change de semaine : deux gestes de la personne.
+            .task(id: weekOffset) {
+                var reset = Transaction()
+                reset.disablesAnimations = true
+                withTransaction(reset) { grown = false }
+                try? await Task.sleep(for: .milliseconds(30))
+                withAnimation(DoneMotion.motion(DoneMotion.arrive, reduced: reduceMotion)) { grown = true }
+            }
     }
 
     private var weekTitle: String {
@@ -501,35 +501,6 @@ private struct PomodoroDots: View {
 }
 
 // MARK: Composants des stats
-
-/// Titre de période, sous-titre et flèches.
-private struct PeriodHeader: View {
-    let title: String
-    let subtitle: String
-    let canGoForward: Bool
-    let move: (Int) -> Void
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: DoneSpace.s8) {
-            VStack(alignment: .leading, spacing: DoneSpace.s4) {
-                Text(title)
-                    .doneText(.displayL)
-                    .foregroundStyle(DoneColor.textPrimary)
-                Text(subtitle)
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-            }
-            Spacer()
-            Button { move(-1) } label: { Image(systemName: "chevron.left") }
-                .buttonStyle(DoneIconButtonStyle())
-                .help("Période précédente")
-            Button { move(1) } label: { Image(systemName: "chevron.right") }
-                .buttonStyle(DoneIconButtonStyle())
-                .disabled(!canGoForward)
-                .help("Période suivante")
-        }
-    }
-}
 
 /// Une ligne de jauge : libellé, valeur et barre proportionnelle, qui pousse avec les barres du jour.
 private struct MeterRow: View {

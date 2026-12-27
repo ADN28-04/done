@@ -64,6 +64,32 @@ enum SystemBridge {
         return false
     }
 
+    private static var arrowMonitor: Any?
+
+    /// ↑ et ↓ pendant qu'on tape dans la recherche de la barre d'outils : le champ les garderait pour son
+    /// curseur, alors qu'elles choisissent un résultat. `action` reçoit -1 ou 1.
+    static func followArrows(_ action: @escaping @MainActor (Int) -> Void) {
+        stopFollowingArrows()
+        arrowMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            // Seulement dans la fenêtre qui a une barre d'outils, curseur dans un champ, sans ⌘ ni ⌥.
+            guard let window = event.window, window.toolbar != nil, window.firstResponder is NSText,
+                  event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
+            else { return event }
+            // Codes des touches ↑ et ↓, les mêmes sur tous les claviers.
+            switch event.keyCode {
+            case 126: action(-1)
+            case 125: action(1)
+            default: return event
+            }
+            return nil
+        }
+    }
+
+    static func stopFollowingArrows() {
+        if let arrowMonitor { NSEvent.removeMonitor(arrowMonitor) }
+        arrowMonitor = nil
+    }
+
     static func onTerminate(_ action: @escaping @MainActor () -> Void) {
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,

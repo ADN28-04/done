@@ -130,7 +130,7 @@ enum DoneRadius {
     static let md: CGFloat = 10
     /// Groupe : toutes les cartes de contenu, les encadrés, les tuiles de note.
     static let lg: CGFloat = 16
-    /// Barre latérale : le rayon de la fenêtre (26) moins sa marge (8).
+    /// Barre latérale : le rayon de la fenêtre (26) moins sa marge (8). Pour mémoire : macOS la dessine.
     static let sidebar: CGFloat = 18
     /// Fiche d'un bloc, résultats de la recherche.
     static let popover: CGFloat = 22
@@ -602,18 +602,21 @@ private struct DoneButtonBody: View {
 }
 
 /// Bouton rond qui ne porte qu'une icône, sur actionSecondary : 36, icône de 15 ; dans une ligne
-/// (`compact`), 28 et 12. Toujours avec une aide au survol qui dit ce qu'il fait.
+/// (`compact`), 28 et 12 ; nu (`bare`), sans fond au repos, dans la barre latérale. Toujours avec une aide
+/// au survol qui dit ce qu'il fait. Dans la barre d'outils, un simple `Button` : macOS dessine le verre.
 struct DoneIconButtonStyle: ButtonStyle {
     var compact = false
+    var bare = false
 
     func makeBody(configuration: Configuration) -> some View {
-        DoneIconButtonBody(configuration: configuration, compact: compact)
+        DoneIconButtonBody(configuration: configuration, compact: compact, bare: bare)
     }
 }
 
 private struct DoneIconButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let compact: Bool
+    let bare: Bool
     @Environment(\.isEnabled) private var isEnabled
     @State private var hovered = false
 
@@ -631,8 +634,10 @@ private struct DoneIconButtonBody: View {
     }
 
     private var background: Color {
+        let active = hovered || configuration.isPressed
+        if bare { return isEnabled && active ? DoneColor.surfaceHover : .clear }
         guard isEnabled else { return DoneColor.actionDisabled }
-        return hovered || configuration.isPressed ? DoneColor.surfaceSelected : DoneColor.actionSecondary
+        return active ? DoneColor.surfaceSelected : DoneColor.actionSecondary
     }
 }
 
@@ -725,7 +730,7 @@ struct DoneSegmented<Value: Hashable>: View {
             Capsule(style: .continuous)
                 .fill(DoneColor.surfaceThumb)
                 .shadow(color: DoneColor.shadowControl, radius: 3, y: 2)
-                .keyframeAnimator(initialValue: ThumbStretch(), trigger: reduceMotion ? 0 : index) { content, stretch in
+                .keyframeAnimator(initialValue: MotionPulse(), trigger: reduceMotion ? 0 : index) { content, stretch in
                     content.scaleEffect(x: 1 + 0.12 * stretch.amount, y: 1 - 0.08 * stretch.amount)
                 } keyframes: { _ in
                     KeyframeTrack(\.amount) {
@@ -741,8 +746,9 @@ struct DoneSegmented<Value: Hashable>: View {
     }
 }
 
-/// Étirement du segment choisi pendant qu'il glisse : 0 au repos, 1 au plus long.
-private struct ThumbStretch {
+/// Un mouvement qui part et revient : 0 au repos, 1 au plus fort. Le segment choisi qui s'étire en
+/// glissant, le compteur de l'Inbox qui saute.
+private struct MotionPulse {
     var amount: CGFloat = 0
 }
 
@@ -1074,7 +1080,7 @@ struct FoundChip: View {
 
 // MARK: Raccourcis
 
-/// Touche de raccourci, comme le « ⌘K » d'une recherche : texte seul, 12, de la couleur du texte qui
+/// Touche de raccourci : texte seul, 12, de la couleur du texte qui
 /// l'entoure. Montre un raccourci sans prendre la parole.
 struct KeyCap: View {
     let key: String
@@ -1105,7 +1111,7 @@ struct ShortcutHint: View {
     }
 }
 
-/// Les raccourcis d'une liste de tâches, à droite de son titre.
+/// Les raccourcis d'une liste de tâches, au bas de la liste.
 struct ListShortcutHints: View {
     /// ⌘↑ ⌘↓ pour déplacer : dans une liste rangée à la main, pas sur Aujourd'hui.
     var canMove = true
@@ -1125,17 +1131,19 @@ struct ListShortcutHints: View {
 
 // MARK: Navigation
 
-/// Élément de navigation : pilule de 34, marge 12, icône 16, compteur en chiffres tabulaires à droite.
-/// Un projet qui a des sous-projets porte un chevron pour les replier.
-/// Actif : surface.selected et graisse Bold.
+/// Élément de la barre latérale : 32 de haut, rayon sm, marge 10, icône de 18, compteur à droite. Choisi :
+/// surfaceSelected, icône et nom en stateActiveText, Semibold. Un projet qui a des sous-projets porte un
+/// chevron pour les replier. La liste du système ne suffit pas : elle remplirait la ligne choisie de bleu,
+/// réservé au bouton principal.
 struct NavItem: View {
     let title: String
-    let icon: Image
-    /// Couleur propre de l'icône : le soleil d'« Aujourd'hui » reste en braise (accent), même au repos.
-    var iconColor: Color?
-    /// Pour une icône qui fête une réussite : augmente d'un à chaque éclat (plan du jour bouclé).
-    var burstCount: Int?
+    /// SF Symbol.
+    let symbol: String
     var counter: String?
+    /// Augmente d'un quand une tâche entre dans la liste : le compteur de l'Inbox saute.
+    var popCount = 0
+    /// Augmente d'un quand le plan du jour est bouclé : l'icône de Ma journée fait un éclat.
+    var burstCount = 0
     let isSelected: Bool
     var isDropTarget = false
     /// `nil` sans sous-éléments ; sinon, vrai quand ils sont dépliés.
@@ -1143,27 +1151,25 @@ struct NavItem: View {
     var onToggle: () -> Void = {}
     let action: () -> Void
 
-    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     var body: some View {
-        let shape = Capsule(style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: DoneRadius.sm, style: .continuous)
         Button(action: action) {
-            HStack(spacing: DoneSpace.s8) {
-                iconView
+            HStack(spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                    .frame(width: 18, height: 18)
                     .background {
-                        if let burstCount {
-                            SunBurst(count: burstCount, distance: 16, scale: 0.55)
-                        }
+                        SunBurst(count: burstCount, distance: 16, scale: 0.55)
                     }
                 Text(title)
-                    .font(isSelected ? .sans(14, .bold) : .done(.body))
+                    .font(isSelected ? .sans(13, .semibold) : .done(.body))
                     .lineLimit(1)
-                Spacer(minLength: 4)
+                Spacer(minLength: DoneSpace.s4)
                 if let counter {
-                    Text(counter)
-                        .font(.done(.numericS))
-                        .foregroundStyle(DoneColor.textSecondary)
+                    counterView(counter)
                 }
                 if let isExpanded {
                     Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
@@ -1176,9 +1182,9 @@ struct NavItem: View {
                         .help(isExpanded ? "Replier les sous-projets" : "Déplier les sous-projets")
                 }
             }
-            .foregroundStyle(isEnabled ? DoneColor.textPrimary : DoneColor.textDisabled)
-            .padding(.horizontal, DoneSpace.s12)
-            .frame(height: 34)
+            .foregroundStyle(isSelected ? DoneColor.stateActiveText : DoneColor.textPrimary)
+            .padding(.horizontal, 10)
+            .frame(height: 32)
             .background(isSelected ? DoneColor.surfaceSelected : (hovered ? DoneColor.surfaceHover : Color.clear), in: shape)
             .overlay(shape.strokeBorder(DoneColor.focusRing, lineWidth: isDropTarget ? 2 : 0))
             .contentShape(shape)
@@ -1186,21 +1192,21 @@ struct NavItem: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    @ViewBuilder
-    private var iconView: some View {
-        let image = icon
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 15, height: 15)
-            .frame(width: 16, height: 16)
-        if let iconColor {
-            image.foregroundStyle(iconColor)
-        } else {
-            image
-        }
+    private func counterView(_ text: String) -> some View {
+        Text(text)
+            .font(.done(.numericS))
+            .foregroundStyle(DoneColor.textSecondary)
+            .keyframeAnimator(initialValue: MotionPulse(), trigger: reduceMotion ? 0 : popCount) { content, jump in
+                content.scaleEffect(1 + 0.4 * jump.amount)
+            } keyframes: { _ in
+                KeyframeTrack(\.amount) {
+                    CubicKeyframe(1, duration: DoneMotion.fast)
+                    CubicKeyframe(0, duration: DoneMotion.base)
+                }
+            }
     }
 }
 
@@ -1305,61 +1311,7 @@ struct MeetingBlock: View {
     }
 }
 
-// MARK: Logo et anneaux
-
-/// Icône de l'app : carré arrondi blanc, réchauffé d'un halo braise en haut à droite et d'un halo rose en
-/// bas à gauche ; dessus, un anneau fin et sombre (trait de 30 sur 824) ouvert sur 60°, et un point
-/// braise au milieu de l'ouverture. Mêmes proportions que docs/design/icon.svg (carré de 824).
-/// Couleurs fixes : l'icône ne change pas avec le thème.
-struct DoneAppIcon: View {
-    var size: CGFloat = 90
-
-    private static let ink = fixed(0x24272D)
-    private static let ember = fixed(0xFF5924)
-    private static let warmStops: [Gradient.Stop] = [
-        .init(color: fixed(0xFFD9C9), location: 0),
-        .init(color: fixed(0xFFF4EF), location: 0.45),
-        .init(color: fixed(0xFFFFFF), location: 1),
-    ]
-    private static let pink = fixed(0xF7C6D8)
-
-    var body: some View {
-        let unit = size / 824
-        let ring = 480 * unit
-        let line = 30 * unit
-        // Milieu de l'ouverture : 330°, depuis midi dans le sens horaire, sur l'anneau.
-        let dotAngle = Angle.degrees(330).radians
-        let shape = RoundedRectangle(cornerRadius: 185 * unit, style: .continuous)
-        ZStack {
-            shape
-                .fill(RadialGradient(stops: Self.warmStops, center: UnitPoint(x: 0.85, y: 0.1), startRadius: 0, endRadius: 0.9 * size))
-            shape
-                .fill(RadialGradient(colors: [Self.pink.opacity(0.9), Self.pink.opacity(0)], center: UnitPoint(x: 0.1, y: 0.95), startRadius: 0, endRadius: 0.7 * size))
-            Circle()
-                .stroke(Self.ink.opacity(0.12), lineWidth: line)
-                .frame(width: ring, height: ring)
-            Circle()
-                .trim(from: 0, to: 300.0 / 360.0)
-                .stroke(Self.ink, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .frame(width: ring, height: ring)
-            Circle()
-                .fill(Self.ember)
-                .frame(width: 80 * unit, height: 80 * unit)
-                .offset(x: ring / 2 * sin(dotAngle), y: -ring / 2 * cos(dotAngle))
-        }
-        .frame(width: size, height: size)
-    }
-
-    private static func fixed(_ hex: UInt32) -> Color {
-        Color(
-            .sRGB,
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
-    }
-}
+// MARK: Anneaux
 
 /// Anneau : la part restante, depuis midi, dans le sens horaire. Trait 6, fin comme le logo : la durée
 /// de la carte Prochaine action (86) et la fin de pomodoro (56). Le minuteur de session est `FocusTimer`.

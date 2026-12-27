@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Session de focus, en plein écran : une seule chose à la fois. Au repos, Ma journée prend la place.
+/// Session de focus, sur tout l'écran : une seule chose à la fois. Au repos, Ma journée prend la place.
 struct FocusView: View {
     @Environment(AppModel.self) private var model
     @Environment(FocusEngine.self) private var engine

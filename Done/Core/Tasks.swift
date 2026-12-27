@@ -159,12 +159,22 @@ struct Meeting: Codable, Identifiable, Hashable {
     func contains(_ date: Date) -> Bool { start <= date && date < end }
 }
 
-/// Ce qu'affiche une liste : l'Inbox (ni projet ni étiquette), un projet, ou une étiquette.
-/// Une tâche peut apparaître à la fois dans son projet et sous ses étiquettes.
+/// Ce qu'affiche une liste : toutes les tâches, l'Inbox (ni projet ni étiquette), un projet, ou une
+/// étiquette. Une tâche peut apparaître à la fois dans son projet et sous ses étiquettes.
 enum TaskList: Hashable {
+    case all
     case inbox
     case project(String)
     case tag(String)
+}
+
+/// Un groupe de tâches dans une liste : celles de la liste elle-même (`project` à `nil`), ou celles d'un
+/// projet, qui donne son titre au groupe.
+struct TaskGroup: Identifiable, Equatable {
+    let project: Project?
+    let tasks: [TodoTask]
+
+    var id: String { project?.id ?? "self" }
 }
 
 /// Tâche en cours de saisie, avec tous ses détails : la capture la crée d'un coup,
@@ -263,9 +273,34 @@ struct TaskStore: Codable, Equatable {
     /// La tâche appartient-elle à cette liste ? Un projet couvre aussi ses sous-projets.
     func contains(_ task: TodoTask, in list: TaskList) -> Bool {
         switch list {
+        case .all: true
         case .inbox: task.projectID == nil && task.tags.isEmpty
         case .project(let id): task.projectID.map { $0 == id || project($0)?.parentID == id } ?? false
         case .tag(let name): task.tags.contains(name)
+        }
+    }
+
+    /// Les tâches d'une liste (`tasks`, déjà dans l'ordre), en groupes. Un projet montre ses tâches, puis
+    /// chaque sous-projet, même vide. « Toutes les tâches » montre celles qui n'ont pas de projet, puis
+    /// chaque projet et sous-projet qui en a, dans l'ordre de la barre latérale. Ailleurs, un seul groupe.
+    func groups(of tasks: [TodoTask], in list: TaskList) -> [TaskGroup] {
+        switch list {
+        case .inbox, .tag:
+            return [TaskGroup(project: nil, tasks: tasks)]
+        case .project(let id):
+            let own = tasks.filter { $0.projectID == id }
+            let children = subprojects(of: id)
+            let first = own.isEmpty && !children.isEmpty ? [] : [TaskGroup(project: nil, tasks: own)]
+            return first + children.map { sub in
+                TaskGroup(project: sub, tasks: tasks.filter { $0.projectID == sub.id })
+            }
+        case .all:
+            let loose = tasks.filter { project($0.projectID) == nil }
+            let first = loose.isEmpty ? [] : [TaskGroup(project: nil, tasks: loose)]
+            return first + sortedProjects.compactMap { project in
+                let own = tasks.filter { $0.projectID == project.id }
+                return own.isEmpty ? nil : TaskGroup(project: project, tasks: own)
+            }
         }
     }
 
@@ -303,10 +338,13 @@ struct TaskStore: Codable, Equatable {
     }
 
     /// Range une tâche de premier niveau dans une liste : l'Inbox la vide de son projet et de ses
-    /// étiquettes, un projet la déplace, une étiquette s'ajoute aux siennes.
+    /// étiquettes, un projet la déplace, une étiquette s'ajoute aux siennes. « Toutes les tâches » ne
+    /// range rien.
     mutating func file(_ id: String, into list: TaskList) {
         guard var task = self[id], task.parentID == nil else { return }
         switch list {
+        case .all:
+            return
         case .inbox:
             task.projectID = nil
             task.tags = []

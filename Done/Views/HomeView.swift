@@ -2,18 +2,16 @@ import SwiftData
 import SwiftUI
 
 /// Ma journée (⌘1), l'écran d'arrivée, en trois cartes pour peu de charge mentale (maquette validée :
-/// `docs/design/mymind/maquettes/ma-journee-simplifiee.html`). La salutation en haut ; à gauche,
-/// Maintenant (la prochaine action) puis Aujourd'hui (le plan, les express, une ligne pour les
-/// échéances hors plan) ; à droite, la journée heure par heure ; la barre de saisie en bas. La
-/// recherche n'apparaît qu'avec ⌘K. Le clavier des listes (↑ ↓, Espace, ↩) parcourt le plan puis les express.
+/// `docs/design/mymind/maquettes/ma-journee-simplifiee.html`). La salutation et la phrase du jour dans
+/// la barre d'outils ; à gauche, Maintenant (la prochaine action) puis Aujourd'hui (le plan, les express,
+/// une ligne pour les échéances hors plan) ; à droite, la journée heure par heure ; la barre de saisie en
+/// bas. Le clavier des listes (↑ ↓, Espace, ↩) parcourt le plan puis les express.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(FocusEngine.self) private var engine
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \FocusSession.startedAt) private var sessions: [FocusSession]
     @AppStorage(SettingsKey.firstName) private var firstName = ""
-    /// ⌘K : la recherche apparaît et prend le focus.
-    @Binding var searchRequested: Bool
     let open: (RootView.Screen) -> Void
 
     @State private var ignoreMeetings = false
@@ -58,10 +56,8 @@ struct HomeView: View {
             let allExpress = DayAgenda.express(in: model.index.all)
             let express = showAllExpress ? allExpress : Array(allExpress.prefix(Self.expressShown))
             let order = (plan + express).map(\.id)
+            let greeting = salutation(at: now)
             VStack(alignment: .leading, spacing: DoneSpace.s20) {
-                header(now: now, openTasks: plan.count, express: allExpress.count)
-                    // Les résultats de la recherche passent par-dessus les cartes.
-                    .zIndex(1)
                 GeometryReader { proxy in
                     ScrollView {
                         grid(size: proxy.size, now: now, suggestion: suggestion, plan: plan, express: express, hiddenExpress: allExpress.count - express.count, due: due)
@@ -102,8 +98,12 @@ struct HomeView: View {
                 HomeCaptureBar()
             }
             .padding(.horizontal, 36)
-            .padding(.top, 30)
+            .padding(.top, DoneSpace.s12)
             .padding(.bottom, DoneSpace.s20)
+            .navigationTitle(DaySummary.title(greeting))
+            .navigationSubtitle(DaySummary.subtitle(summary(now: now, openTasks: plan.count, express: allExpress.count)))
+            // Retenue pour ne pas la répéter demain.
+            .task(id: greeting) { model.rememberGreeting(greeting, on: now) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // À l'ouverture, les cartes ont le focus : les raccourcis des listes marchent tout de suite.
@@ -141,9 +141,10 @@ struct HomeView: View {
         }
     }
 
-    // MARK: En-tête
+    // MARK: Barre d'outils
 
-    private func header(now: Date, openTasks: Int, express: Int) -> some View {
+    /// La phrase de faits, sous la salutation.
+    private func summary(now: Date, openTasks: Int, express: Int) -> String {
         let calendar = Calendar.current
         let meetings = model.meetingsToday
         let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? now
@@ -156,32 +157,24 @@ struct HomeView: View {
             meetingsLeft: meetings.filter { $0.end > now }.count,
             afternoonFree: calendar.component(.hour, from: now) < 12 && !meetings.contains { $0.end > noon }
         )
-        let name = DaySummary.firstName(setting: firstName, fullName: NSFullUserName())
+        return DaySummary.sentence(facts, at: now)
+    }
+
+    /// Le titre : la salutation du moment, jamais celle de la veille.
+    private func salutation(at now: Date) -> String {
         let context = DayGreeting.Context(
             lastOpen: model.previousOpen,
             absence: model.absence(on: now) != nil,
             backFromLeave: previousWorkday(before: now).map { model.absence(on: $0) != nil } ?? false,
-            meetings: meetings.count,
+            meetings: model.meetingsToday.count,
             planFinished: model.isPlanFinished
         )
-        let salutation = DayGreeting.salutation(
+        return DayGreeting.salutation(
             at: now,
             context: context,
             previous: model.greetingMemory.avoid(today: Format.dayKey(now)),
-            name: name
+            name: DaySummary.firstName(setting: firstName, fullName: NSFullUserName())
         )
-        return HStack(alignment: .top, spacing: DoneSpace.s16) {
-            Greeting(
-                date: now,
-                salutation: salutation,
-                summary: DaySummary.sentence(DaySummary.sentence(facts, at: now), after: salutation)
-            )
-            // Retenue pour ne pas la répéter demain.
-            .task(id: salutation) { model.rememberGreeting(salutation, on: now) }
-            Spacer(minLength: DoneSpace.s16)
-            // Rien tant qu'on ne cherche pas : ⌘K fait apparaître la recherche.
-            GlobalSearchBox(focusRequest: $searchRequested, hidesWhenIdle: true)
-        }
     }
 
     /// Le jour ouvré d'avant : la veille, ou le vendredi un lundi.

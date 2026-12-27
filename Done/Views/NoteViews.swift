@@ -7,7 +7,7 @@ struct NoteRef: Identifiable, Hashable {
 
 // MARK: Écran Notes
 
-/// Toutes les notes : en tête la recherche, le filtre par type et la création ; dessous, la mosaïque
+/// Toutes les notes : en haut, chercher dans les notes, filtrer par type et créer ; dessous, la mosaïque
 /// des cartes de note. Une note ouverte prend toute la largeur, avec « Retour » vers la mosaïque.
 struct NotesView: View {
     @Environment(AppModel.self) private var model
@@ -29,7 +29,7 @@ struct NotesView: View {
                     }
                     .buttonStyle(DoneButtonStyle(kind: .plain, compact: true))
                     .padding(.horizontal, DoneSpace.s20)
-                    .padding(.top, DoneSpace.s4)
+                    .padding(.top, DoneSpace.s8)
                     NoteDetailView(noteID: selection) { self.selection = $0 }
                         .id(selection)
                 }
@@ -38,6 +38,8 @@ struct NotesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .navigationTitle("Notes")
+        .navigationSubtitle(book.notes.isEmpty ? "" : plural(book.notes.count, "note"))
     }
 
     private var filtered: [Note] {
@@ -51,10 +53,6 @@ struct NotesView: View {
     private var mosaic: some View {
         VStack(alignment: .leading, spacing: DoneSpace.s16) {
             HStack(alignment: .center, spacing: DoneSpace.s12) {
-                Text("Notes")
-                    .doneText(.displayL)
-                    .foregroundStyle(DoneColor.textPrimary)
-                Spacer(minLength: DoneSpace.s16)
                 HStack(spacing: DoneSpace.s8) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 11, weight: .medium))
@@ -65,6 +63,7 @@ struct NotesView: View {
                 }
                 .doneField(focused: searchFocused)
                 .frame(maxWidth: 260)
+                Spacer(minLength: DoneSpace.s16)
                 Menu {
                     Button("Tous les types") { filter = nil }
                     Divider()
@@ -105,7 +104,7 @@ struct NotesView: View {
             }
         }
         .padding(.horizontal, DoneSpace.s32)
-        .padding(.top, DoneSpace.s4)
+        .padding(.top, DoneSpace.s12)
     }
 
     private func create(_ kind: NoteKind) {

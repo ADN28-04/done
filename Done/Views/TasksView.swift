@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Une liste de tâches : l'Inbox, un projet ou une étiquette, choisi dans la barre latérale.
-/// Un projet montre ses propres tâches, puis celles de chaque sous-projet, groupées sous leur nom.
+/// Une liste de tâches : toutes les tâches, l'Inbox, un projet ou une étiquette, choisie dans la barre
+/// latérale. Un projet montre ses propres tâches, puis celles de chaque sous-projet, groupées sous leur
+/// nom ; « Toutes les tâches » les groupe par projet (`TaskStore.groups`).
 struct TaskListView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let list: TaskList
-    /// Ouvre une autre liste (le titre d'un sous-projet).
+    /// Ouvre une autre liste (le titre d'un projet).
     var open: (TaskList) -> Void = { _ in }
 
     @State private var newTitle = ""
@@ -29,11 +30,11 @@ struct TaskListView: View {
         var id: String { task.id }
     }
 
-    /// Les tâches du projet lui-même (sans titre), puis un groupe par sous-projet.
+    /// Un groupe de tâches et de leurs étapes ; `project` à `nil` pour celles de la liste elle-même.
     private struct ListSection: Identifiable {
-        let subproject: Project?
+        let project: Project?
         let rows: [Row]
-        var id: String { subproject?.id ?? "self" }
+        var id: String { project?.id ?? "self" }
     }
 
     /// La liste demandée, ou l'Inbox si son projet a été supprimé.
@@ -45,7 +46,7 @@ struct TaskListView: View {
     /// Une tâche ajoutée ici arrive dans cette liste.
     private func draft(titled title: String) -> TaskDraft {
         switch current {
-        case .inbox: TaskDraft(title: title)
+        case .all, .inbox: TaskDraft(title: title)
         case .project(let id): TaskDraft(title: title, projectID: id)
         case .tag(let name): TaskDraft(title: title, tags: [name])
         }
@@ -58,40 +59,28 @@ struct TaskListView: View {
 
     var body: some View {
         let tasks = model.topLevelTasks(in: current)
-        let sections = sections(of: tasks)
+        let sections = model.store.groups(of: tasks, in: current).map { ListSection(project: $0.project, rows: flattened($0.tasks)) }
         let completed = model.completedTasks(in: current, limit: 30)
         let order = sections.flatMap { $0.rows.map(\.task) }
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: DoneSpace.s4) {
-                HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s16) {
-                    Text(model.listName(current))
-                        .doneText(.displayL)
-                        .foregroundStyle(DoneColor.textPrimary)
-                    Spacer(minLength: 0)
-                    if !order.isEmpty {
-                        ListShortcutHints()
-                    }
-                }
-                Text(subtitle(count: tasks.count))
-                    .doneText(.body)
-                    .foregroundStyle(DoneColor.textSecondary)
-            }
             if case .project(let id) = current, let project = model.project(id) {
                 ProjectNotesCard(project: project)
-                    .padding(.top, DoneSpace.s20)
+                    .padding(.bottom, DoneSpace.s20)
             }
             addField
-                .padding(.top, DoneSpace.s20)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: DoneSpace.s20) {
-                        if tasks.isEmpty && sections.allSatisfy({ $0.subproject == nil }) {
+                        if tasks.isEmpty && sections.allSatisfy({ $0.project == nil }) {
                             emptyState
                         } else {
                             ForEach(sections) { group in
                                 VStack(alignment: .leading, spacing: DoneSpace.s8) {
-                                    if let subproject = group.subproject {
-                                        subprojectHeader(subproject, count: group.rows.filter { $0.depth == 0 }.count)
+                                    let count = group.rows.filter { $0.depth == 0 }.count
+                                    if let project = group.project {
+                                        projectHeader(project, count: count)
+                                    } else if current == .all && sections.count > 1 {
+                                        groupTitle("Sans projet", symbol: "tray", count: count)
                                     }
                                     if group.rows.isEmpty {
                                         Text("Aucune tâche ouverte.")
@@ -156,14 +145,20 @@ struct TaskListView: View {
                 }
                 // Aucune ligne n'est choisie d'office : la première flèche choisit la première (ou la dernière).
             }
+            if !order.isEmpty {
+                ListShortcutHints()
+                    .padding(.top, DoneSpace.s12)
+            }
         }
         .frame(maxWidth: 820, maxHeight: .infinity, alignment: .topLeading)
         // À l'ouverture, la liste a le focus : les raccourcis marchent tout de suite.
         .onAppear { listFocused = true }
         .padding(.horizontal, DoneSpace.s40)
-        .padding(.top, DoneSpace.s4)
-        .padding(.bottom, DoneSpace.s24)
+        .padding(.top, DoneSpace.s12)
+        .padding(.bottom, DoneSpace.s16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle(model.listName(current))
+        .navigationSubtitle(subtitle(count: tasks.count))
         .sheet(item: $editing) { task in
             TaskEditorSheet(taskID: task.id)
                 .environment(model)
@@ -202,7 +197,7 @@ struct TaskListView: View {
             Image(systemName: "plus")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(DoneColor.stateActiveText)
-            TextField("Ajouter une tâche dans « \(model.listName(current)) »", text: $newTitle)
+            TextField("Ajouter une tâche dans « \(model.listName(current == .all ? .inbox : current)) »", text: $newTitle)
                 .textFieldStyle(.plain)
                 .focused($addFocused)
                 .onSubmit(addTask)
@@ -405,43 +400,33 @@ struct TaskListView: View {
 
     // MARK: Aides
 
-    /// Hors projet, un seul groupe. Pour un projet : ses tâches (s'il en a), puis chaque sous-projet.
-    private func sections(of tasks: [TodoTask]) -> [ListSection] {
-        guard case .project(let id) = current else { return [ListSection(subproject: nil, rows: flattened(tasks))] }
-        let subprojects = model.subprojects(of: id)
-        let own = tasks.filter { $0.projectID == id }
-        var result: [ListSection] = []
-        if !own.isEmpty || subprojects.isEmpty {
-            result.append(ListSection(subproject: nil, rows: flattened(own)))
-        }
-        for subproject in subprojects {
-            result.append(ListSection(subproject: subproject, rows: flattened(tasks.filter { $0.projectID == subproject.id })))
-        }
-        return result
-    }
-
-    /// Titre d'un groupe de sous-projet : un clic ouvre le sous-projet.
-    private func subprojectHeader(_ subproject: Project, count: Int) -> some View {
+    /// Titre du groupe d'un projet : un clic l'ouvre. Dans « Toutes les tâches », un sous-projet porte le
+    /// chemin complet (« Projet › Sous-projet »).
+    private func projectHeader(_ project: Project, count: Int) -> some View {
         Button {
-            open(.project(subproject.id))
+            open(.project(project.id))
         } label: {
-            HStack(spacing: DoneSpace.s8) {
-                Image(systemName: "folder")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(DoneColor.textSecondary)
-                Text(subproject.name)
-                    .doneText(.title)
-                    .foregroundStyle(DoneColor.textPrimary)
-                Text("\(count)")
-                    .font(.done(.numericS))
-                    .foregroundStyle(DoneColor.textSecondary)
-                Spacer()
-            }
-            .padding(.leading, DoneSpace.s6)
-            .contentShape(Rectangle())
+            groupTitle(current == .all ? model.projectName(project.id) : project.name, symbol: "folder", count: count)
         }
         .buttonStyle(.plain)
-        .help("Ouvrir « \(subproject.name) »")
+        .help("Ouvrir « \(project.name) »")
+    }
+
+    private func groupTitle(_ title: String, symbol: String, count: Int) -> some View {
+        HStack(spacing: DoneSpace.s8) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(DoneColor.textSecondary)
+            Text(title)
+                .doneText(.title)
+                .foregroundStyle(DoneColor.textPrimary)
+            Text("\(count)")
+                .font(.done(.numericS))
+                .foregroundStyle(DoneColor.textSecondary)
+            Spacer()
+        }
+        .padding(.leading, DoneSpace.s6)
+        .contentShape(Rectangle())
     }
 
     private func flattened(_ tasks: [TodoTask], depth: Int = 0) -> [Row] {
@@ -461,6 +446,7 @@ struct TaskListView: View {
 
     private var emptyTitle: String {
         switch current {
+        case .all: "Aucune tâche ouverte"
         case .inbox: "Inbox vide"
         case .project: "Rien à faire ici"
         case .tag: "Aucune tâche ouverte"
@@ -469,6 +455,7 @@ struct TaskListView: View {
 
     private var emptyMessage: String {
         switch current {
+        case .all: "Une tâche ajoutée ici arrive dans l'Inbox."
         case .inbox: "Note ici tout ce qui te passe par la tête, puis range-le dans un projet ou sous une étiquette."
         case .project: "Ajoute la première tâche de ce projet dans le champ ci-dessus."
         case .tag: "Une tâche ajoutée ici porte cette étiquette."

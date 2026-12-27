@@ -23,6 +23,8 @@ enum SettingsKey {
     /// Boîte d'arrivée Rappels : activée, et nom de la liste lue.
     static let remindersEnabled = "reminders.enabled"
     static let remindersList = "reminders.list"
+    /// Barre latérale repliée (⌃⌘S).
+    static let sidebarHidden = "sidebar.hidden"
     /// Barre latérale : sections repliées, et projets dont les sous-projets sont repliés (identifiants séparés par des virgules).
     static let sidebarProjectsCollapsed = "sidebar.projectsCollapsed"
     static let sidebarTagsCollapsed = "sidebar.tagsCollapsed"

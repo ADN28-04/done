@@ -62,8 +62,19 @@ struct DoneApp: App {
                 .frame(minWidth: 1100, minHeight: 680)
         }
         .modelContainer(container)
-        // Le contenu monte sous la barre de titre : le rail commence sous les feux de la fenêtre.
-        .windowStyle(.hiddenTitleBar)
+        // Le titre de l'écran, ses contrôles et la recherche, sur une seule ligne.
+        .windowToolbarStyle(.unified)
+        // Afficher ou masquer la barre latérale : ⌃⌘S.
+        .commands { SidebarCommands() }
+
+        // Réglages : dans leur fenêtre, depuis le menu Done ou ⌘,.
+        Settings {
+            SettingsView()
+                .environment(model)
+                .font(.done(.body))
+                .foregroundStyle(DoneColor.textPrimary)
+                .tint(DoneColor.actionPrimary)
+        }
 
         // Le minuteur reste visible dans la barre de menus, même fenêtre fermée, et la capture rapide y est à un clic.
         MenuBarExtra {
