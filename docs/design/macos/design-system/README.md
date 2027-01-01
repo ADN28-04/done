@@ -91,10 +91,10 @@ L'appui tasse tous les boutons (`scale(.95)`, 90 ms). Une fiche se referme vers 
 
 ## Logo
 
-- `done-app-icon.svg` : carré arrondi blanc, halo braise en haut à droite et halo rose en bas à gauche, anneau fin en encre ouvert sur 60°, point braise dans l'ouverture. Pour le Dock et le Finder. Ces halos restent dans l'icône : ils ne passent pas dans l'app.
-- `done-glyph.svg` : le même anneau et le même point, en une seule encre noire, pour la barre de menus en image « template ».
-- Ne pas épaissir le trait pour les petites tailles : c'est le point qui se lit à 16 px.
-- Les logos précédents sont gardés pour mémoire dans les groupes Logos Jardin et Logos v5.
+- `done-app-icon.svg` : carré arrondi blanc, qui descend vers un gris très clair (#FFFFFF à #E9E9EE). Dessus, l'anneau du minuteur, presque fermé (300° depuis midi, trait de 56 sur 824) dans le bleu des boutons (#4A9DF6 à #1166CC), sur une piste d'encre à 8 %, et une coche en encre #1D1D1F au centre. Le minuteur qui se termine, et la tâche faite. Pour le Dock et le Finder.
+- `done-glyph.svg` : le même anneau et la même coche, en une seule encre noire (piste à 30 %), pour la barre de menus en image « template ».
+- L'icône reste lisible à 16 px sans changer de trait. Ne pas la recolorer : le bleu est celui d'`actionPrimary`, et la braise reste réservée au minuteur dans l'app.
+- Les logos précédents sont gardés pour mémoire dans les groupes Logos mymind, Logos Jardin et Logos v5.
 
 ## Composants
 
