@@ -648,6 +648,36 @@ final class AppModel {
         UserDefaults.standard.set(try? JSONEncoder().encode(notes), forKey: Self.resumeNotesKey)
     }
 
+    // MARK: Brouillons de Claude
+
+    /// Ce que Claude a préparé pour une tâche encore ouverte. Rien pendant qu'elle se coche.
+    func draft(for taskID: String) -> ClaudeDraft? {
+        guard let note = ClaudeDraft.note(for: taskID, in: NoteBook.shared.notes),
+              !finishing.contains(taskID), store[taskID]?.isOpen == true
+        else { return nil }
+        return ClaudeDraft(body: note.body)
+    }
+
+    /// Un brouillon jeté, ou une question ignorée : Claude n'en refait pas de lui-même.
+    func discardDraft(for taskID: String) {
+        commit { $0.declineDraft(taskID) }
+        trashDrafts(of: taskID)
+    }
+
+    /// La réponse à sa question rejoint les notes de la tâche, et la question s'en va.
+    func answerDraft(_ question: String, with answer: String, for taskID: String) {
+        commit { $0.answerDraftQuestion(question, with: answer, for: taskID) }
+        trashDrafts(of: taskID)
+    }
+
+    /// Les fichiers partent à la corbeille du Mac.
+    private func trashDrafts(of taskID: String) {
+        let book = NoteBook.shared
+        for note in book.notes(forTask: taskID) where note.kind == .draft {
+            book.delete(note.id)
+        }
+    }
+
     // MARK: Plan du jour
 
     func savePlan(_ ids: [String]) {

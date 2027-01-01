@@ -32,12 +32,15 @@ struct TaskRowContent: View {
     var when: String?
     /// La prochaine tâche : son heure ressort.
     var isNext = false
+    /// Ouvre ce que Claude a préparé pour la tâche. Sans cette action, la ligne ne montre pas le signe.
+    var onDraft: (() -> Void)?
 
     var body: some View {
+        let draft = onDraft == nil ? nil : model.draft(for: task.id)
         HStack(spacing: DoneSpace.s12) {
             VStack(alignment: .leading, spacing: 0) {
                 TaskTitle(title: task.title, isFinishing: isFinishing, isMuted: task.isBlocked, style: layout == .express ? .body : .bodyStrong)
-                if !details.isEmpty || !tags.isEmpty {
+                if !details.isEmpty || !tags.isEmpty || draft != nil {
                     HStack(spacing: DoneSpace.s8) {
                         if !details.isEmpty {
                             Text(details)
@@ -45,6 +48,9 @@ struct TaskRowContent: View {
                                 .foregroundStyle(rowState.secondary)
                                 .lineLimit(1)
                                 .help(details)
+                        }
+                        if let draft, let onDraft {
+                            DraftSign(state: draft.state, open: onDraft)
                         }
                         ForEach(tags, id: \.self) { tag in
                             TagChip(name: tag)

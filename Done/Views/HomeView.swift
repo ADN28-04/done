@@ -20,6 +20,8 @@ struct HomeView: View {
     @State private var showPlan = false
     @State private var showBlocked = false
     @State private var editing: TodoTask?
+    /// La tâche dont on relit le brouillon. Tenue ici, la feuille survit à un changement de prochaine action.
+    @State private var drafting: TodoTask?
     /// Une feuille demandée depuis la journée : tâche, note, réunion ou bloc.
     @State private var gridRequest: GridRequest?
     @State private var planDropTarget = false
@@ -88,6 +90,10 @@ struct HomeView: View {
             TaskEditorSheet(taskID: task.id)
                 .environment(model)
         }
+        .sheet(item: $drafting) { task in
+            DraftSheet(taskID: task.id) { check($0) }
+                .environment(model)
+        }
         .gridSheets($gridRequest)
     }
 
@@ -123,6 +129,7 @@ struct HomeView: View {
                     ignoreMeetings: $ignoreMeetings,
                     openPlan: { showPlan = true },
                     openInbox: { open(.lists(.inbox)) },
+                    openDraft: { drafting = $0 },
                     onBlocked: { showBlocked = true }
                 )
                 // Le clavier des listes s'arrête ici : dans la tête, une espace ou Entrée va à la note de reprise.
@@ -313,7 +320,8 @@ struct HomeView: View {
                             layout: .plan,
                             isFinishing: finishing,
                             when: model.store.plannedStart(of: task.id, on: now, now: now).map(Format.time),
-                            isNext: task.id == next
+                            isNext: task.id == next,
+                            onDraft: { drafting = task }
                         )
                     }
                     // Glissée dans la journée, elle y prend un bloc de travail.
@@ -342,7 +350,13 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(express) { task in
                     taskRow(task) { finishing in
-                        TaskRowContent(task: task, layout: .express, isFinishing: finishing, when: DayAgenda.expressAge(task, now: now))
+                        TaskRowContent(
+                            task: task,
+                            layout: .express,
+                            isFinishing: finishing,
+                            when: DayAgenda.expressAge(task, now: now),
+                            onDraft: { drafting = task }
+                        )
                     }
                 }
                 if hidden > 0 {
@@ -377,6 +391,17 @@ struct HomeView: View {
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 28)
+    }
+
+    /// « Cocher la tâche » depuis son brouillon : pendant sa session, comme « C'est fait » ; sinon, comme un
+    /// clic sur sa case.
+    private func check(_ task: TodoTask) {
+        if engine.current?.action.id == task.id {
+            engine.finishEarly()
+            engine.markDone()
+        } else {
+            model.completeSoon(task)
+        }
     }
 
     // MARK: Lignes

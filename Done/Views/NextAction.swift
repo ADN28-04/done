@@ -21,6 +21,8 @@ struct NextAction: View {
     @Binding var ignoreMeetings: Bool
     let openPlan: () -> Void
     let openInbox: () -> Void
+    /// Ouvre ce que Claude a préparé pour la tâche.
+    let openDraft: (TodoTask) -> Void
     /// « Bloqué… » : la feuille est tenue par la page, pour rester ouverte si le minuteur sonne.
     let onBlocked: () -> Void
 
@@ -109,12 +111,17 @@ struct NextAction: View {
                         .padding(.top, DoneSpace.s2)
                         .help(text.title)
                     if let line = text.line {
-                        Text(line)
-                            .doneText(.callout)
-                            .foregroundStyle(DoneColor.textSecondary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, DoneSpace.s4)
+                        HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s12) {
+                            Text(line)
+                                .doneText(.callout)
+                                .foregroundStyle(DoneColor.textSecondary)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let task = drafted(in: stage), let draft = model.draft(for: task.id) {
+                                DraftSign(state: draft.state, isLarge: true) { openDraft(task) }
+                            }
+                        }
+                        .padding(.top, DoneSpace.s4)
                     }
                 }
                 // Au changement de tâche, le texte monte de 8. Lancer le focus garde le même texte.
@@ -256,6 +263,18 @@ struct NextAction: View {
                 title: suggestion.nextMeeting?.title ?? "Réunion",
                 line: "Il reste \(Format.minutes(Double(available))) avant. Aucune tâche du plan ne tient dans ce temps."
             )
+        }
+    }
+
+    /// La tâche dont le signe suit la ligne : l'action, sinon la tâche dont elle est une étape.
+    private func drafted(in stage: Stage) -> TodoTask? {
+        switch stage {
+        case .ready(let action, let root):
+            return [action, root].first { model.draft(for: $0.id) != nil }
+        case .session(let current), .interrupted(let current, _):
+            return [current.action, current.root].first { model.draft(for: $0.id) != nil }
+        default:
+            return nil
         }
     }
 

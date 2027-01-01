@@ -851,14 +851,15 @@ struct ProjectNotesCard: View {
     }
 }
 
-/// Dans la fiche d'une tâche : les notes qui y sont rattachées.
+/// Dans la fiche d'une tâche : les notes qui y sont rattachées. Le brouillon de Claude a son signe, à côté du
+/// titre.
 struct TaskNotesList: View {
     @Environment(AppModel.self) private var model
     let taskID: String
     @State private var opened: NoteRef?
 
     var body: some View {
-        let notes = NoteBook.shared.notes(forTask: taskID)
+        let notes = NoteBook.shared.notes(forTask: taskID).filter { $0.kind != .draft }
         if !notes.isEmpty {
             VStack(alignment: .leading, spacing: DoneSpace.s8) {
                 Eyebrow(text: notes.count == 1 ? "Note rattachée" : "\(notes.count) notes rattachées")

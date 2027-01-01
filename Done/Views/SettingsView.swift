@@ -182,7 +182,7 @@ struct SettingsView: View {
                 }
                 .onChange(of: remindersEnabled) { Task { await RemindersBridge.shared.sync() } }
 
-                SettingsSection("Claude", footer: "Claude, sur ce Mac, lit tes tâches, projets, notes, réunions et ton plan du jour, et peut en créer ou en modifier. Il ne supprime rien. Claude lance Done en arrière-plan quand il en a besoin, même app fermée ; si Done est ouverte, elle reprend aussitôt ses changements.") {
+                SettingsSection("Claude", footer: "Claude, sur ce Mac, lit tes tâches, projets, notes, réunions et ton plan du jour, et peut en créer ou en modifier. Il peut aussi préparer une tâche : un brouillon à relire ou une question, signalé sous son titre. Couper « Préparée par Claude » dans la fiche d'une tâche lui cache ses notes. Il ne supprime rien. Claude lance Done en arrière-plan quand il en a besoin, même app fermée ; si Done est ouverte, elle reprend aussitôt ses changements.") {
                     SettingsRow {
                         VStack(alignment: .leading, spacing: DoneSpace.s2) {
                             Text("Claude, l'app de bureau")

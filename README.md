@@ -87,6 +87,8 @@ Passe les tâches private et celles qui ont déjà un draft_state. Pour chaque a
 Ne coche rien, ne change ni le plan ni les tâches. Termine par une ligne : combien de brouillons, combien de questions.
 ```
 
+Dans Done, « Brouillon prêt » ou « Question de Claude » apparaît alors sous le titre de la tâche. Un clic dessus ouvre le brouillon, à relire, corriger et copier, ou la question. Pour qu'une tâche reste à l'écart, couper « Préparée par Claude » dans sa fiche.
+
 ### Si les notifications n'arrivent pas
 
 Dans Done, Réglages › Notifications indique ce que macOS autorise, avec un bouton Tester.
@@ -132,7 +134,7 @@ Le projet utilise un dossier synchronisé : tout fichier ajouté dans `Done/` es
 - **Tâches** : un titre, des notes, une liste (Inbox ou projet), des étiquettes, une priorité de P1 à P4, un type (normale, rapide, Deepwork, express), une échéance facultative, des étapes (sous-tâches). Tout se choisit dès la saisie. Une tâche peut être marquée bloquée.
 - **Express** : une tâche de moins de 5 minutes (répondre à un mail, à un message), sans minuteur. Elle se coche d'un clic sur Ma journée, à côté du plan, et n'entre jamais dans le plan du jour ni dans la prochaine action.
 - **Projets et étiquettes** : un projet pour chaque chantier qui a une fin, avec des sous-projets sur un niveau (la vue du projet les regroupe) ; une étiquette pour le reste (le run, « Plus tard », une personne). Chacun a sa vue, ouverte depuis la barre latérale ; « Toutes les tâches » (⌘4) les montre groupées par projet. Les sections Projets et Étiquettes se replient. L'Inbox ne garde que ce qui n'a ni projet ni étiquette.
-- **Claude** : par le connecteur local, Claude sur ce Mac lit Done, crée et modifie tâches, projets, étiquettes, notes, réunions, absences et plan du jour. Il peut aussi préparer une tâche : un brouillon de réponse à relire, ou une question. Il ne supprime rien et n'envoie rien.
+- **Claude** : par le connecteur local, Claude sur ce Mac lit Done, crée et modifie tâches, projets, étiquettes, notes, réunions, absences et plan du jour. Il peut aussi préparer une tâche : un brouillon de réponse à relire, ou une question, signalé sous le titre de la tâche. Il ne supprime rien et n'envoie rien.
 - **Ma journée** (⌘1) : l'écran d'arrivée, en une page pour peu de charge mentale. Une salutation qui suit le moment de la journée et une phrase de faits, puis la prochaine action avec « Lancer le focus » et son minuteur, la journée à plat (réunions, blocs de travail, pomodoros faits ; hier, aujourd'hui, demain), le plan du jour et les express, et une ligne « Hors plan » pour les échéances qui n'y sont pas. La barre de saisie flotte en bas. Le Plan du jour s'y ouvre en feuille.
 - **Notes** (⌘3) : des pages Markdown typées (Note, Réunion, Décision, Personne, Référence, Avancement), en liste par date à côté de la note ouverte, rattachées à un projet, des étiquettes ou des tâches, et liées entre elles par [[Titre]]. Une saisie au bas de chaque note lui ajoute une tâche. Chaque projet a sa page de documentation, chaque réunion sa note préremplie, chaque jour sa note du jour.
 - **Notes d'avancement** : depuis la page d'un projet, « Note d'avancement » rédige ce qui est fait, en cours, bloqué et la suite depuis la note précédente, avec le temps passé. « Copier pour Odoo » la copie en texte simple, à coller dans la carte du Kanban. Done n'écrit jamais dans Odoo.

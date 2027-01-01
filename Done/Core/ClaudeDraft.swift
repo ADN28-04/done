@@ -62,6 +62,11 @@ struct ClaudeDraft: Equatable {
         return parts.joined(separator: "\n\n")
     }
 
+    /// Le texte tel qu'il se relit, se corrige et se colle : sans mise en forme Markdown.
+    var plainText: String {
+        MarkdownBlocks.plainText(text).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Relit le corps d'une note. Tout ce qui n'est ni « À vérifier » ni « D'après » est du texte : une
     /// note retouchée à la main ne perd rien.
     init(body: String) {
@@ -176,5 +181,21 @@ extension TaskStore {
     mutating func declineDraft(_ id: String, at date: Date = .now) {
         guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
         tasks[i].draftDeclinedAt = date
+    }
+}
+
+extension TodoTask {
+    /// Une fiche ouverte garde sa copie de la tâche jusqu'à « Enregistrer ». Elle reprend ici ce que la
+    /// feuille du brouillon vient de changer (la réponse dans les notes, le refus), sans perdre ce qu'on y
+    /// a écrit entre-temps.
+    mutating func followDraft(from old: TodoTask, to new: TodoTask) {
+        draftDeclinedAt = new.draftDeclinedAt
+        guard new.notes != old.notes, new.notes != notes else { return }
+        if notes == old.notes {
+            notes = new.notes
+        } else if new.notes.hasPrefix(old.notes) {
+            let added = new.notes.dropFirst(old.notes.count).trimmingCharacters(in: .whitespacesAndNewlines)
+            notes = notes.isEmpty ? added : notes + "\n\n" + added
+        }
     }
 }

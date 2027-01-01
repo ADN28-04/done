@@ -9,14 +9,17 @@ struct TaskPanel: View {
     @Environment(AppModel.self) private var model
     let task: TodoTask
     let onBreakdown: () -> Void
+    /// Ouvre ce que Claude a préparé pour la tâche.
+    let onDraft: () -> Void
     let onDelete: () -> Void
 
     @State private var title: String
     @State private var notes: String
 
-    init(task: TodoTask, onBreakdown: @escaping () -> Void, onDelete: @escaping () -> Void) {
+    init(task: TodoTask, onBreakdown: @escaping () -> Void, onDraft: @escaping () -> Void, onDelete: @escaping () -> Void) {
         self.task = task
         self.onBreakdown = onBreakdown
+        self.onDraft = onDraft
         self.onDelete = onDelete
         _title = State(initialValue: task.title)
         _notes = State(initialValue: task.notes)
@@ -41,6 +44,10 @@ struct TaskPanel: View {
                     isNarrow: true
                 ) {
                     BlockedRow(isBlocked: binding(\.isBlocked))
+                    PreparedRow(
+                        isPrepared: binding(\.claudePrepares),
+                        isReservedAbove: task.parentID.flatMap { model.store[$0] }.map { model.store.isReserved($0) } ?? false
+                    )
                 }
                 if task.isBlocked, let note = model.resumeNote(for: task.id) {
                     Text(note.text)
@@ -89,12 +96,17 @@ struct TaskPanel: View {
                 TaskCheckbox(isDone: model.finishing.contains(task.id), bursts: true, title: task.title) {
                     model.toggleSoon(task)
                 }
-                TextField("Titre", text: $title, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.done(.displayM))
-                    .foregroundStyle(DoneColor.textPrimary)
-                    .lineLimit(1...6)
-                    .onSubmit(saveText)
+                VStack(alignment: .leading, spacing: DoneSpace.s4) {
+                    TextField("Titre", text: $title, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.done(.displayM))
+                        .foregroundStyle(DoneColor.textPrimary)
+                        .lineLimit(1...6)
+                        .onSubmit(saveText)
+                    if let draft = model.draft(for: task.id) {
+                        DraftSign(state: draft.state, open: onDraft)
+                    }
+                }
             }
         }
     }

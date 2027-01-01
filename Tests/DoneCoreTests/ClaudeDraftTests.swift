@@ -47,6 +47,21 @@ final class ClaudeDraftTests: XCTestCase {
         )
     }
 
+    func testCorrectedTextKeepsTheRest() {
+        var draft = ClaudeDraft(
+            text: "## Réponse\n\n**Bonjour**,\n\n1. Voir [[Point logistique]]\n- Jeudi",
+            checks: ["Le stock"],
+            source: "[[Point logistique]]"
+        )
+        XCTAssertEqual(draft.plainText, "Réponse\n\nBonjour,\n\n1. Voir Point logistique\n- Jeudi", "ce qu'on lit est ce qu'on colle")
+        // Corrigé sur place : le texte est enregistré tel qu'on le lit, et se relit sans changer.
+        draft.text = draft.plainText + "\nVendredi"
+        let read = ClaudeDraft(body: draft.body)
+        XCTAssertEqual(read.plainText, draft.text)
+        XCTAssertEqual(read.checks, ["Le stock"])
+        XCTAssertEqual(read.source, "[[Point logistique]]")
+    }
+
     // MARK: Note de la tâche
 
     func testLatestDraftOfTheTask() {
@@ -115,6 +130,35 @@ final class ClaudeDraftTests: XCTestCase {
 
         store.answerDraftQuestion("Quelle date ?", with: "Jeudi", for: "a")
         XCTAssertEqual(store["a"]?.notes, "Question de Claude : Quel stock ?\nRéponse : Deux cents.\n\nQuestion de Claude : Quelle date ?\nRéponse : Jeudi")
+    }
+
+    func testOpenTaskSheetFollowsItsDraft() throws {
+        var store = TaskStore()
+        store.addTask(title: "Répondre", projectID: nil, id: "a")
+        let before = try XCTUnwrap(store["a"])
+        var untouched = before
+        untouched.title = "Répondre au fournisseur"
+        var written = before
+        written.notes = "Rappeler avant midi"
+
+        store.answerDraftQuestion("Quel stock ?", with: "Deux cents", for: "a")
+        let answered = try XCTUnwrap(store["a"])
+        untouched.followDraft(from: before, to: answered)
+        written.followDraft(from: before, to: answered)
+        XCTAssertEqual(untouched.notes, answered.notes)
+        XCTAssertEqual(untouched.title, "Répondre au fournisseur", "le reste de la fiche ne bouge pas")
+        XCTAssertEqual(written.notes, "Rappeler avant midi\n\nQuestion de Claude : Quel stock ?\nRéponse : Deux cents")
+
+        store.declineDraft("a", at: day(14))
+        written.followDraft(from: answered, to: try XCTUnwrap(store["a"]))
+        store.update(written)
+        XCTAssertEqual(store["a"]?.draftDeclinedAt, day(14), "enregistrer la fiche n'efface pas le refus")
+        XCTAssertEqual(store["a"]?.notes, written.notes, "la réponse n'est pas ajoutée deux fois")
+
+        // La fiche voit passer son propre enregistrement.
+        let saved = try XCTUnwrap(store["a"])
+        written.followDraft(from: before, to: saved)
+        XCTAssertEqual(written.notes, saved.notes)
     }
 
     func testDeclinedUntilSwitchedBackOn() throws {

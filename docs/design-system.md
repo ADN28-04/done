@@ -209,6 +209,7 @@ Une puce est du texte : une icône et un mot, sans fond ni contour. Sa couleur s
 
 ### Listes et lignes
 
+- **Signe de Claude** (`DraftSign`, `DraftViews.swift`) : à la suite de la deuxième ligne d'une tâche, une icône et deux mots en 12 Medium, sans fond. « Brouillon prêt » (`doc.text`) en `stateActiveText`, parce que c'est un lien ; « Question de Claude » (`questionmark.circle`) en `textPrimary`. Souligné au survol, en `actionOnPrimary` sur la ligne choisie, 15 dans la tête de Ma journée. Il disparaît dès que la tâche est cochée. Un seul par tâche, jamais de compteur ni de pastille.
 - **Ligne de tâche** (`TaskRowContent`, sur un fond `doneRow`) : hauteur 46, rayon `md`, marge 10, écart 12.
   - `RowState` porte l'état de la ligne, et ce qu'elle contient le lit dans l'environnement. Au survol, `surfaceHover`, et les métadonnées passent en `textPrimary` (`textSecondary` n'y fait pas 4,5:1). Choisie (au clavier, ou montrée par le panneau de détail), plein `actionPrimary`, tout en `actionOnPrimary`, case et tuile comprises.
   - Titre (`TaskTitle`) en `bodyStrong` sur deux lignes au plus, puis une ligne de `caption` séparée par des virgules : « Boutique, 2 étapes ».
@@ -365,7 +366,7 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
 
 ## Saisie d'une tâche
 
-- **Formulaire de capture** (`CaptureForm`) : la fiche d'une tâche, vide, sur 560 de large. `Eyebrow` « Nouvelle tâche », titre en `displayM` sans contour, notes, carte des détails (`TaskDetailsCard` : liste, étiquettes, priorité, type, échéance, répétition), puis la carte des étapes. Annuler et Ajouter (⌘ Entrée). La fiche d'une tâche existante (`TaskEditorSheet`) reprend les mêmes composants, avec la ligne « Bloquée » en plus.
+- **Formulaire de capture** (`CaptureForm`) : la fiche d'une tâche, vide, sur 560 de large. `Eyebrow` « Nouvelle tâche », titre en `displayM` sans contour, notes, carte des détails (`TaskDetailsCard` : liste, étiquettes, priorité, type, échéance, répétition), puis la carte des étapes. Annuler et Ajouter (⌘ Entrée). La fiche d'une tâche existante (`TaskEditorSheet`) reprend les mêmes composants, avec les lignes « Bloquée » et « Préparée par Claude » en plus. Un réglage qui demande une explication la porte sous son nom, en `caption` (`DetailRow(_:note:)`).
 - **Fenêtre flottante** (`QuickCapturePanel`) : 560 de large, posée un peu au-dessus du centre de l'écran où se trouve la souris, au niveau flottant, sans faire passer Done au premier plan. Fenêtre sans bordure, sur `bgCanvas`, rayon `popover`, trait `borderDefault` de 0,5 et ombre du système. Pas de verre : elle se pose sur n'importe quelle app, et ce qu'on tape doit rester lisible.
   - Elle s'ouvre en une ligne (`QuickCaptureLine`), et la fenêtre est le champ : pas de cadre dans le cadre. Même anatomie que la barre de saisie de Ma journée : un +, le texte en 17, les puces comprises, l'envoi de 34 ; dessous, « Dans : Inbox » et « Détails… ⌘↩ ». Entrée ajoute et ferme.
   - ⌘ Entrée ou « Détails… » déplie le formulaire complet (`CaptureForm`) dans la même fenêtre, qui grandit vers le bas, comme à chaque étape ajoutée. « Détails… » de la barre de menus l'ouvre directement dépliée.
@@ -386,6 +387,16 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
 
 - **Bilan du soir** (`ReviewSheet`, 660 × 620) : `Eyebrow`, « Ta journée » en `displayM`, une bande de chiffres (temps de focus, sessions, tâches faites, interruptions), puis « Pas terminé » et « Terminé aujourd'hui » en `GroupCard`. Chaque tâche non finie va à « Demain » ou « Plus tard » (`DoneSegmented`). Plan terminé ou absent : un `NoticeBox`.
 - **Découpage** (`BreakdownSheet`, 540) : la question en `displayM`, la tâche, puis les étapes numérotées (`NumberTile`) dans un groupe, sans filet entre elles. Entrée ajoute une ligne, ⌘ Entrée valide.
+
+## Brouillons de Claude
+
+Maquette : `docs/design/macos/maquettes/brouillons-de-claude.html`. Code : `DraftViews.swift`.
+
+- **Feuille** (`DraftSheet`, 560 de large) : `Eyebrow` « Brouillon de Claude » ou « Question de Claude » avec le moment où Claude l'a écrit, puis la tâche en `displayM`. L'écran tient la feuille, jamais la ligne : elle reste ouverte si la prochaine action change.
+- **Brouillon** : le texte en `noteBody` sur un aplat `surfaceDefault`, rayon `lg`, anneau `focusRing` de 3 quand on l'édite. Il grandit de 92 à 320, puis défile. Sans mise en forme, parce que ce qu'on lit est ce qu'on colle. Dessous, « À vérifier » en liste et « D'après » en `caption`, avec les liens vers les notes.
+- **Un seul bouton bleu à la fois** : « Copier », puis « Cocher la tâche » une fois le texte copié, avec « Copié, prêt à coller » à sa gauche. Corriger le texte ramène « Copier ». Un double clic ne coche pas (0,6 s). ⌘ Entrée suit le bouton.
+- **Question** : la question en `noteBody`, un champ « Ta réponse » déjà actif, puis « Ajouter à la tâche » (Entrée).
+- **Refuser** : « Jeter » ou « Ignorer », en bouton simple à gauche, sans confirmation. Le fichier part à la corbeille du Mac.
 
 ## Logo
 

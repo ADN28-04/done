@@ -11,6 +11,10 @@ struct TaskEditorSheet: View {
 
     @State private var draft: TodoTask?
     @State private var confirmDelete = false
+    /// Le brouillon de Claude, ouvert par-dessus la fiche.
+    @State private var showDraft = false
+    /// Cochée depuis son brouillon : la fiche se ferme après lui.
+    @State private var closesAfterDraft = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -35,18 +39,36 @@ struct TaskEditorSheet: View {
         .onAppear {
             if draft == nil { draft = model.store[taskID] }
         }
+        // Répondre à Claude ou jeter son brouillon change la tâche pendant que la fiche est ouverte.
+        .onChange(of: model.store[taskID]) { old, new in
+            if let old, let new { draft?.followDraft(from: old, to: new) }
+        }
+        .sheet(isPresented: $showDraft, onDismiss: { if closesAfterDraft { dismiss() } }) {
+            DraftSheet(taskID: taskID) { task in
+                // D'abord ce qu'on a changé dans la fiche, puis la coche.
+                if let draft { model.update(draft) }
+                model.completeSoon(task)
+                closesAfterDraft = true
+            }
+            .environment(model)
+        }
     }
 
     @ViewBuilder
     private func form(_ task: Binding<TodoTask>) -> some View {
         let parent = task.wrappedValue.parentID.flatMap { model.store[$0] }
         Eyebrow(text: parent.map { "Étape de « \($0.title) »" } ?? model.projectName(task.wrappedValue.projectID))
-        TextField("Titre", text: task.title)
-            .textFieldStyle(.plain)
-            .font(.done(.displayM))
-            .foregroundStyle(DoneColor.textPrimary)
-            .onSubmit(save)
-            .padding(.top, DoneSpace.s8)
+        HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s12) {
+            TextField("Titre", text: task.title)
+                .textFieldStyle(.plain)
+                .font(.done(.displayM))
+                .foregroundStyle(DoneColor.textPrimary)
+                .onSubmit(save)
+            if let prepared = model.draft(for: taskID) {
+                DraftSign(state: prepared.state) { showDraft = true }
+            }
+        }
+        .padding(.top, DoneSpace.s8)
         NotesEditor(text: task.notes)
             .padding(.top, DoneSpace.s12)
 
@@ -60,6 +82,7 @@ struct TaskEditorSheet: View {
             listLocked: parent != nil
         ) {
             BlockedRow(isBlocked: task.isBlocked)
+            PreparedRow(isPrepared: task.claudePrepares, isReservedAbove: parent.map { model.store.isReserved($0) } ?? false)
         }
         .padding(.top, DoneSpace.s16)
         if task.wrappedValue.isBlocked, let note = model.resumeNote(for: taskID) {
@@ -113,6 +136,8 @@ struct TaskStepsCard: View {
     @Environment(AppModel.self) private var model
     let task: TodoTask
     @State private var newStep = ""
+    /// L'étape dont on relit le brouillon.
+    @State private var drafting: TodoTask?
     @FocusState private var stepFocused: Bool
 
     var body: some View {
@@ -131,6 +156,9 @@ struct TaskStepsCard: View {
                             .foregroundStyle(DoneColor.textPrimary)
                             .lineLimit(1)
                         Spacer(minLength: 0)
+                        if let draft = model.draft(for: step.id) {
+                            DraftSign(state: draft.state) { drafting = step }
+                        }
                         if step.isBlocked {
                             StateChip(kind: .blocked, title: "Bloquée")
                         }
@@ -154,6 +182,10 @@ struct TaskStepsCard: View {
                 .frame(height: 40)
             }
             .doneCard()
+        }
+        .sheet(item: $drafting) { step in
+            DraftSheet(taskID: step.id) { model.completeSoon($0) }
+                .environment(model)
         }
     }
 
@@ -179,8 +211,34 @@ struct BlockedRow: View {
     }
 }
 
+/// La ligne « Préparée par Claude » des détails d'une tâche existante : coupée, Claude n'en lit pas les
+/// notes et n'y écrit pas de brouillon.
+struct PreparedRow: View {
+    @Binding var isPrepared: Bool
+    /// Coupé sur la tâche dont c'est une étape : l'étape suit.
+    let isReservedAbove: Bool
+
+    var body: some View {
+        Hairline().padding(.horizontal, DoneSpace.s16)
+        DetailRow("Préparée par Claude", note: note) {
+            Toggle("Préparée par Claude", isOn: isReservedAbove ? .constant(false) : $isPrepared)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .tint(DoneColor.stateActive)
+                .disabled(isReservedAbove)
+        }
+    }
+
+    private var note: String {
+        if isReservedAbove { return "Coupé sur la tâche dont c'est une étape." }
+        return isPrepared
+            ? "Claude lit ses notes et peut écrire un brouillon."
+            : "Claude n'en voit que le titre et de quoi planifier, jamais les notes."
+    }
+}
+
 /// Détails communs à la fiche et à la capture : liste, étiquettes, priorité, type et échéance, dans
-/// une carte. La fiche et le panneau de détail y ajoutent la ligne « Bloquée ».
+/// une carte. La fiche et le panneau de détail y ajoutent « Bloquée » et « Préparée par Claude ».
 struct TaskDetailsCard<Extra: View>: View {
     @Environment(AppModel.self) private var model
     @Binding var projectID: String?
@@ -442,22 +500,34 @@ struct TagEditor: View {
 /// Ligne de détail : libellé à gauche, contrôle à droite, 44 de haut.
 struct DetailRow<Trailing: View>: View {
     let title: String
+    /// Ce que le réglage change, sous son nom.
+    let note: String?
     let trailing: Trailing
 
-    init(_ title: String, @ViewBuilder trailing: () -> Trailing) {
+    init(_ title: String, note: String? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
+        self.note = note
         self.trailing = trailing()
     }
 
     var body: some View {
         HStack(spacing: DoneSpace.s12) {
-            Text(title)
-                .doneText(.body)
-                .foregroundStyle(DoneColor.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: DoneSpace.s2) {
+                Text(title)
+                    .doneText(.body)
+                    .foregroundStyle(DoneColor.textPrimary)
+                if let note {
+                    Text(note)
+                        .doneText(.caption)
+                        .foregroundStyle(DoneColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
         .padding(.horizontal, DoneSpace.s16)
+        .padding(.vertical, note == nil ? 0 : 10)
         .frame(minHeight: 44)
     }
 }

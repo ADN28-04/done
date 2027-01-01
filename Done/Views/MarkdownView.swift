@@ -6,6 +6,8 @@ struct MarkdownView: View {
     let text: String
     /// Le texte courant : `noteBody` dans une note ouverte, `body` pour un extrait.
     var style: DoneTextStyle = .noteBody
+    /// Couleur des paragraphes : `textSecondary` pour une légende.
+    var color: Color = DoneColor.textPrimary
     /// Indice de ligne de la case cliquée.
     var onToggle: (Int) -> Void = { _ in }
     /// Titre d'un lien [[Titre]] cliqué.
@@ -38,7 +40,7 @@ struct MarkdownView: View {
         case .paragraph(let text):
             Text(Self.inline(text))
                 .doneText(style)
-                .foregroundStyle(DoneColor.textPrimary)
+                .foregroundStyle(color)
                 .fixedSize(horizontal: false, vertical: true)
         case .bullet(let indent, let text):
             HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {

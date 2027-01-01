@@ -23,6 +23,8 @@ struct TaskListView: View {
     @State private var dropTarget: String?
     @State private var showCompleted = false
     @State private var breakdownTask: TodoTask?
+    /// La tâche dont on relit le brouillon de Claude.
+    @State private var drafting: TodoTask?
     @State private var deleting: TodoTask?
     /// Augmente pour donner le curseur à la barre de saisie (Échap).
     @State private var captureRequests = 0
@@ -100,6 +102,10 @@ struct TaskListView: View {
             }
             .sheet(item: $breakdownTask) { task in
                 BreakdownSheet(task: task)
+                    .environment(model)
+            }
+            .sheet(item: $drafting) { task in
+                DraftSheet(taskID: task.id) { model.completeSoon($0) }
                     .environment(model)
             }
             .confirmationDialog(
@@ -272,7 +278,7 @@ struct TaskListView: View {
     @ViewBuilder
     private var panel: some View {
         if let task = openedID.flatMap({ model.store[$0] }) {
-            TaskPanel(task: task, onBreakdown: { breakdownTask = task }, onDelete: { deleting = task })
+            TaskPanel(task: task, onBreakdown: { breakdownTask = task }, onDraft: { drafting = task }, onDelete: { deleting = task })
                 .id(task.id)
         } else {
             DoneColor.bgCanvas
@@ -309,7 +315,8 @@ struct TaskListView: View {
                 isFinishing: finishing,
                 showsList: currentTag != nil && task.projectID != nil,
                 showsPlan: true,
-                hiding: currentTag
+                hiding: currentTag,
+                onDraft: { drafting = task }
             )
         }
         .padding(.leading, 10 + CGFloat(depth) * 28)
