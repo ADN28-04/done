@@ -389,7 +389,7 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
 
 ## Logo
 
-Inchangé depuis la v7. Carré arrondi blanc, réchauffé d'un halo braise en haut à droite et d'un halo rose en bas à gauche ; c'est le seul endroit où il en reste. Dessus, un anneau fin en encre (trait de 30 sur 824, piste à 12 %) ouvert sur 60°, et un point braise au milieu de l'ouverture, à 330°. Le trait reste fin même petit : c'est le point braise qui se lit à 16 px. Ne pas recolorer l'icône ni déplacer le point.
+Revu avec la v8 pour rejoindre la direction macOS natif. Carré arrondi blanc, qui descend vers un gris très clair (#FFFFFF à #E9E9EE). Dessus, l'anneau du minuteur presque fermé (300° depuis midi, trait de 56 sur 824) dans le bleu des boutons (#4A9DF6 à #1166CC), sur une piste d'encre à 8 %, et une coche en encre #1D1D1F au centre : le minuteur qui se termine, et la tâche faite. L'icône se lit à 16 px sans changer de trait. Ne pas la recolorer : le bleu est celui d'`actionPrimary`, et la braise reste réservée au minuteur dans l'app.
 
 - Sources vectorielles : `docs/design/icon.svg` (icône de l'app) et `docs/design/glyph.svg` (glyphe à une encre).
 - Dans l'app : l'asset `AppIcon` (Dock et Finder) et l'asset `DoneGlyph`, image « template » de la barre de menus.
