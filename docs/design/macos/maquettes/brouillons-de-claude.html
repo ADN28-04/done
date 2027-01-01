@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="fr" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brouillons de Claude sur Ma journée</title><style>/* Done — generated from tokens.json */
+:root, [data-theme="light"] {
+  --bgCanvas: #ffffff; /* Fond de la fenêtre et de la grille du calendrier. Aplat, sans halo. */
+  --bgSunken: #ebebee; /* Piste du sélecteur et des petites jauges. */
+  --surfaceDefault: #f5f5f7; /* Groupe : la carte de contenu, posée sur bgCanvas sans contour ni ombre. */
+  --surfaceHover: #ececef; /* Survol d'une ligne, d'une note ou d'un élément de la barre latérale. */
+  --surfaceSelected: #e4e4e7; /* Élément choisi dans la barre latérale, semaine affichée dans le petit calendrier, bouton d'icône au repos. */
+  --surfaceThumb: #ffffff; /* Segment choisi du sélecteur, avec shadowControl. */
+  --sidebarFill: rgba(240, 242, 245, 0.78); /* Teinte du verre de la barre latérale. */
+  --glassFill: rgba(255, 255, 255, 0.6); /* Teinte du verre des contrôles flottants : recherche, saisie, boutons de la barre d'outils. */
+  --glassFillStrong: rgba(255, 255, 255, 0.72); /* Teinte du verre qui porte du texte à lire : fiche d'un bloc, fin de pomodoro, bulle d'une courbe. */
+  --glassRim: #ffffff; /* Reflet sur le bord du verre, en haut à gauche et en bas à droite. Décor. */
+  --borderSubtle: #e4e4e7; /* Filets entre deux lignes ou deux colonnes. Décoratif. */
+  --borderDefault: #d4d4d8; /* Contour discret d'un champ ou d'une étiquette. Décoratif, sous 3:1. */
+  --borderControl: #86868b; /* Contour de la case à cocher et d'un champ actif, au moins 3:1 sur bgCanvas et surfaceDefault. */
+  --textPrimary: #1d1d1f; /* Texte principal sur bgCanvas, surfaceDefault, surfaceSelected et le verre. */
+  --textSecondary: #6e6e73; /* Métadonnées, dates, durées, en-têtes de colonne, sur bgCanvas et surfaceDefault. */
+  --textDisabled: #b4b4b9; /* Texte et icônes désactivés. Volontairement sous 4,5:1. */
+  --actionPrimary: #1573dd; /* Bouton principal, case cochée, ligne choisie, jour courant, bloc de travail suivant. Le seul bleu plein. Aussi l'AccentColor de macOS. */
+  --actionPrimaryHover: #1267c7; /* Bouton principal au survol. */
+  --actionPrimaryPressed: #0f58ab; /* Bouton principal à l'appui. */
+  --actionOnPrimary: #ffffff; /* Texte, icône et coche sur actionPrimary. */
+  --actionSecondary: #e8e8ec; /* Fond des boutons secondaires, texte en textPrimary. */
+  --actionDisabled: #ececef; /* Fond d'un bouton ou d'une case désactivés. */
+  --focusRing: #1573dd; /* Contour de 3 au focus, cible de dépôt, bloc choisi du calendrier. */
+  --stateActive: #1573dd; /* Bleu des formes : courbes, barres, point d'un bloc de travail. Plus clair en sombre. Pas de texte blanc dessus en sombre. */
+  --stateActiveText: #0f5bb5; /* Bleu des textes : liens [[Titre]], écran courant, prochaine heure, sur bgCanvas, surfaceDefault et surfaceSelected. */
+  --stateActiveTint: #dfebfa; /* Fond d'une puce reconnue pendant la saisie (« Demain », « P2 »), texte en stateActiveText. */
+  --accent: #ff5924; /* Braise, la couleur de Done : anneau du minuteur, pomodoros, heure courante, série, éclat des réussites. En forme seulement, jamais en texte ni sur un bouton. */
+  --onAccent: #2b0f04; /* Texte et icône posés sur accent. */
+  --accentText: #b33a0c; /* « En focus », au-dessus du titre pendant une session, sur bgCanvas. */
+  --stateRisk: #c9242f; /* Triangle d'alerte. Seulement pour une échéance dépassée et une erreur. */
+  --stateRiskText: #c9242f; /* Texte d'alerte sur bgCanvas et surfaceDefault, toujours avec le triangle ou le mot « En retard ». */
+  --meetingBg: #dcdce1; /* Réunion à venir, texte en textPrimary. Aplat, sans hachures. */
+  --blockPlanned: #d9e7fa; /* Bloc de travail réservé, texte en blockPlannedText. */
+  --blockPlannedText: #0c4a94; /* Texte sur blockPlanned. */
+  --stateDone: #e9e9ed; /* Réunion passée ou bloc de travail terminé, texte en stateOnDone. */
+  --stateOnDone: #66666b; /* Texte sur stateDone. */
+  --stateBlocked: #e8e8ec; /* Fond d'un encadré neutre. */
+  --stateOnBlocked: #1d1d1f; /* Texte sur stateBlocked. */
+  --stateWaiting: #86868b; /* Contour pointillé de 1,5 : créneau libre. */
+  --pomodoroFocus: #ff5924; /* Anneau du minuteur en concentration, et pomodoros de la ligne de temps. */
+  --pomodoroBreak: #1573dd; /* Anneau du minuteur pendant la pause de 5 min. */
+  --pomodoroPaused: #86868b; /* Anneau à l'arrêt, avec « En pause ». */
+  --pomodoroTrack: #e8e8ed; /* Piste des anneaux et des barres. */
+  --chart0: #e6e6ea; /* Rampe des créneaux : aucun pomodoro. */
+  --chart1: #d3e4fa; /* Rampe des créneaux : 1 pomodoro. */
+  --chart2: #9cc4f4; /* Rampe des créneaux : 2 pomodoros. */
+  --chart3: #5499e8; /* Rampe des créneaux : 3 pomodoros. */
+  --chart4: #0f5bb5; /* Rampe des créneaux : 4 pomodoros. En sombre, la rampe va vers le clair. */
+  --shadowGlass: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 6px 22px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.06), inset 0 0 10px rgba(255, 255, 255, 0.5); /* Tout élément de verre. En SwiftUI, .glassEffect() la fournit : ne pas l'ajouter. */
+  --shadowControl: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.12); /* Segment choisi du sélecteur. */
+  --shadowWindow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 30px 70px rgba(0, 0, 0, 0.26), 0 8px 22px rgba(0, 0, 0, 0.12); /* Fenêtre, dans les maquettes seulement : macOS la dessine. */
+}
+[data-theme="dark"] {
+  --bgCanvas: #1c1c1e;
+  --bgSunken: #38383c;
+  --surfaceDefault: #2a2a2d;
+  --surfaceHover: #343438;
+  --surfaceSelected: #434348;
+  --surfaceThumb: #5f5f64;
+  --sidebarFill: rgba(46, 46, 50, 0.72);
+  --glassFill: rgba(66, 66, 71, 0.55);
+  --glassFillStrong: rgba(54, 54, 58, 0.74);
+  --glassRim: rgba(255, 255, 255, 0.34);
+  --borderSubtle: #3b3b3f;
+  --borderDefault: #4a4a4f;
+  --borderControl: #85858b;
+  --textPrimary: #f5f5f7;
+  --textSecondary: #a8a8ae;
+  --textDisabled: #5f5f64;
+  --actionPrimary: #1573dd;
+  --actionPrimaryHover: #1267c7;
+  --actionPrimaryPressed: #0f58ab;
+  --actionOnPrimary: #ffffff;
+  --actionSecondary: #3c3c40;
+  --actionDisabled: #343438;
+  --focusRing: #5aa2f0;
+  --stateActive: #5aa2f0;
+  --stateActiveText: #91c2f7;
+  --stateActiveTint: #22344d;
+  --accent: #ff6a3d;
+  --onAccent: #2b0f04;
+  --accentText: #ff9b77;
+  --stateRisk: #ff7b80;
+  --stateRiskText: #ff7b80;
+  --meetingBg: #48484d;
+  --blockPlanned: #1c3a5e;
+  --blockPlannedText: #b9d8fb;
+  --stateDone: #333337;
+  --stateOnDone: #a8a8ae;
+  --stateBlocked: #3c3c40;
+  --stateOnBlocked: #f5f5f7;
+  --stateWaiting: #85858b;
+  --pomodoroFocus: #ff6a3d;
+  --pomodoroBreak: #5aa2f0;
+  --pomodoroPaused: #85858b;
+  --pomodoroTrack: #3c3c40;
+  --chart0: #38383c;
+  --chart1: #1d3654;
+  --chart2: #275690;
+  --chart3: #4488d8;
+  --chart4: #8fc3fb;
+  --shadowGlass: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 8px 26px rgba(0, 0, 0, 0.4), inset 0 0 10px rgba(255, 255, 255, 0.05);
+  --shadowControl: 0 0 0 0.5px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadowWindow: 0 0 0 0.5px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 30px 70px rgba(0, 0, 0, 0.55);
+}
+:root {
+  --s2: 2px; /* Détails : entre titre et métadonnées d'une ligne, piste du sélecteur. */
+  --s4: 4px; /* Entre l'icône et le texte d'une puce, entre les boutons du stepper. */
+  --s6: 6px; /* Détails : marge verticale d'un bloc réunion, marge de la puce P1. */
+  --s8: 8px; /* Entre lignes ; marge intérieure des champs et de la navigation. */
+  --s12: 12px; /* Dans une ligne et entre les puces. */
+  --s16: 16px; /* Dans une carte ; retrait des sous-projets. */
+  --s20: 20px; /* Échelon intermédiaire de DoneSpace. */
+  --s24: 24px; /* Marges de panneau. */
+  --s32: 32px; /* Entre sections. */
+  --s40: 40px; /* Marges d'écran. */
+  --s48: 48px; /* Grand échelon de DoneSpace. */
+  --s64: 64px; /* Plus grand échelon de DoneSpace. */
+  --xs: 6px; /* Case de la carte des créneaux, puce rectangulaire. */
+  --sm: 9px; /* Bloc du calendrier, élément de la barre latérale, champ. */
+  --md: 10px; /* Ligne de tâche et ligne choisie. */
+  --lg: 16px; /* Groupe : toutes les cartes de contenu. */
+  --radius-sidebar: 18px; /* Barre latérale : le rayon de la fenêtre (26) moins sa marge (8). */
+  --radius-popover: 22px; /* Fiche d'un bloc. */
+  --radius-window: 26px; /* Fenêtre avec barre d'outils. */
+  --radius-sheet: 30px; /* Carte de fin de pomodoro. */
+  --pill: 999px; /* Boutons, sélecteur, recherche, saisie. */
+  --border-hairline: 1px; /* Filets (borderSubtle). */
+  --border-checkbox: 1.5px; /* Case à cocher (borderControl), pointillé d'un créneau libre, trait de l'heure courante. */
+  --border-focus: 3px; /* focusRing : focus clavier et cible de dépôt. */
+  --border-ring: 6px; /* Trait de l'anneau du minuteur. */
+  --control-height: 36px; /* Boutons et contrôles de la barre d'outils. */
+  --control-compact: 28px; /* Bouton dans une ligne, bouton du stepper. */
+  --segment-height: 26px; /* Segment ; la piste fait 30. */
+  --chip-height: 22px; /* Puces. */
+  --checkbox-size: 20px; /* Case à cocher, ronde. */
+  --row-height: 46px; /* Ligne de tâche, d'échéance ou du tableau. */
+  --nav-height: 32px; /* Élément de la barre latérale. */
+  --sidebar-width: 228px; /* Barre latérale, à 8 du bord de la fenêtre. */
+  --toolbar-height: 60px; /* Barre d'outils, au-dessus du contenu. */
+  --capture-height: 48px; /* Barre de saisie flottante. */
+  --ring-size: 172px; /* Anneau du minuteur dans Ma journée. */
+  --hour-height: 60px; /* Une heure dans la vue Semaine. */
+  --note-list-width: 312px; /* Liste des notes. */
+  --inspector-width: 284px; /* Panneau de détail d'une tâche. */
+  --step-indent: 28px; /* Retrait d'une étape par niveau. */
+  --dur-instant: 90ms; /* Retour d'appui : le bouton se tasse. */
+  --dur-fast: 160ms; /* Survol, couleur d'état, ligne choisie. */
+  --dur-base: 260ms; /* Case cochée, titre barré, sélecteur, chiffre qui change. */
+  --dur-slow: 420ms; /* Verre qui arrive, barre latérale, changement de contenu, tâche calée. */
+  --dur-draw: 700ms; /* Courbe qui se découvre de gauche à droite. */
+  --dur-celebrate: 900ms; /* Anneau qui se ferme et éclat des réussites. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* Par défaut : ce qui arrive ralentit en se posant. */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* Ce qui se déplace d'un endroit à l'autre : segment, titre barré, courbe. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* Rebond léger : case cochée, verre qui s'ouvre, tâche calée, segment qui s'étire. Jamais pour une erreur. */
+  --font-sans: "SF Pro", -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
+  --text-displayXL: 700 30px/36px var(--font-sans); /* Grand titre d'un écran et prochaine action. SwiftUI : .system(size: 30, weight: .bold). */
+  --text-displayL: 700 28px/34px var(--font-sans); /* Titre d'une note ouverte. SwiftUI : .system(size: 28, weight: .bold). */
+  --text-displayM: 700 17px/22px var(--font-sans); /* Titre d'une fiche de verre et du panneau de détail. SwiftUI : .title2.bold(). */
+  --text-title: 600 15px/20px var(--font-sans); /* Titre d'un groupe. SwiftUI : .title3.weight(.semibold). */
+  --text-body: 400 13px/18px var(--font-sans); /* Texte courant de l'interface, la taille standard de macOS. SwiftUI : .body. */
+  --text-bodyStrong: 500 13px/18px var(--font-sans); /* Titre d'une tâche ou d'une note dans une liste. SwiftUI : .body.weight(.medium). */
+  --text-callout: 400 15px/20px var(--font-sans); /* Phrase sous un grand titre, en textSecondary. SwiftUI : .title3. */
+  --text-noteBody: 400 15px/23px var(--font-sans); /* Corps d'une note ouverte. SwiftUI : .system(size: 15) avec .lineSpacing(5). */
+  --text-caption: 400 12px/16px var(--font-sans); /* Métadonnées sous un titre de ligne. SwiftUI : .callout. */
+  --text-label: 600 12px/16px var(--font-sans); /* En-tête de colonne et intertitre de liste, en textSecondary. SwiftUI : .callout.weight(.semibold). */
+  --text-micro: 400 11px/14px var(--font-sans); /* Heures d'une grille, graduations d'une courbe. Rien de plus petit. SwiftUI : .subheadline. */
+  --text-numericXL: 300 38px/44px var(--font-sans); /* Minuteur. SwiftUI : .system(size: 38, weight: .light).monospacedDigit(). */
+  --text-numericL: 600 22px/28px var(--font-sans); /* Chiffres clés de Ma journée et de Stats. SwiftUI : .title.weight(.semibold).monospacedDigit(). */
+  --text-numericM: 500 13px/18px var(--font-sans); /* Heure ou date en bout de ligne. SwiftUI : .body.monospacedDigit(). */
+  --text-numericS: 400 12px/16px var(--font-sans); /* Horaires d'un bloc, compteurs. SwiftUI : .callout.monospacedDigit(). */
+}
+.displayXL {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+.displayL {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+.displayM {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.bodyStrong {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.callout {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.noteBody {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 23px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.micro {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.numericXL {
+  font-family: var(--font-sans);
+  font-size: 38px;
+  line-height: 44px;
+  font-weight: 300;
+  letter-spacing: -0.025em;
+}
+.numericL {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.numericM {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.numericS {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+/* Done, macOS natif : rendu web des composants SwiftUI de Done et des écrans validés.
+   Écrit à la main. Les valeurs viennent de tokens.css (tokens.json).
+   Le verre est imité ici (flou, saturation, reflet). Dans l'app, c'est .glassEffect(). */
+
+.d-preview { margin: 0; padding: var(--s16); background: var(--bgCanvas); color: var(--textPrimary); font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.d-preview button, .d-preview input { font-family: inherit; letter-spacing: inherit; }
+.d-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s12); }
+.d-col { display: flex; flex-direction: column; gap: var(--s8); }
+.d-tnum { font-variant-numeric: tabular-nums; }
+.d-ico { width: 18px; height: 18px; flex: none; display: block; }
+.d-legend { margin: 0; font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-displayXL { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.022em; text-wrap: balance; }
+.d-displayL { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.022em; }
+.d-displayM { margin: 0; font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.d-title { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; }
+.d-callout { margin: 0; font-size: 15px; line-height: 20px; color: var(--textSecondary); }
+
+/* Mouvement : images clés communes. */
+@keyframes d-pop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
+@keyframes d-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes d-arrive { from { opacity: 0; transform: translateY(40px) scale(.9); } }
+@keyframes d-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes d-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes d-strike { from { background-size: 0 1px; } to { background-size: 100% 1px; } }
+@keyframes d-stretch { 40% { transform: scale(1.12, .92); } }
+@keyframes d-petal { 0% { opacity: 1; transform: rotate(var(--a)) translateY(calc(-.25 * var(--d, 24px))) scale(.25); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d, 24px))) scale(1); } }
+
+/* Verre : navigation et contrôles seulement, jamais une carte de contenu. */
+.d-glass { position: relative; background: var(--glassFill); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: var(--shadowGlass); }
+.d-glass--strong { background: var(--glassFillStrong); }
+.d-glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: conic-gradient(from 300deg, var(--glassRim), transparent 22%, var(--glassRim) 50%, transparent 74%, var(--glassRim)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.d-arrive { animation: d-arrive var(--dur-slow) var(--ease-spring) both; }
+.d-behind { position: absolute; inset: 0; padding: var(--s16) var(--s20); font-size: 15px; line-height: 23px; color: var(--textSecondary); overflow: hidden; }
+
+/* Bouton : pilule sans contour. */
+.d-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--control-height); padding: 0 16px; border: 0; border-radius: var(--pill); background: var(--actionSecondary); color: var(--textPrimary); font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: default; transition: filter var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.d-btn svg { width: 13px; height: 13px; flex: none; }
+.d-btn:hover { filter: brightness(.97); }
+.d-btn:active { transform: scale(.95); }
+.d-btn:focus-visible, .d-iconbtn:focus-visible, .d-check:focus-visible, .d-nav:focus-visible { outline: var(--border-focus) solid var(--focusRing); outline-offset: 1px; }
+.d-btn--primary { background: var(--actionPrimary); color: var(--actionOnPrimary); font-weight: 600; }
+.d-btn--primary:hover { filter: none; background: var(--actionPrimaryHover); }
+.d-btn--primary:active { background: var(--actionPrimaryPressed); }
+.d-btn--compact { height: var(--control-compact); padding: 0 12px; font-size: 12px; line-height: 16px; }
+.d-btn:disabled { transform: none; filter: none; background: var(--actionDisabled); color: var(--textDisabled); }
+.d-btn--full { display: flex; width: 100%; }
+
+/* Bouton d'icône de la barre d'outils : rond de verre de 36. */
+.d-iconbtn { box-sizing: border-box; flex: none; width: var(--control-height); height: var(--control-height); display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: var(--pill); color: var(--textPrimary); cursor: default; transition: transform var(--dur-instant) var(--ease-out), filter var(--dur-fast) var(--ease-out); }
+.d-iconbtn:active { transform: scale(.95); }
+.d-iconbtn:disabled { transform: none; color: var(--textDisabled); }
+.d-iconbtn svg { width: 17px; height: 17px; }
+.d-iconbtn--plain { width: 32px; height: 32px; background: transparent; }
+.d-iconbtn--plain:hover { background: var(--surfaceHover); }
+.d-iconbtn--send { width: 34px; height: 34px; background: var(--actionSecondary); }
+.d-iconbtn--send.is-ready { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+
+.d-stepper { display: inline-flex; border-radius: var(--pill); background: var(--actionSecondary); }
+.d-stepper .d-btn { background: transparent; width: 36px; padding: 0; font-size: 15px; }
+.d-stepper .d-btn + .d-btn { box-shadow: -1px 0 0 -0.5px var(--borderDefault); }
+
+/* Sélecteur : piste en pilule, segment choisi qui glisse et s'étire. */
+.d-seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: var(--pill); background: var(--bgSunken); }
+.d-seg.d-glass { padding: 4px; background: var(--glassFill); }
+.d-seg__thumb { position: absolute; top: 2px; bottom: 2px; left: 0; width: 0; transition: transform var(--dur-base) var(--ease-in-out), width var(--dur-base) var(--ease-in-out); }
+.d-seg.d-glass .d-seg__thumb { top: 4px; bottom: 4px; }
+.d-seg__thumb::before { content: ""; display: block; height: 100%; border-radius: var(--pill); background: var(--surfaceThumb); box-shadow: var(--shadowControl); }
+.d-seg__thumb.is-stretching::before { animation: d-stretch 300ms var(--ease-spring); }
+.d-seg__opt { position: relative; min-width: 84px; height: var(--segment-height); padding: 0 var(--s12); border: 0; background: transparent; color: var(--textPrimary); font: 400 13px/26px var(--font-sans); cursor: default; white-space: nowrap; }
+.d-seg__opt[aria-pressed="true"] { font-weight: 600; }
+
+/* Champ et recherche. */
+.d-field { box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: var(--sm); border: var(--border-hairline) solid var(--borderControl); background: var(--bgCanvas); color: var(--textPrimary); font: 400 13px/18px var(--font-sans); outline: none; min-width: 0; }
+.d-field::placeholder, .d-capture__input::placeholder { color: var(--textSecondary); opacity: 1; }
+.d-field:focus, .d-field.is-focused { outline: var(--border-focus) solid var(--focusRing); outline-offset: -1px; border-color: transparent; }
+.d-search { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; width: 210px; height: var(--control-height); padding: 0 14px 0 12px; border: 0; border-radius: var(--pill); color: var(--textPrimary); font: 400 13px/18px var(--font-sans); text-align: left; }
+.d-search svg { width: 16px; height: 16px; flex: none; }
+.d-search span { flex: 1; color: var(--textSecondary); }
+.d-search kbd { font: 400 12px/16px var(--font-sans); color: var(--textSecondary); }
+
+/* Groupe : carte de contenu, aplat sans contour ni ombre. */
+.d-card { box-sizing: border-box; padding: 12px 16px 14px; border-radius: var(--lg); background: var(--surfaceDefault); }
+.d-card--rows { padding: 12px 8px 8px; }
+.d-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 30px; }
+.d-card--rows .d-card__head { padding: 0 8px 8px; }
+.d-card__head h2 span { font-size: 13px; font-weight: 400; color: var(--textSecondary); }
+.d-hairline { height: 1px; background: var(--borderSubtle); border: 0; margin: 0; }
+.d-eyebrow { font: 600 12px/16px var(--font-sans); color: var(--textSecondary); }
+
+/* Chiffres clés. */
+.d-metrics { display: flex; flex-wrap: wrap; gap: 8px 0; padding: 12px 0; border-radius: var(--lg); background: var(--surfaceDefault); }
+.d-metric { flex: 1 1 100px; padding: 2px 20px; }
+.d-metric + .d-metric { box-shadow: inset 1px 0 0 var(--borderSubtle); }
+.d-metric__label { font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-metric__value { margin-top: 2px; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.015em; }
+.d-metric--risk .d-metric__value { color: var(--stateRiskText); }
+
+/* Case à cocher : ronde. */
+.d-check { position: relative; box-sizing: border-box; width: var(--checkbox-size); height: var(--checkbox-size); flex: none; display: inline-grid; place-items: center; border-radius: 50%; border: var(--border-checkbox) solid var(--borderControl); background: transparent; color: transparent; padding: 0; cursor: default; transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.d-check > svg { width: 13px; height: 13px; }
+.d-check > svg path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.d-check[aria-checked="true"] { border-color: transparent; background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-check.is-popping { animation: d-pop var(--dur-base) var(--ease-spring); }
+.d-check.is-popping > svg path { animation: d-draw var(--dur-base) var(--ease-in-out) both; }
+.d-check:disabled { background: var(--actionDisabled); border-color: var(--borderSubtle); }
+
+/* Puces : du texte et une icône, sans fond. Seule la puce reconnue pendant la saisie a une teinte. */
+.d-chip, .d-info, .d-tag, .d-prio { display: inline-flex; align-items: center; gap: 5px; height: var(--chip-height); font: 400 12px/16px var(--font-sans); color: var(--textSecondary); white-space: nowrap; }
+.d-chip { font-weight: 600; }
+.d-chip svg, .d-info svg, .d-tag svg { width: 14px; height: 14px; flex: none; }
+.d-chip--strong { color: var(--textPrimary); }
+.d-chip--risk, .d-info--alert { color: var(--stateRiskText); }
+.d-info--next { color: var(--stateActiveText); }
+.d-chip--found { height: 24px; padding: 0 10px; border-radius: var(--pill); background: var(--stateActiveTint); color: var(--stateActiveText); }
+.is-popping.d-chip { animation: d-arrive var(--dur-slow) var(--ease-spring); }
+
+/* Barre latérale : verre, posée à 8 du bord de la fenêtre. */
+.d-sidebar { box-sizing: border-box; width: var(--sidebar-width); padding: 52px 10px 12px; border-radius: var(--radius-sidebar); background: var(--sidebarFill); display: flex; flex-direction: column; gap: 1px; }
+.d-sidebar__title { margin: 16px 0 4px; padding: 0 10px; font: 600 11px/14px var(--font-sans); color: var(--textSecondary); }
+.d-lights { position: absolute; left: 16px; top: 15px; display: flex; gap: 9px; }
+.d-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+.d-nav { box-sizing: border-box; display: flex; align-items: center; gap: 9px; height: var(--nav-height); padding: 0 10px; border: 0; border-radius: var(--sm); background: transparent; color: var(--textPrimary); font: 400 13px/18px var(--font-sans); text-align: left; text-decoration: none; cursor: default; }
+.d-nav:hover { background: var(--surfaceHover); }
+.d-nav.is-selected { background: var(--surfaceSelected); color: var(--stateActiveText); font-weight: 600; }
+.d-nav.is-drop { box-shadow: inset 0 0 0 var(--border-focus) var(--focusRing); }
+.d-nav svg { width: 18px; height: 18px; flex: none; }
+.d-nav__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-nav__count { font-size: 12px; font-weight: 400; color: var(--textSecondary); }
+
+/* Barre d'outils. */
+.d-toolbar { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--toolbar-height); padding: 0 12px 0 32px; }
+.d-toolbar__title { font-size: 15px; line-height: 19px; font-weight: 700; }
+.d-toolbar__sub { font-size: 12px; line-height: 15px; color: var(--textSecondary); }
+.d-toolbar__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Barre de saisie : verre, flotte au bas de la fenêtre. */
+.d-capture { box-sizing: border-box; width: 100%; max-width: 560px; height: var(--capture-height); padding: 0 7px 0 16px; border-radius: var(--pill); display: flex; align-items: center; gap: 10px; }
+.d-capture__input { flex: 1 1 0; min-width: 0; height: 34px; padding: 0; border: 0; outline: none; background: transparent; color: var(--textPrimary); font: 400 14px/20px var(--font-sans); }
+
+/* Note : tuile dans Ma journée, ligne dans la liste. */
+.d-note { box-sizing: border-box; min-width: 0; padding: 14px 16px; border-radius: var(--lg); background: var(--surfaceDefault); color: var(--textPrimary); display: flex; flex-direction: column; gap: 4px; }
+.d-note__title { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+.d-note__body { margin: 0; font-size: 13px; line-height: 18px; }
+.d-note__meta { margin-top: auto; padding-top: 8px; font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-noterow { display: block; width: 100%; box-sizing: border-box; padding: 8px 12px; border: 0; border-radius: var(--md); background: transparent; color: var(--textPrimary); text-align: left; font: 400 12px/16px var(--font-sans); }
+.d-noterow b { display: block; font-size: 13px; line-height: 18px; font-weight: 600; }
+.d-noterow span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--textSecondary); }
+.d-noterow:hover { background: var(--surfaceHover); }
+.d-noterow.is-selected { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-noterow.is-selected span { color: var(--actionOnPrimary); }
+
+/* Blocs du calendrier et de la ligne de temps : aplats. */
+.d-block { box-sizing: border-box; padding: 5px 8px; border-radius: var(--sm); overflow: hidden; display: flex; flex-direction: column; }
+.d-block__title { font-size: 12px; line-height: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-block__time { font-size: 11px; line-height: 14px; white-space: nowrap; }
+.d-block--meeting { background: var(--meetingBg); color: var(--textPrimary); }
+.d-block--planned { background: var(--blockPlanned); color: var(--blockPlannedText); }
+.d-block--next { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-block--past { background: var(--stateDone); color: var(--stateOnDone); }
+.d-block--free { border: var(--border-checkbox) dashed var(--stateWaiting); color: var(--textSecondary); }
+.d-block.is-open { outline: var(--border-focus) solid var(--focusRing); outline-offset: 1px; }
+
+/* Ligne de temps de la journée : trois rangs, heures en colonnes. */
+.d-timeline { display: flex; margin-top: 10px; }
+.d-timeline__names { flex: none; width: 84px; padding-top: 22px; display: grid; grid-template-rows: 44px 44px 30px; align-items: center; font-size: 12px; color: var(--textSecondary); }
+.d-timeline__grid { position: relative; flex: 1; min-width: 0; }
+.d-timeline__hours { height: 22px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; font-size: 11px; line-height: 14px; color: var(--textSecondary); }
+.d-timeline__lines { position: absolute; inset: 22px 0 0; background: repeating-linear-gradient(to right, var(--borderSubtle) 0 1px, transparent 1px 10%); }
+.d-timeline__row { position: relative; height: 44px; box-sizing: border-box; border-top: 1px solid var(--borderSubtle); }
+.d-timeline__row--pomo { height: 30px; }
+.d-timeline__row .d-block { position: absolute; top: 4px; height: 35px; padding: 2px 6px; justify-content: center; }
+.d-pomo { position: absolute; top: 11px; height: 8px; border-radius: 4px; background: var(--pomodoroFocus); }
+.d-now { position: absolute; top: 18px; bottom: 0; width: 0; }
+.d-now::before { content: ""; position: absolute; left: -4px; top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.d-now::after { content: ""; position: absolute; left: -0.75px; top: 6px; bottom: 0; width: 1.5px; background: var(--accent); }
+
+/* Anneau du minuteur. */
+.d-ring { position: relative; display: inline-block; flex: none; }
+.d-ring > svg { display: block; transform: rotate(-90deg); overflow: visible; }
+.d-ring__track { fill: none; stroke: var(--pomodoroTrack); }
+.d-ring__fill { fill: none; stroke: var(--pomodoroFocus); stroke-linecap: round; transition: stroke-dashoffset var(--dur-celebrate) var(--ease-out), stroke var(--dur-slow) var(--ease-out); }
+.d-ring--break .d-ring__fill { stroke: var(--pomodoroBreak); }
+.d-ring--paused .d-ring__fill { stroke: var(--pomodoroPaused); }
+.d-ring__center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.d-ring__time { font-size: 38px; line-height: 44px; font-weight: 300; letter-spacing: -0.025em; }
+
+/* Éclat : huit pétales braise, réservé aux réussites. */
+.d-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.d-burst i { position: absolute; left: -2.5px; top: -5px; width: 5px; height: 10px; border-radius: 50%; background: var(--accent); opacity: 0; }
+.d-burst--big i { left: -4px; top: -10px; width: 8px; height: 20px; }
+.d-burst i:nth-child(even) { background: color-mix(in srgb, var(--accent) 62%, white); }
+.d-burst.is-on i { animation: d-petal var(--dur-celebrate) var(--ease-out) both; }
+
+/* Barre de progression. */
+.d-bar { height: 5px; border-radius: 3px; background: var(--pomodoroTrack); overflow: hidden; }
+.d-bar__fill { height: 100%; border-radius: 3px; background: var(--stateActive); transition: width var(--dur-slow) var(--ease-out); }
+
+/* Encadré. */
+.d-notice { box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: var(--row-height); padding: 10px 16px; border-radius: var(--lg); background: var(--surfaceDefault); animation: d-fade-in var(--dur-base) var(--ease-out); }
+.d-notice svg { width: 18px; height: 18px; flex: none; color: var(--textSecondary); }
+.d-notice--error, .d-notice--error svg { color: var(--stateRiskText); }
+
+/* Ligne de tâche. */
+.d-task { box-sizing: border-box; display: flex; align-items: center; gap: var(--s12); min-height: var(--row-height); padding: 0 10px; border-radius: var(--md); color: var(--textPrimary); }
+.d-task:hover, .d-task.is-hover { background: var(--surfaceHover); }
+.d-task__text { flex: 1 1 0; min-width: 0; }
+.d-task__title { font-size: 13px; line-height: 18px; font-weight: 500; background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1px; transition: background-size var(--dur-base) var(--ease-in-out), color var(--dur-base) var(--ease-out); }
+.d-task__meta { display: block; font-size: 12px; line-height: 15px; color: var(--textSecondary); }
+.d-task__col { flex: none; font-size: 12px; line-height: 16px; color: var(--textSecondary); }
+.d-task__when { flex: none; min-width: 48px; text-align: right; font-size: 13px; line-height: 18px; }
+.d-task--step { padding-left: calc(10px + var(--step-indent)); }
+.d-task--done .d-task__title { color: var(--textSecondary); background-size: 100% 1px; }
+.d-task--done .d-task__when { color: var(--textSecondary); }
+.d-task--next .d-task__when { color: var(--stateActiveText); }
+.d-task--late .d-task__when { color: var(--stateRiskText); }
+.d-task.is-selected { background: var(--actionPrimary); color: var(--actionOnPrimary); }
+.d-task.is-selected .d-task__meta, .d-task.is-selected .d-task__col, .d-task.is-selected .d-task__when { color: var(--actionOnPrimary); }
+.d-task.is-selected .d-check { border-color: var(--actionOnPrimary); }
+
+/* Courbe et carte des créneaux. */
+.d-chart { position: relative; margin-left: 40px; height: 150px; }
+.d-chart__grid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.d-chart__grid i { position: relative; height: 1px; background: var(--borderSubtle); }
+.d-chart__grid i span { position: absolute; right: calc(100% + 10px); top: -7px; font: 400 11px/14px var(--font-sans); color: var(--textSecondary); white-space: nowrap; }
+.d-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.d-chart__line { fill: none; stroke: var(--stateActive); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.d-chart__area { fill: var(--stateActive); fill-opacity: .1; }
+.d-chart__dot { position: absolute; width: 12px; height: 12px; margin: -6px; box-sizing: border-box; border: 2.5px solid var(--surfaceDefault); border-radius: 50%; background: var(--stateActive); }
+.d-chart__tip { position: absolute; height: 26px; padding: 0 12px; border-radius: var(--pill); font: 600 12px/26px var(--font-sans); white-space: nowrap; transform: translate(-50%, calc(-100% - 14px)); }
+.d-heat { display: grid; gap: 3px; }
+.d-heat__row { display: grid; grid-template-columns: 30px repeat(10, 1fr); gap: 3px; font-size: 11px; line-height: 26px; color: var(--textSecondary); }
+.d-heat__row i { height: 26px; border-radius: var(--xs); }
+
+/* Fenêtre et fond d'écran des maquettes. */
+.d-wall { background: radial-gradient(60% 70% at 12% 8%, var(--wallA), transparent), radial-gradient(55% 65% at 92% 30%, var(--wallB), transparent), var(--wallC); --wallA: color-mix(in srgb, var(--bgCanvas) 80%, #8fa3bd); --wallB: color-mix(in srgb, var(--bgCanvas) 60%, #7d92ad); --wallC: color-mix(in srgb, var(--bgCanvas) 72%, #8596ab); }
+.d-window { position: relative; overflow: hidden; border-radius: var(--radius-window); background: var(--bgCanvas); box-shadow: var(--shadowWindow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .d-btn, .d-iconbtn { transform: none !important; }
+  .d-check.is-popping, .d-chip.is-popping, .d-arrive { animation: d-fade-in var(--dur-fast) linear; }
+  .d-check.is-popping > svg path, .d-burst.is-on i, .d-seg__thumb.is-stretching::before { animation: none; }
+  .d-ring__fill, .d-seg__thumb { transition: none; }
+}
+
+
+html,body{margin:0;min-height:100%}
+body{background:var(--bgCanvas);color:var(--textPrimary);font:400 13px/18px var(--font-sans);font-variant-numeric:tabular-nums}
+button,input{font-family:inherit}
+.barre{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px 20px}
+.barre h1{margin:0;font:600 15px/20px var(--font-sans);flex:1 1 220px}
+.barre p{margin:0;flex-basis:100%;font:400 13px/19px var(--font-sans);color:var(--textSecondary);max-width:820px}
+.choix{display:inline-flex;flex-wrap:wrap;padding:2px;border-radius:16px;background:var(--bgSunken)}
+.choix button{border:0;background:none;color:inherit;font:400 13px/26px var(--font-sans);padding:0 14px;border-radius:999px;cursor:pointer}
+.choix button[aria-pressed=true]{background:var(--surfaceThumb);box-shadow:var(--shadowControl);font-weight:600}
+.choix button:focus-visible{outline:3px solid var(--focusRing)}
+.cadre{position:relative;overflow:auto}
+.scene{transform-origin:0 0;width:1440px}
+.scene .d-wall{width:1440px;height:1000px;box-sizing:border-box;padding:28px}
+.scene main{height:944px;overflow-y:auto;padding-bottom:92px!important;scrollbar-width:none}
+.scene main>*{flex-shrink:0}
+.hors{margin:4px 10px 6px;font:400 12px/18px var(--font-sans);color:var(--textSecondary)}
+.hors a{color:var(--stateActiveText);margin-left:4px}
+[hidden]{display:none!important}
+/* Nouveau : le signe, sous le titre de la tâche. */
+.signe{display:inline-flex;align-items:center;gap:4px;margin:0 0 0 8px;padding:0;border:0;background:none;color:var(--stateActiveText);font:500 12px/15px var(--font-sans);white-space:nowrap;cursor:pointer;vertical-align:top;border-radius:4px}
+.signe svg{width:13px;height:13px;flex:none}
+.signe:hover{text-decoration:underline;text-underline-offset:2px}
+.signe:focus-visible{outline:3px solid var(--focusRing);outline-offset:2px}
+.signe--q{color:var(--textPrimary)}
+.tete .signe{font-size:15px;line-height:20px;margin-left:12px;gap:5px}
+.tete .signe svg{width:16px;height:16px}
+.d-task--done .signe{display:none}
+.d-task{cursor:default}
+/* Nouveau : la feuille du brouillon. */
+.voile{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.22)}
+.couche{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.feuille{pointer-events:auto;box-sizing:border-box;width:560px;padding:24px;border-radius:22px;background:var(--bgCanvas);box-shadow:var(--shadowWindow);animation:d-arrive var(--dur-slow) var(--ease-out)}
+.feuille--fiche{width:600px}
+.texte{margin-top:12px;padding:14px 16px;border-radius:var(--lg);background:var(--surfaceDefault);font:400 15px/23px var(--font-sans);outline:none}
+.texte:focus{box-shadow:0 0 0 3px var(--focusRing)}
+.texte p{margin:0 0 10px} .texte p:last-child{margin:0}
+.verif{margin:0;padding:0 2px;list-style:none;font:400 13px/18px var(--font-sans)}
+.verif li{padding-left:14px;position:relative} .verif li+li{margin-top:4px}
+.verif li::before{content:"";position:absolute;left:2px;top:7px;width:4px;height:4px;border-radius:50%;background:var(--textSecondary)}
+.feuille a{color:var(--stateActiveText)}
+.question{margin:12px 0 0;font:400 15px/23px var(--font-sans)}
+.pied{display:flex;align-items:center;gap:8px;margin-top:24px}
+.dit{flex:1;text-align:right;padding-right:4px}
+.lien{background:none;padding:0 4px;color:var(--textPrimary)}
+.notes{margin-top:12px;padding:12px 16px;min-height:60px;border-radius:var(--lg);background:var(--surfaceDefault);font:400 13px/19px var(--font-sans)}
+.details{margin-top:16px;border-radius:var(--lg);background:var(--surfaceDefault)}
+.details>div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:46px;margin:0 16px}
+.details>div+div{border-top:1px solid var(--borderSubtle)}
+.details b{font-weight:400} .details small{display:block;margin-top:2px;font:400 12px/16px var(--font-sans);color:var(--textSecondary)}
+.details .neuf{padding:10px 0} .details .d-seg__opt{min-width:52px}
+.bascule{flex:none;position:relative;width:38px;height:22px;padding:0;border:0;border-radius:999px;background:var(--borderControl);transition:background-color var(--dur-fast)}
+.bascule i{position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform var(--dur-base) var(--ease-out)}
+.bascule[aria-checked=true]{background:var(--stateActive)} .bascule[aria-checked=true] i{transform:translateX(16px)}
+.bascule:focus-visible{outline:3px solid var(--focusRing);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.feuille{animation:d-fade-in var(--dur-fast) linear}.bascule i{transition:none}}
+</style></head>
+<body><header class="barre"><h1>Brouillons de Claude sur Ma journée</h1>
+<div class="choix" role="group" aria-label="Écran"><button data-vue="" aria-pressed="true">Ma journée</button><button data-vue="transporteur" aria-pressed="false">Brouillon</button><button data-vue="salle" aria-pressed="false">Question</button><button data-vue="fiche" aria-pressed="false">Fiche d'une tâche</button></div>
+<div class="choix" role="group" aria-label="Taille"><button data-taille="ajuste" aria-pressed="true">Ajustée</button><button data-taille="reelle" aria-pressed="false">Réelle</button></div>
+<div class="choix" role="group" aria-label="Thème"><button data-theme2="light" aria-pressed="true">Clair</button><button data-theme2="dark" aria-pressed="false">Sombre</button></div>
+<p id="note"></p></header>
+<div class="cadre"><div class="scene"><div class="d-wall"><div class="d-window" style="height:944px;width:1384px"><div class="voile" hidden></div><div style="position:absolute;inset:0;overflow:hidden"><main style="box-sizing:border-box;padding:72px 28px 0 268px;display:flex;flex-direction:column;gap:16px"><section aria-label="Prochaine action" style="display:flex;align-items:center;justify-content:space-between;gap:32px;min-height:184px;padding-right:28px"><div style="flex:1;min-width:0"><div style="font-weight:600;color:var(--textSecondary)" data-sur>Prochaine action, à 11:30</div><h1 class="d-displayXL" style="margin-top:2px">Créer l'étiquette Saison hiver</h1><p class="d-callout tete" style="margin-top:4px">Deepwork, 50 min, dans Catalogue<button class="signe" data-ouvre="etiquette"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5H14l4.5 4.5v10.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM9 12h6M9 16h4"/></svg>Brouillon prêt</button></p><div class="d-row" style="gap:8px;margin-top:18px" data-actes><button class="d-btn d-btn--primary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.600c0-1.200 1.300-2 2.400-1.300l11.800 7.200c1 .6 1 2.100 0 2.700L8.400 20.700c-1.100.7-2.400-.1-2.400-1.300z"/></svg>Lancer le focus</button><button class="d-btn">Découper…</button></div></div><div class="d-ring " data-an style="width:172px;height:172px"><svg width="172" height="172" viewBox="0 0 172 172" aria-hidden="true"><circle class="d-ring__track" cx="86.0" cy="86.0" r="80" stroke-width="6"/><circle class="d-ring__fill" cx="86.0" cy="86.0" r="80" stroke-width="6" stroke-dasharray="502.7" stroke-dashoffset="502.7" stroke-opacity="0"/></svg><div class="d-ring__center"><span class="d-ring__time">50:00</span><span class="d-legend">Prêt</span></div></div></section><section class="d-card" aria-label="Déroulé de la journée"><div class="d-card__head"><h2 class="d-title">Mardi 5 janvier <span>prochaine réunion à 14:00</span></h2><div class="d-seg" role="group" aria-label="Jour affiché"><span class="d-seg__thumb" aria-hidden="true"></span><button class="d-seg__opt" aria-pressed="false">Hier</button><button class="d-seg__opt" aria-pressed="true">Aujourd'hui</button><button class="d-seg__opt" aria-pressed="false">Demain</button></div></div><div class="d-timeline"><div class="d-timeline__names"><span>Réunions</span><span>Travail</span><span>Pomodoros</span></div><div class="d-timeline__grid"><div class="d-timeline__hours"><span>8:00</span><span>9:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span><span>16:00</span><span>17:00</span></div><div class="d-timeline__lines" aria-hidden="true"></div><div class="d-timeline__row"><div class="d-block d-block--past" style="left:20.00%;width:calc(13.30% - 2px)"><span class="d-block__title">Point hebdo</span><span class="d-block__time">10:00 à 11:20</span></div><div class="d-block d-block--meeting" style="left:60.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Transporteur</span><span class="d-block__time">14:00 à 15:30</span></div></div><div class="d-timeline__row"><div class="d-block d-block--past" style="left:5.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Bilan semaine</span><span class="d-block__time">8:30 à 10:00</span></div><div class="d-block d-block--next" style="left:35.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Saison hiver</span><span class="d-block__time">11:30 à 13:00</span></div><div class="d-block d-block--planned" style="left:80.00%;width:calc(15.00% - 2px)"><span class="d-block__title">Landing hiver</span><span class="d-block__time">16:00 à 17:30</span></div></div><div class="d-timeline__row d-timeline__row--pomo"><span class="d-pomo" style="left:5.20%;width:3.8%" title="25 min"></span><span class="d-pomo" style="left:10.20%;width:3.8%" title="25 min"></span><span class="d-pomo" style="left:15.20%;width:3.8%" title="25 min"></span></div><div class="d-now" role="img" aria-label="Il est 11:24" style="left:34%"></div></div></div></section><div style="display:flex;gap:16px"><section class="d-card d-card--rows" aria-label="Tâches" style="flex:999 1 520px"><div class="d-card__head"><h2 class="d-title">Plan du jour <span>1 sur 4 faites</span></h2><button class="d-btn d-btn--compact">Modifier</button></div><div class="d-task d-task--done"><button class="d-check" role="checkbox" aria-checked="true" aria-label="Rouvrir Préparer le bilan de la semaine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Préparer le bilan de la semaine</span><span class="d-task__meta">Pilotage</span></div><span class="d-task__col" style="width:24px">P2</span><span class="d-task__col" style="width:112px">Normale, 1 h 15</span><span class="d-task__when">Fait</span></div><div class="d-task d-task--next"><button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher Créer l'étiquette Saison hiver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Créer l'étiquette Saison hiver</span><span class="d-task__meta">Boutique › Catalogue<button class="signe" data-ouvre="etiquette"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5H14l4.5 4.5v10.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM9 12h6M9 16h4"/></svg>Brouillon prêt</button></span></div><span class="d-task__col" style="width:24px">P1</span><span class="d-task__col" style="width:112px">Deepwork, 50 min</span><span class="d-task__when">11:30</span></div><div class="d-task"><button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher Reprendre la landing hiver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Reprendre la landing hiver</span><span class="d-task__meta">Boutique<button class="signe" data-ouvre="landing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5H14l4.5 4.5v10.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM9 12h6M9 16h4"/></svg>Brouillon prêt</button></span></div><span class="d-task__col" style="width:24px">P2</span><span class="d-task__col" style="width:112px">Normale, 1 h 30</span><span class="d-task__when">16:00</span></div><div class="d-task"><button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher Relire trois fiches produit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Relire trois fiches produit</span><span class="d-task__meta">Boutique › Catalogue</span></div><span class="d-task__col" style="width:24px">P3</span><span class="d-task__col" style="width:112px">Rapide, 15 min</span><span class="d-task__when">17:30</span></div><p class="hors">Hors plan : 1 en retard et 2 échéances cette semaine <a>Voir</a></p></section><section class="d-card d-card--rows" aria-label="Express" style="flex:1 1 300px"><div class="d-card__head"><h2 class="d-title">Express <span>moins de 5 min</span></h2></div><div class="d-task"><button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher Répondre au transporteur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Répondre au transporteur</span><span class="d-task__meta">Logistique<button class="signe" data-ouvre="transporteur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5H14l4.5 4.5v10.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM9 12h6M9 16h4"/></svg>Brouillon prêt</button></span></div><span class="d-task__when" style="color:var(--textSecondary)">Hier</span></div><div class="d-task"><button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher Confirmer la salle de jeudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Confirmer la salle de jeudi</span><span class="d-task__meta">Inbox<button class="signe signe--q" data-ouvre="salle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.800M12 16.700v.1"/></svg>Question de Claude</button></span></div><span class="d-task__when" style="color:var(--textSecondary)">Auj.</span></div><div class="d-task"><button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher Envoyer le lien du suivi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Envoyer le lien du suivi</span><span class="d-task__meta">Pilotage</span></div><span class="d-task__when" style="color:var(--textSecondary)">Auj.</span></div><div class="d-task"><button class="d-check" role="checkbox" aria-checked="false" aria-label="Cocher Valider la facture photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.500 12.500l4.200 4.200L18.500 7.500"/></svg><span class="d-burst" style="--d:24px" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:45deg"></i><i style="--a:90deg"></i><i style="--a:135deg"></i><i style="--a:180deg"></i><i style="--a:225deg"></i><i style="--a:270deg"></i><i style="--a:315deg"></i></span></button><div class="d-task__text"><span class="d-task__title">Valider la facture photo</span><span class="d-task__meta">Administratif</span></div><span class="d-task__when" style="color:var(--textSecondary)">Auj.</span></div></section></div></main></div><div style="position:absolute;left:236px;right:0;top:0"><header class="d-toolbar"><div><div class="d-toolbar__title">Bonjour Adnan</div><div class="d-toolbar__sub">Trois tâches et deux réunions aujourd'hui</div></div><div class="d-toolbar__actions"><button class="d-search d-glass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Rechercher</span><kbd>⌘K</kbd></button></div></header></div><nav class="d-sidebar d-glass" aria-label="Navigation" style="position:absolute;left:8px;top:8px;bottom:8px"><div class="d-lights" aria-hidden="true"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><button class="d-nav is-selected" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3.5v1.6M12 18.9v1.6M3.5 12h1.6M18.9 12h1.6M6 6l1.1 1.1M16.9 16.9L18 18M18 6l-1.1 1.1M7.1 16.9L6 18"/></svg><span class="d-nav__label">Ma journée</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13.5l2.6-7.2a2 2 0 0 1 1.9-1.3h7a2 2 0 0 1 1.9 1.3l2.6 7.2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.5h4.5a3.5 3.5 0 0 0 7 0H20"/></svg><span class="d-nav__label">Inbox</span><span class="d-nav__count">3</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5.5" width="15" height="14" rx="3"/><path d="M4.5 10h15M9 3.5v3M15 3.5v3"/></svg><span class="d-nav__label">Calendrier</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5H14l4.5 4.5v10.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM9 12h6M9 16h4"/></svg><span class="d-nav__label">Notes</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19v-6M12 19V5M18 19v-9"/></svg><span class="d-nav__label">Stats</span></button><div class="d-sidebar__title">Projets</div><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.1M4.5 12h.1M4.5 17.5h.1"/></svg><span class="d-nav__label">Toutes les tâches</span><span class="d-nav__count">11</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span class="d-nav__label">Boutique</span><span class="d-nav__count">5</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span class="d-nav__label">Logistique</span><span class="d-nav__count">3</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span class="d-nav__label">Pilotage</span><span class="d-nav__count">1</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span class="d-nav__label">Administratif</span><span class="d-nav__count">2</span></button><div class="d-sidebar__title">Étiquettes</div><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.500V5.500A1.500 1.500 0 0 1 5.500 4h6l8 8a1.600 1.600 0 0 1 0 2.300l-5.200 5.200a1.600 1.600 0 0 1-2.300 0zM8.300 8.300v.1"/></svg><span class="d-nav__label">Run Shop</span><span class="d-nav__count">4</span></button><button class="d-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.500V5.500A1.500 1.500 0 0 1 5.500 4h6l8 8a1.600 1.600 0 0 1 0 2.300l-5.200 5.200a1.600 1.600 0 0 1-2.300 0zM8.300 8.300v.1"/></svg><span class="d-nav__label">Plus tard</span><span class="d-nav__count">6</span></button></nav><button class="d-iconbtn d-iconbtn--plain" aria-label="Afficher ou masquer la barre latérale" style="position:absolute;left:194px;top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3.500"/><path d="M9.500 5v14"/></svg></button><div style="position:absolute;left:236px;right:0;bottom:18px;display:flex;justify-content:center;padding:0 20px"><form class="d-capture d-glass" onsubmit="return false"><svg class="d-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input class="d-capture__input" aria-label="Nouvelle tâche" placeholder="Appeler le transporteur demain P2"><span class="d-row" data-puces style="gap:6px"></span><button class="d-iconbtn d-iconbtn--send" aria-label="Capturer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg></button></form></div></div></div></div><div class="couche"><section class="feuille" data-feuille="transporteur" role="dialog" aria-label="Brouillon : Répondre au transporteur" hidden>
+<div class="d-eyebrow">Brouillon de Claude, auj. 7:42</div>
+<h2 class="d-displayM" style="margin-top:8px">Répondre au transporteur</h2>
+<div class="texte" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Texte du brouillon"><p>Bonjour,</p><p>Merci pour votre message. L'enlèvement de jeudi entre 9 h et 12 h nous convient. Il y aura douze colis, prêts à l'accueil.</p><p>Pouvez-vous me confirmer l'heure de passage la veille ?</p><p>Bonne journée,<br>Adnan</p></div>
+<div class="d-eyebrow" style="margin:16px 2px 6px">À vérifier</div><ul class="verif"><li>Douze colis : c'est le chiffre du point hebdo, il a pu changer.</li></ul>
+<p class="d-legend" style="margin:12px 2px 0">D'après le message collé dans la tâche et <a>Point hebdo</a></p>
+<div class="pied"><button class="d-btn lien" data-jette>Jeter</button><span class="d-legend dit" role="status"></span><button class="d-btn" data-ferme>Fermer</button><button class="d-btn d-btn--primary" data-copie>Copier</button></div></section><section class="feuille" data-feuille="etiquette" role="dialog" aria-label="Brouillon : Créer l'étiquette Saison hiver" hidden>
+<div class="d-eyebrow">Brouillon de Claude, auj. 7:42</div>
+<h2 class="d-displayM" style="margin-top:8px">Créer l'étiquette Saison hiver</h2>
+<div class="texte" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Texte du brouillon"><p><b>Nom</b> : Saison hiver</p><p><b>Phrase courte</b> : Tout pour passer l'hiver au chaud.</p><p><b>Produits</b> : ceux de la catégorie Hiver, en stock, hors promotions.</p><p><b>Ordre</b> : nouveautés d'abord, puis meilleures ventes.</p></div>
+<div class="d-eyebrow" style="margin:16px 2px 6px">À vérifier</div><ul class="verif"><li>Les promotions sont exclues : aucune note ne tranche ce point.</li><li>L'ancienne étiquette « Hiver » est à retirer le même jour.</li></ul>
+<p class="d-legend" style="margin:12px 2px 0">D'après <a>Une seule étiquette par saison</a> et la page du projet</p>
+<div class="pied"><button class="d-btn lien" data-jette>Jeter</button><span class="d-legend dit" role="status"></span><button class="d-btn" data-ferme>Fermer</button><button class="d-btn d-btn--primary" data-copie>Copier</button></div></section><section class="feuille" data-feuille="landing" role="dialog" aria-label="Brouillon : Reprendre la landing hiver" hidden>
+<div class="d-eyebrow">Brouillon de Claude, auj. 7:43</div>
+<h2 class="d-displayM" style="margin-top:8px">Reprendre la landing hiver</h2>
+<div class="texte" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Texte du brouillon"><p><b>1. Ouverture</b> : une phrase, une photo, un bouton vers la sélection.</p><p><b>2. Trois besoins</b> : se réchauffer, bien dormir, soulager la peau sèche.</p><p><b>3. Livraison</b> : délais et retours, en deux lignes.</p></div>
+<div class="d-eyebrow" style="margin:16px 2px 6px">À vérifier</div><ul class="verif"><li>Les délais de livraison changent jeudi, d'après ton calendrier.</li></ul>
+<p class="d-legend" style="margin:12px 2px 0">D'après <a>Point hebdo</a> et les étapes de la tâche</p>
+<div class="pied"><button class="d-btn lien" data-jette>Jeter</button><span class="d-legend dit" role="status"></span><button class="d-btn" data-ferme>Fermer</button><button class="d-btn d-btn--primary" data-copie>Copier</button></div></section><section class="feuille" data-feuille="salle" role="dialog" aria-label="Question de Claude" hidden>
+<div class="d-eyebrow">Question de Claude, auj. 7:43</div>
+<h2 class="d-displayM" style="margin-top:8px">Confirmer la salle de jeudi</h2>
+<p class="question">Pour combien de personnes, et à quelle heure ? Ce n'est ni dans la tâche, ni dans ton calendrier.</p>
+<input class="d-field" style="width:100%;height:36px;margin-top:14px" aria-label="Ta réponse" placeholder="Huit personnes, de 10 h à midi">
+<p class="d-legend" style="margin:8px 2px 0">Ta réponse s'ajoute aux notes de la tâche. Claude s'en sert à son prochain passage.</p>
+<div class="pied"><button class="d-btn lien" data-jette>Ignorer</button><span class="d-legend dit"></span><button class="d-btn" data-ferme>Fermer</button><button class="d-btn d-btn--primary" data-repond disabled>Ajouter à la tâche</button></div></section><section class="feuille feuille--fiche" data-feuille="fiche" role="dialog" aria-label="Fiche de la tâche" hidden>
+<div class="d-eyebrow" data-f-liste>Logistique</div>
+<h2 class="d-displayM" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span data-f-titre>Répondre au transporteur</span><button class="signe" data-ouvre="transporteur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5H14l4.5 4.5v10.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM9 12h6M9 16h4"/></svg>Brouillon prêt</button></h2>
+<div class="notes" data-f-notes>Message reçu hier : « Bonjour, pouvons-nous passer jeudi entre 9 h et 12 h pour l'enlèvement ? Combien de colis ? »</div>
+<div class="details">
+<div><span>Liste</span><b data-f-liste>Logistique</b></div>
+<div><span>Priorité</span><span class="d-seg"><span class="d-seg__thumb" aria-hidden="true"></span><button class="d-seg__opt" aria-pressed="false">P1</button><button class="d-seg__opt" aria-pressed="true">P2</button><button class="d-seg__opt" aria-pressed="false">P3</button><button class="d-seg__opt" aria-pressed="false">P4</button></span></div>
+<div><span>Type</span><b data-f-type>Express</b></div>
+<div><span>Bloquée</span><button class="bascule" role="switch" aria-checked="false" aria-label="Bloquée"><i></i></button></div>
+<div class="neuf"><span>Préparée par Claude<small data-prep>Claude lit ses notes et peut écrire un brouillon.</small></span><button class="bascule" role="switch" aria-checked="true" aria-label="Préparée par Claude" data-prepa><i></i></button></div>
+</div>
+<div class="pied"><button class="d-btn lien" data-ferme>Supprimer…</button><span class="d-legend dit"></span><button class="d-btn" data-ferme>Annuler</button><button class="d-btn d-btn--primary" data-ferme>Enregistrer</button></div></section></div></div>
+<script>
+(function(){
+ var html=document.documentElement,$=function(q,r){return (r||document).querySelector(q)},$$=function(q,r){return [].slice.call((r||document).querySelectorAll(q))};
+ var scene=$('.scene'),cadre=$('.cadre'),couche=$('.couche'),voile=$('.voile'),note=$('#note'),reelle=false,ouverte='';
+ var textes={'':"Un seul signe, sous le titre de la tâche : « Brouillon prêt », ou « Question de Claude » quand il lui manque une information. Un clic dessus ouvre le brouillon ; un clic sur le reste de la ligne ouvre la fiche, comme aujourd'hui.",
+  brouillon:"Le texte se corrige sur place. « Copier » d'abord ; le bouton devient ensuite « Cocher la tâche », pour ne cocher qu'une fois le message envoyé.",
+  salle:"Claude n'invente pas ce qu'il ne sait pas : il pose une question. Ta réponse rejoint les notes de la tâche, et il écrit le brouillon au passage suivant.",
+  fiche:"Dernière ligne, nouvelle : « Préparée par Claude », active au départ. Coupée, le connecteur ne donne plus les notes de la tâche à Claude et refuse un brouillon."};
+ function taille(){var k=reelle?1:Math.min(1,cadre.clientWidth/1440);scene.style.transform='scale('+k+')';
+  var f=ouverte&&$('[data-feuille='+ouverte+']'),z=Math.max(k,Math.min(.85,cadre.clientWidth/(f?f.offsetWidth+24:1)));
+  if(f)f.style.zoom=z;cadre.style.height=Math.max(1000*k,f?f.offsetHeight*z+40:0)+'px';scene.style.marginBottom=(1000*k-1000)+'px';couche.style.width=1440*k+'px';couche.style.height=cadre.style.height;}
+ function presser(nom,v){$$('[data-'+nom+']').forEach(function(b){b.setAttribute('aria-pressed',b.dataset[nom]===v)})}
+ function poser(r){$$('.d-seg',r).forEach(function(seg){var th=$('.d-seg__thumb',seg),o=$('[aria-pressed=true]',seg);if(!o.offsetWidth)return;th.style.transition='none';th.style.width=o.offsetWidth+'px';th.style.transform='translateX('+o.offsetLeft+'px)';void th.offsetWidth;th.style.transition='';})}
+ function ouvrir(c){ouverte=c;$$('.feuille').forEach(function(f){f.hidden=f.dataset.feuille!==c});voile.hidden=!c;
+  var f=c&&$('[data-feuille='+c+']');if(f){var b=$('[data-copie]',f);if(b){b.textContent='Copier';b.dataset.fait='';$('.dit',f).textContent='';}poser(f);}
+  presser('vue',c in {etiquette:1,landing:1}?'transporteur':c);note.textContent=textes[c]||textes.brouillon;taille();}
+ function lignes(t){return $$('.d-task').filter(function(l){return $('.d-task__title',l).textContent===t})[0]}
+ $$('[data-vue]').forEach(function(b){b.onclick=function(){if(b.dataset.vue==='fiche')fiche(lignes('Répondre au transporteur'));else ouvrir(b.dataset.vue)}});
+ $$('[data-taille]').forEach(function(b){b.onclick=function(){reelle=b.dataset.taille==='reelle';presser('taille',b.dataset.taille);taille()}});
+ $$('[data-theme2]').forEach(function(b){b.onclick=function(){html.dataset.theme=b.dataset.theme2;presser('theme2',b.dataset.theme2)}});
+ if(matchMedia('(prefers-color-scheme: dark)').matches)$('[data-theme2=dark]').click();
+ $$('[data-ouvre]').forEach(function(b){b.onclick=function(e){e.stopPropagation();ouvrir(b.dataset.ouvre)}});
+ $$('[data-ferme]').forEach(function(b){b.onclick=function(){ouvrir('')}});voile.onclick=function(){ouvrir('')};
+ addEventListener('keydown',function(e){if(e.key==='Escape')ouvrir('')});
+ var message=$('[data-f-notes]').textContent;
+ function fiche(l){var t=$('.d-task__title',l).textContent,sg=$('.d-task__meta .signe',l),cs=$$('.d-task__col',l),f=$('[data-feuille=fiche]'),b=$('h2 .signe',f),p=cs.length?cs[0].textContent:'P2',liste=$('.d-task__meta',l).firstChild.textContent;
+  $('[data-f-titre]',f).textContent=t;$$('[data-f-liste]',f).forEach(function(x){x.textContent=liste});$('[data-f-type]',f).textContent=cs.length>1?cs[1].textContent:'Express';
+  $('[data-f-notes]',f).textContent=t==='Répondre au transporteur'?message:'';
+  $$('.d-seg__opt',f).forEach(function(o){o.setAttribute('aria-pressed',o.textContent===p)});
+  b.hidden=!sg||sg.hidden;if(sg){b.innerHTML=sg.innerHTML;b.dataset.ouvre=sg.dataset.ouvre;b.classList.toggle('signe--q',sg.classList.contains('signe--q'))}
+  ouvrir('fiche');}
+ $$('.d-task').forEach(function(l){l.onclick=function(){fiche(l)}});
+ function sansSigne(c){$$('.scene [data-ouvre='+c+']').forEach(function(x){x.hidden=true});ouvrir('')}
+ $$('[data-jette]').forEach(function(b){b.onclick=function(){sansSigne(b.closest('.feuille').dataset.feuille)}});
+ function cocher(l,on){var b=$('.d-check',l),e=$('.d-burst',b),q=$('.d-task__when',l);b.setAttribute('aria-checked',on);l.classList.toggle('d-task--done',on);if(!q.dataset.q)q.dataset.q=q.textContent;q.textContent=on?'Fait':(q.dataset.q==='Fait'?'':q.dataset.q);b.classList.remove('is-popping');e.classList.remove('is-on');void b.offsetWidth;if(on){b.classList.add('is-popping');e.classList.add('is-on')}}
+ $$('.d-check').forEach(function(b){b.onclick=function(e){e.stopPropagation();cocher(b.closest('.d-task'),b.getAttribute('aria-checked')!=='true')}});
+ $$('[data-copie]').forEach(function(b){b.onclick=function(){var f=b.closest('.feuille');if(b.dataset.fait){var l=lignes($('h2',f).textContent);ouvrir('');if(l)cocher(l,true);return}
+  try{navigator.clipboard.writeText($('.texte',f).innerText).catch(function(){})}catch(x){}b.dataset.fait='1';b.textContent='Cocher la tâche';$('.dit',f).textContent='Copié, à coller dans ton message'}});
+ $$('[data-repond]').forEach(function(b){var i=$('input',b.closest('.feuille'));i.oninput=function(){b.disabled=!i.value.trim()};b.onclick=function(){sansSigne('salle')}});
+ $$('.bascule').forEach(function(b){b.onclick=function(){var on=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',on);if('prepa' in b.dataset)$('[data-prep]').textContent=on?'Claude lit ses notes et peut écrire un brouillon.':'Claude ne voit que son titre, et ne prépare rien.'}});
+ $$('.d-seg').forEach(function(seg){$$('.d-seg__opt',seg).forEach(function(o){o.onclick=function(){$$('.d-seg__opt',seg).forEach(function(x){x.setAttribute('aria-pressed',x===o)});var th=$('.d-seg__thumb',seg);th.style.width=o.offsetWidth+'px';th.style.transform='translateX('+o.offsetLeft+'px)'}})});
+ addEventListener('resize',taille);poser();ouvrir('');
+})();
+</script></body></html>
