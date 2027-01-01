@@ -6,7 +6,7 @@ Points à trancher à l'usage.
 
 - **Plateforme** : Mac uniquement. Pas de compte Apple Developer payant, pas de synchro iCloud, données locales.
 - **Todoist** : abandonné. Done gère les tâches lui-même. Les tâches ouvertes ont été reprises une fois, par un fichier généré hors de l'app ; aucune fonction d'import n'est prévue. L'idée d'un serveur avec un connecteur pour Claude (« Done v2 ») a été écartée pour garder l'outil simple.
-- **Claude** : connecteur local plutôt que serveur. Claude sur ce Mac (app de bureau, Claude Code) lance `Done --mcp` ; il lit tout, crée et modifie tâches, notes, projets, étiquettes, réunions et plan du jour, et ne supprime rien. Claude sur le web ou l'iPhone n'y a pas accès.
+- **Claude** : connecteur local plutôt que serveur. Claude sur ce Mac (app de bureau, Claude Code) lance `Done --mcp` ; il lit tout, sauf les notes des tâches qu'on lui réserve, crée et modifie tâches, notes, projets, étiquettes, réunions et plan du jour, et ne supprime rien. Claude sur le web ou l'iPhone n'y a pas accès.
 - **IA intégrée** : retirée. Le découpage se fait à la main, étape par étape.
 - **Découpage** : une seule prochaine action ne suffisait pas, la tâche paraissait abandonnée après la première étape. Done ajoute toutes les étapes d'un coup, dans l'ordre, et les propose l'une après l'autre.
 
@@ -42,6 +42,9 @@ Points à trancher à l'usage.
 16. **Le contenu des notes d'avancement.**
    Fait, En cours, Bloqué, Ensuite et le temps passé, depuis la note précédente du projet (ou sept jours). Si le Kanban Odoo demande autre chose (un pourcentage, une colonne à changer, une date de livraison), on l'ajoutera au modèle de la note.
 
+17. **Les brouillons de Claude.**
+   Trois choix à éprouver. Un brouillon jeté ne revient pas de lui-même, même si les notes de la tâche changent ensuite : il faut le demander à Claude, ou couper puis remettre « Préparée par Claude ». Claude prépare par défaut toutes les tâches, et on exclut celles qu'on veut : si les tâches sensibles sont nombreuses, on pourra exclure un projet ou une étiquette entière. Les brouillons des tâches cochées restent dans le dossier des notes : s'ils s'accumulent, on les mettra à la corbeille au bout d'un mois.
+
 ## Méthode et usage
 
 7. **Données professionnelles.**
@@ -51,7 +54,7 @@ Points à trancher à l'usage.
    Aujourd'hui, le mode est coupé dès que le minuteur est en pause ou interrompu. Si les pauses sont très courtes, on pourrait le garder actif pour éviter les allers-retours.
 
 9. **Jusqu'où laisser écrire Claude ?**
-   Claude crée, modifie, coche et fixe le plan du jour directement, sans validation dans Done. Si un changement surprend, deux pistes : faire du plan une proposition à valider dans Done, ou marquer d'un signe ce que Claude a créé. Il ne supprime jamais rien : c'est voulu.
+   Claude crée, modifie, coche et fixe le plan du jour directement, sans validation dans Done. Si un changement surprend, deux pistes : faire du plan une proposition à valider dans Done, ou marquer d'un signe ce que Claude a créé. Il ne supprime jamais rien : c'est voulu. Ce qu'il prépare avant une tâche passe par un brouillon, que rien n'envoie.
 
 10. **Une seconde avant qu'une tâche cochée parte.**
    Le temps de voir la coche, et d'annuler d'un second clic. Si c'est trop long quand on coche plusieurs tâches d'affilée, on peut descendre à une demi-seconde ; si on annule souvent trop tard, monter à deux.

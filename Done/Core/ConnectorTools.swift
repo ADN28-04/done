@@ -1,7 +1,8 @@
 import Foundation
 
-/// Les outils du connecteur Claude. Claude lit tout ; il crée et modifie tâches, projets, étiquettes,
-/// notes, réunions, absences et plan du jour. Il ne supprime jamais rien.
+/// Les outils du connecteur Claude. Claude lit tout, sauf le contenu des tâches réservées
+/// (`TaskStore.isReserved`) ; il crée et modifie tâches, projets, étiquettes, notes, brouillons, réunions,
+/// absences et plan du jour. Il ne supprime jamais rien.
 struct ConnectorTools {
     let workspace: any ConnectorWorkspace
     let clock: () -> Date
@@ -38,6 +39,7 @@ struct ConnectorTools {
         case "rename_tag": return try renameTag(args)
         case "create_note": return try createNote(args)
         case "update_note": return try updateNote(args)
+        case "write_draft": return try writeDraft(args)
         case "add_meeting": return try addMeeting(args)
         case "update_meeting": return try updateMeeting(args)
         case "add_work_block": return try addWorkBlock(args)
@@ -50,9 +52,14 @@ struct ConnectorTools {
 
     // MARK: Lecture
 
+    /// Les notes que Claude peut lire : pas celles d'une tâche réservée.
+    private func readableNotes(in store: TaskStore) -> [Note] {
+        workspace.loadNotes().filter { !store.isReserved($0) }
+    }
+
     private func overview() throws -> JSONValue {
         let store = try workspace.loadTasks()
-        let notes = workspace.loadNotes()
+        let notes = readableNotes(in: store)
         let now = clock()
         let today = Format.dayKey(now)
         let plan = SharedPlan.current(snapshot: workspace.planSnapshot(), request: workspace.planRequest(), day: today)
@@ -62,8 +69,11 @@ struct ConnectorTools {
             "time": .string(Format.time(now)),
         ]
         if let absence = store.absence(on: now) { fields["absence"] = .string(absence.title) }
+        func entry(_ task: TodoTask) -> JSONValue {
+            .object(taskFields(task, in: store, now: now).merging(preparation(task, in: store, notes: notes)) { $1 })
+        }
         var planFields: [String: JSONValue] = [
-            "tasks": .array(plan.taskIDs.compactMap { store[$0] }.map { .object(taskFields($0, in: store, now: now)) }),
+            "tasks": .array(plan.taskIDs.compactMap { store[$0] }.map(entry)),
             "max_size": .int(Rules.maxPlanSize),
         ]
         if !plan.doneIDs.isEmpty {
@@ -71,10 +81,11 @@ struct ConnectorTools {
         }
         if plan.pending { planFields["waiting_for_done_app"] = true }
         fields["plan"] = .object(planFields)
-        let due = WorkWeek.dueTasks(on: now, in: store.openTasks, today: now)
-            .filter { !plan.taskIDs.contains($0.id) }
-            .sorted(by: Planner.priorityOrder)
-        fields["due_or_late"] = .array(due.map { .object(taskFields($0, in: store, now: now)) })
+        // Comme sur Ma journée : les express à part, avec ou sans échéance.
+        let due = DayAgenda.dueOrLate(in: store.openTasks, plan: plan.taskIDs, today: now).sorted(by: Planner.priorityOrder)
+        fields["due_or_late"] = .array(due.map(entry))
+        let express = DayAgenda.express(in: store.openTasks)
+        if !express.isEmpty { fields["express"] = .array(express.prefix(50).map(entry)) }
         fields["meetings_today"] = .array(store.meetings(on: now).map { meetingFields($0, notes: notes, store: store) })
         let blocks = store.workBlocks(on: now)
         if !blocks.isEmpty { fields["work_blocks_today"] = .array(blocks.map { workBlockFields($0, store: store) }) }
@@ -130,12 +141,13 @@ struct ConnectorTools {
                 return words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
             }
         }
+        let notes = readableNotes(in: store)
         let open = tasks.filter(\.isOpen).sorted(by: Planner.priorityOrder)
         let closed = tasks.filter { !$0.isOpen }.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
         let ordered = open + closed
         var fields: [String: JSONValue] = [
             "count": .int(ordered.count),
-            "tasks": .array(ordered.prefix(limit).map { listEntry($0, in: store, now: now) }),
+            "tasks": .array(ordered.prefix(limit).map { listEntry($0, in: store, notes: notes, now: now) }),
         ]
         if ordered.count > limit { fields["truncated"] = true }
         return .object(fields)
@@ -150,7 +162,7 @@ struct ConnectorTools {
 
     private func listProjects() throws -> JSONValue {
         let store = try workspace.loadTasks()
-        let notes = workspace.loadNotes()
+        let notes = readableNotes(in: store)
         let topLevel = store.openTasks.filter { $0.parentID == nil }
         func openCount(_ list: TaskList) -> Int {
             topLevel.filter { store.contains($0, in: list) }.count
@@ -178,7 +190,7 @@ struct ConnectorTools {
 
     private func calendarDays(_ args: ToolArguments) throws -> JSONValue {
         let store = try workspace.loadTasks()
-        let notes = workspace.loadNotes()
+        let notes = readableNotes(in: store)
         let now = clock()
         let start = try args.string("start").map { try ConnectorFormat.day($0, field: "start", now: now) } ?? calendar.startOfDay(for: now)
         let count = min(max(try args.int("days") ?? 7, 1), 31)
@@ -201,15 +213,16 @@ struct ConnectorTools {
     }
 
     private func listNotes(_ args: ToolArguments) throws -> JSONValue {
-        var notes = workspace.loadNotes()
+        // Sans le fichier des tâches, rien ne dit quelles notes sont réservées : l'erreur remonte.
+        let store = try workspace.loadTasks()
+        var notes = readableNotes(in: store)
         if let kind = try ConnectorFormat.noteKind(args.string("kind")) {
             notes = notes.filter { $0.kind == kind }
+        } else {
+            notes = notes.filter { $0.kind != .draft }
         }
-        var store: TaskStore?
         if let reference = try args.string("project"), !reference.isEmpty {
-            let loaded = try workspace.loadTasks()
-            store = loaded
-            let family = loaded.projectFamily(try ConnectorFormat.project(reference, in: loaded).id)
+            let family = store.projectFamily(try ConnectorFormat.project(reference, in: store).id)
             notes = notes.filter { $0.projectID.map(family.contains) ?? false }
         }
         if let tag = try args.string("tag"), !tag.isEmpty {
@@ -228,19 +241,19 @@ struct ConnectorTools {
         }
         let limit = min(max(try args.int("limit") ?? 50, 1), 300)
         notes.sort { $0.updatedAt > $1.updatedAt }
-        let tasks = store ?? (try? workspace.loadTasks())
         var fields: [String: JSONValue] = [
             "count": .int(notes.count),
-            "notes": .array(notes.prefix(limit).map { noteSummary($0, store: tasks) }),
+            "notes": .array(notes.prefix(limit).map { noteSummary($0, store: store) }),
         ]
         if notes.count > limit { fields["truncated"] = true }
         return .object(fields)
     }
 
     private func readNote(_ args: ToolArguments) throws -> JSONValue {
-        let notes = workspace.loadNotes()
+        let store = try workspace.loadTasks()
+        let notes = readableNotes(in: store)
         let note = try findNote(args.required("note"), in: notes)
-        return noteDetail(note, notes: notes, store: try? workspace.loadTasks())
+        return noteDetail(note, notes: notes, store: store)
     }
 
     // MARK: Tâches
@@ -313,6 +326,9 @@ struct ConnectorTools {
 
         let (task, store) = try workspace.updateTasks { (store: inout TaskStore) throws -> (TodoTask, TaskStore) in
             guard var task = store[id] else { throw ToolFailure("Tâche introuvable : \(id). Cherche-la avec list_tasks.") }
+            if notes != nil || extra?.isEmpty == false, store.isReserved(task) {
+                throw Self.reserved(task, "ses notes ne se modifient que dans Done")
+            }
             if let title {
                 guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolFailure("« title » ne peut pas être vide.") }
                 task.title = title
@@ -375,7 +391,7 @@ struct ConnectorTools {
             store.reopen(id)
             return (store[id] ?? task, store)
         }
-        return taskDetail(task, in: store, notes: [])
+        return taskDetail(task, in: store, notes: workspace.loadNotes())
     }
 
     private func setTodayPlan(_ args: ToolArguments) throws -> JSONValue {
@@ -480,6 +496,7 @@ struct ConnectorTools {
         let store = try workspace.loadTasks()
         let now = clock()
         var kind = try ConnectorFormat.noteKind(args.string("kind")) ?? .note
+        guard kind != .draft else { throw ToolFailure("Un brouillon s'écrit avec write_draft, pour une tâche.") }
         var projectID: String?
         if let reference = try args.string("project"), !reference.isEmpty {
             projectID = try ConnectorFormat.project(reference, in: store).id
@@ -494,7 +511,7 @@ struct ConnectorTools {
         if let id = try args.string("meeting_id"), !id.isEmpty {
             guard let meeting = store.meetings.first(where: { $0.id == id }) else { throw ToolFailure("Réunion introuvable : \(id).") }
             if let existing = notes.first(where: { $0.kind == .meeting && $0.meetingID == id }) {
-                throw ToolFailure("Cette réunion a déjà sa note : « \(existing.title) » (\(existing.id)). Complète-la avec update_note.")
+                throw Self.alreadyThere("Cette réunion a déjà sa note", existing, in: store)
             }
             kind = .meeting
             meetingID = id
@@ -506,14 +523,14 @@ struct ConnectorTools {
         case .project:
             guard let projectID else { throw ToolFailure("Une page de projet demande « project ».") }
             if let page = notes.first(where: { $0.kind == .project && $0.projectID == projectID }) {
-                throw ToolFailure("Ce projet a déjà sa page : « \(page.title) » (\(page.id)). Complète-la avec update_note.")
+                throw Self.alreadyThere("Ce projet a déjà sa page", page, in: store)
             }
             if title.isEmpty { title = store.projectPath(projectID) ?? "Projet" }
             if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { body = NoteTemplates.projectPage }
         case .journal:
             let day = calendar.startOfDay(for: date ?? now)
             if let existing = notes.first(where: { $0.kind == .journal && ($0.date.map { calendar.isDate($0, inSameDayAs: day) } ?? false) }) {
-                throw ToolFailure("La note de ce jour existe déjà : « \(existing.title) » (\(existing.id)). Complète-la avec update_note.")
+                throw Self.alreadyThere("La note de ce jour existe déjà", existing, in: store)
             }
             date = day
             if title.isEmpty { title = NoteTemplates.journalTitle(day) }
@@ -534,19 +551,15 @@ struct ConnectorTools {
             updatedAt: now
         )
         try workspace.writeNote(note)
-        return noteDetail(note, notes: notes + [note], store: store)
+        return noteDetail(note, notes: readableNotes(in: store), store: store)
     }
 
     private func updateNote(_ args: ToolArguments) throws -> JSONValue {
+        let store = try workspace.loadTasks()
+        // Toutes les notes pour un titre unique et une page par projet, les notes lisibles pour le reste.
         let notes = workspace.loadNotes()
-        var note = try findNote(args.required("note"), in: notes)
-        var store: TaskStore?
-        func tasks() throws -> TaskStore {
-            if let store { return store }
-            let loaded = try workspace.loadTasks()
-            store = loaded
-            return loaded
-        }
+        var note = try findNote(args.required("note"), in: notes.filter { !store.isReserved($0) })
+        guard note.kind != .draft else { throw ToolFailure("Un brouillon se remplace avec write_draft, pour sa tâche.") }
         if let title = try args.string("title") {
             guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolFailure("« title » ne peut pas être vide.") }
             note.title = NoteLinks.uniqueTitle(title, among: notes, excluding: note.id)
@@ -567,9 +580,9 @@ struct ConnectorTools {
                 guard note.kind != .project else { throw ToolFailure("Une page de projet reste rattachée à un projet.") }
                 note.projectID = nil
             } else {
-                let projectID = try ConnectorFormat.project(reference, in: tasks()).id
+                let projectID = try ConnectorFormat.project(reference, in: store).id
                 if note.kind == .project, let page = notes.first(where: { $0.kind == .project && $0.projectID == projectID && $0.id != note.id }) {
-                    throw ToolFailure("Ce projet a déjà sa page : « \(page.title) » (\(page.id)).")
+                    throw Self.alreadyThere("Ce projet a déjà sa page", page, in: store)
                 }
                 note.projectID = projectID
             }
@@ -578,15 +591,68 @@ struct ConnectorTools {
             note.tags = TaskStore.normalizedTags(tags, known: notes.filter { $0.id != note.id }.flatMap(\.tags))
         }
         if let ids = try args.strings("task_ids") {
-            note.taskIDs = try existingTaskIDs(ids, in: tasks())
+            note.taskIDs = try existingTaskIDs(ids, in: store)
         }
         if let text = try args.string("date") {
             note.date = text.isEmpty ? nil : try ConnectorFormat.dayOrMoment(text, field: "date", now: clock())
         }
         note.updatedAt = clock()
         try workspace.writeNote(note)
-        let updated = notes.map { $0.id == note.id ? note : $0 }
-        return noteDetail(note, notes: updated, store: try? tasks())
+        return noteDetail(note, notes: readableNotes(in: store), store: store)
+    }
+
+    private static func alreadyThere(_ what: String, _ note: Note, in store: TaskStore) -> ToolFailure {
+        guard !store.isReserved(note) else { return ToolFailure("\(what), rattachée à une tâche réservée : elle se lit dans Done.") }
+        return ToolFailure("\(what) : « \(note.title) » (\(note.id)). Complète-la avec update_note.")
+    }
+
+    // MARK: Brouillons
+
+    /// Écrit ou remplace ce que Claude a préparé pour une tâche. Un texte retouché ou un brouillon jeté ne
+    /// revient que si la personne le demande (`requested`).
+    private func writeDraft(_ args: ToolArguments) throws -> JSONValue {
+        let store = try workspace.loadTasks()
+        let id = try args.required("task_id")
+        guard let task = store[id] else { throw ToolFailure("Tâche introuvable : \(id). Cherche-la avec list_tasks.") }
+        guard task.isOpen else { throw ToolFailure("« \(task.title) » est cochée : il n'y a plus rien à préparer.") }
+        guard !store.isReserved(task) else { throw Self.reserved(task, "elle ne reçoit pas de brouillon") }
+        let text = (try args.string("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let question = (try args.string("question") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty != question.isEmpty else {
+            throw ToolFailure("Donne « text » (la réponse prête à relire) ou « question » (ce qui te manque pour l'écrire), l'un des deux.")
+        }
+        let draft = ClaudeDraft(
+            state: text.isEmpty ? .question : .ready,
+            text: text.isEmpty ? question : text,
+            checks: try args.strings("checks") ?? [],
+            source: try args.string("source") ?? ""
+        )
+        let notes = workspace.loadNotes()
+        let current = ClaudeDraft.note(for: id, in: notes)
+        if try args.bool("requested") != true {
+            if let current, ClaudeDraft.isEdited(current) {
+                throw ToolFailure("Le brouillon de « \(task.title) » a été retouché dans Done : laisse-le tel quel, sauf si on te demande de le refaire (requested).")
+            }
+            if current == nil, let declined = task.draftDeclinedAt {
+                throw ToolFailure("Un brouillon de « \(task.title) » a été jeté le \(Format.dayAndMonth(declined)) : n'en refais pas, sauf si on te le demande (requested).")
+            }
+        }
+        let now = clock()
+        var note = current ?? Note(kind: .draft, title: "", taskIDs: [id], createdAt: now)
+        note.title = NoteLinks.uniqueTitle(ClaudeDraft.title(for: task), among: notes, excluding: note.id)
+        note.body = draft.body
+        note.date = now
+        note.updatedAt = now
+        try workspace.writeNote(note)
+        return [
+            "task": taskRef(task),
+            "draft": draftFields(note),
+            "info": "La personne le relit dans Done. Rien n'est envoyé, et la tâche reste ouverte.",
+        ]
+    }
+
+    private static func reserved(_ task: TodoTask, _ consequence: String) -> ToolFailure {
+        ToolFailure("« \(task.title) » est réservée (« Préparée par Claude » est coupé dans Done) : \(consequence).")
     }
 
     // MARK: Réunions et absences
@@ -765,10 +831,22 @@ struct ConnectorTools {
         store.tasks.filter { $0.parentID == id }.sorted { $0.position < $1.position }
     }
 
+    /// Où en est la préparation d'une tâche ouverte : réservée, brouillon prêt ou retouché, question
+    /// posée, brouillon jeté. Rien quand tout reste à faire.
+    private func preparation(_ task: TodoTask, in store: TaskStore, notes: [Note]) -> [String: JSONValue] {
+        if store.isReserved(task) { return ["private": true] }
+        guard task.isOpen else { return [:] }
+        if let note = ClaudeDraft.note(for: task.id, in: notes) {
+            let state = ClaudeDraft(body: note.body).state
+            return ["draft_state": .string(ClaudeDraft.isEdited(note) ? "edited" : state.rawValue)]
+        }
+        return task.draftDeclinedAt == nil ? [:] : ["draft_state": "declined"]
+    }
+
     /// Une tâche dans une liste : notes en extrait, étapes ouvertes.
-    private func listEntry(_ task: TodoTask, in store: TaskStore, now: Date) -> JSONValue {
-        var fields = taskFields(task, in: store, now: now)
-        if !task.notes.isEmpty { fields["notes"] = .string(ConnectorFormat.excerpt(task.notes, 240)) }
+    private func listEntry(_ task: TodoTask, in store: TaskStore, notes: [Note], now: Date) -> JSONValue {
+        var fields = taskFields(task, in: store, now: now).merging(preparation(task, in: store, notes: notes)) { $1 }
+        if !task.notes.isEmpty, !store.isReserved(task) { fields["notes"] = .string(ConnectorFormat.excerpt(task.notes, 240)) }
         let steps = children(of: task.id, in: store)
         let open = steps.filter(\.isOpen)
         if !open.isEmpty { fields["open_steps"] = .array(open.map(taskRef)) }
@@ -776,18 +854,20 @@ struct ConnectorTools {
         return .object(fields)
     }
 
-    /// Une tâche en entier : notes, étapes cochées comprises, parente, notes rattachées, note de reprise.
+    /// Une tâche en entier : notes, étapes cochées comprises, parente, brouillon, notes rattachées, note de
+    /// reprise. D'une tâche réservée, seulement ce qui sert à planifier, et le titre de ses étapes.
     private func taskDetail(_ task: TodoTask, in store: TaskStore, notes: [Note]) -> JSONValue {
         let now = clock()
-        var fields = taskFields(task, in: store, now: now)
-        fields["notes"] = .string(task.notes)
+        let isReserved = store.isReserved(task)
+        var fields = taskFields(task, in: store, now: now).merging(preparation(task, in: store, notes: notes)) { $1 }
+        if !isReserved { fields["notes"] = .string(task.notes) }
         fields["created_at"] = .string(ConnectorFormat.stamp(task.createdAt))
         fields["steps"] = .array(children(of: task.id, in: store).map { step in
             var stepFields = taskFields(step, in: store, now: now)
             stepFields["project"] = nil
             stepFields["project_id"] = nil
             stepFields["parent_id"] = nil
-            if !step.notes.isEmpty { stepFields["notes"] = .string(step.notes) }
+            if store.isReserved(step) { stepFields["private"] = true } else if !step.notes.isEmpty { stepFields["notes"] = .string(step.notes) }
             let sub = children(of: step.id, in: store).count
             if sub > 0 { stepFields["steps_count"] = .int(sub) }
             return .object(stepFields)
@@ -795,7 +875,9 @@ struct ConnectorTools {
         if let parentID = task.parentID, let parent = store[parentID] {
             fields["parent"] = taskRef(parent)
         }
-        let linked = notes.filter { $0.taskIDs.contains(task.id) }
+        guard !isReserved else { return .object(fields) }
+        if let note = ClaudeDraft.note(for: task.id, in: notes) { fields["draft"] = draftFields(note) }
+        let linked = notes.filter { $0.taskIDs.contains(task.id) && $0.kind != .draft && !store.isReserved($0) }
         if !linked.isEmpty { fields["linked_notes"] = .array(linked.map(noteRef)) }
         if let resume = workspace.resumeNote(for: task.id) { fields["resume_note"] = .string(resume) }
         return .object(fields)
@@ -830,11 +912,24 @@ struct ConnectorTools {
         return .object(fields)
     }
 
+    private func draftFields(_ note: Note) -> JSONValue {
+        let draft = ClaudeDraft(body: note.body)
+        var fields: [String: JSONValue] = [
+            "note_id": .string(note.id),
+            draft.state == .question ? "question" : "text": .string(draft.text),
+        ]
+        if let written = note.date { fields["written_at"] = .string(ConnectorFormat.stamp(written)) }
+        if ClaudeDraft.isEdited(note) { fields["edited_at"] = .string(ConnectorFormat.stamp(note.updatedAt)) }
+        if !draft.checks.isEmpty { fields["checks"] = .array(draft.checks.map { .string($0) }) }
+        if !draft.source.isEmpty { fields["source"] = .string(draft.source) }
+        return .object(fields)
+    }
+
     private func noteRef(_ note: Note) -> JSONValue {
         ["id": .string(note.id), "title": .string(note.title), "kind": .string(note.kind.rawValue)]
     }
 
-    private func noteFields(_ note: Note, store: TaskStore?) -> [String: JSONValue] {
+    private func noteFields(_ note: Note, store: TaskStore) -> [String: JSONValue] {
         var fields: [String: JSONValue] = [
             "id": .string(note.id),
             "title": .string(note.title),
@@ -843,7 +938,7 @@ struct ConnectorTools {
         ]
         if let projectID = note.projectID {
             fields["project_id"] = .string(projectID)
-            if let path = store?.projectPath(projectID) { fields["project"] = .string(path) }
+            if let path = store.projectPath(projectID) { fields["project"] = .string(path) }
         }
         if !note.tags.isEmpty { fields["tags"] = .array(note.tags.map { .string($0) }) }
         if let date = note.date {
@@ -853,7 +948,7 @@ struct ConnectorTools {
         return fields
     }
 
-    private func noteSummary(_ note: Note, store: TaskStore?) -> JSONValue {
+    private func noteSummary(_ note: Note, store: TaskStore) -> JSONValue {
         var fields = noteFields(note, store: store)
         if !note.body.isEmpty { fields["excerpt"] = .string(ConnectorFormat.excerpt(note.body, 200)) }
         if !note.taskIDs.isEmpty { fields["task_ids"] = .array(note.taskIDs.map { .string($0) }) }
@@ -861,13 +956,13 @@ struct ConnectorTools {
     }
 
     /// Une note en entier : contenu, tâches rattachées, liens [[Titre]] sortants et notes qui la citent.
-    private func noteDetail(_ note: Note, notes: [Note], store: TaskStore?) -> JSONValue {
+    private func noteDetail(_ note: Note, notes: [Note], store: TaskStore) -> JSONValue {
         var fields = noteFields(note, store: store)
         fields["body"] = .string(note.body)
         fields["created_at"] = .string(ConnectorFormat.stamp(note.createdAt))
         if !note.taskIDs.isEmpty {
             fields["tasks"] = .array(note.taskIDs.map { id -> JSONValue in
-                guard let task = store?[id] else { return ["id": .string(id)] }
+                guard let task = store[id] else { return ["id": .string(id)] }
                 return ["id": .string(id), "title": .string(task.title), "done": .bool(!task.isOpen)]
             })
         }
@@ -896,7 +991,8 @@ struct ConnectorTools {
 
     private func searchableText(_ task: TodoTask, in store: TaskStore) -> String {
         let steps = store.descendants(of: task.id).compactMap { store[$0]?.title }
-        return ([task.title, task.notes, store.projectPath(task.projectID) ?? ""] + task.tags + steps).joined(separator: "\n")
+        // Trouver une tâche réservée par ses notes dirait ce qu'elles contiennent.
+        return ([task.title, store.isReserved(task) ? "" : task.notes, store.projectPath(task.projectID) ?? ""] + task.tags + steps).joined(separator: "\n")
     }
 
     private func findNote(_ reference: String, in notes: [Note]) throws -> Note {
@@ -909,7 +1005,8 @@ struct ConnectorTools {
     private func existingTaskIDs(_ ids: [String], in store: TaskStore) throws -> [String] {
         var result: [String] = []
         for id in ids where !result.contains(id) {
-            guard store[id] != nil else { throw ToolFailure("Tâche introuvable : \(id).") }
+            guard let task = store[id] else { throw ToolFailure("Tâche introuvable : \(id).") }
+            guard !store.isReserved(task) else { throw Self.reserved(task, "ses notes s'écrivent dans Done") }
             result.append(id)
         }
         return result

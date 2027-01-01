@@ -44,6 +44,11 @@ struct TodoTask: Codable, Identifiable, Hashable {
     var recurrence: Recurrence?
     /// Tâche récurrente cochée : la suivante, créée à ce moment. Rouvrir la tâche la retire si elle n'a pas bougé.
     var nextOccurrenceID: String?
+    /// « Préparée par Claude » : Claude lit ses notes et peut écrire un brouillon (`ClaudeDraft`). Coupé, il
+    /// n'en voit que le titre et de quoi planifier (`TaskStore.isReserved`).
+    var claudePrepares: Bool
+    /// Brouillon jeté ou question ignorée à ce moment : Claude n'en refait pas de lui-même.
+    var draftDeclinedAt: Date?
     let createdAt: Date
     var completedAt: Date?
 
@@ -61,6 +66,8 @@ struct TodoTask: Codable, Identifiable, Hashable {
         tags: [String] = [],
         recurrence: Recurrence? = nil,
         nextOccurrenceID: String? = nil,
+        claudePrepares: Bool = true,
+        draftDeclinedAt: Date? = nil,
         createdAt: Date = .now,
         completedAt: Date? = nil
     ) {
@@ -77,6 +84,8 @@ struct TodoTask: Codable, Identifiable, Hashable {
         self.tags = tags
         self.recurrence = recurrence
         self.nextOccurrenceID = nextOccurrenceID
+        self.claudePrepares = claudePrepares
+        self.draftDeclinedAt = draftDeclinedAt
         self.createdAt = createdAt
         self.completedAt = completedAt
     }
@@ -84,7 +93,7 @@ struct TodoTask: Codable, Identifiable, Hashable {
     var isOpen: Bool { completedAt == nil }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, notes, projectID, parentID, position, priority, kind, due, isBlocked, tags, recurrence, nextOccurrenceID, createdAt, completedAt
+        case id, title, notes, projectID, parentID, position, priority, kind, due, isBlocked, tags, recurrence, nextOccurrenceID, claudePrepares, draftDeclinedAt, createdAt, completedAt
     }
 
     // Lecture tolérante : un champ ajouté plus tard prend sa valeur par défaut dans un ancien fichier.
@@ -103,6 +112,8 @@ struct TodoTask: Codable, Identifiable, Hashable {
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         recurrence = try c.decodeIfPresent(String.self, forKey: .recurrence).flatMap(Recurrence.init(raw:))
         nextOccurrenceID = try c.decodeIfPresent(String.self, forKey: .nextOccurrenceID)
+        claudePrepares = try c.decodeIfPresent(Bool.self, forKey: .claudePrepares) ?? true
+        draftDeclinedAt = try c.decodeIfPresent(Date.self, forKey: .draftDeclinedAt)
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
         completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)
     }
@@ -122,6 +133,8 @@ struct TodoTask: Codable, Identifiable, Hashable {
         if !tags.isEmpty { try c.encode(tags, forKey: .tags) }
         try c.encodeIfPresent(recurrence?.raw, forKey: .recurrence)
         try c.encodeIfPresent(nextOccurrenceID, forKey: .nextOccurrenceID)
+        if !claudePrepares { try c.encode(false, forKey: .claudePrepares) }
+        try c.encodeIfPresent(draftDeclinedAt, forKey: .draftDeclinedAt)
         try c.encode(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(completedAt, forKey: .completedAt)
     }
@@ -480,6 +493,7 @@ struct TaskStore: Codable, Equatable {
     /// Remplace la tâche du même identifiant. Un titre vide garde l'ancien titre.
     /// Changer de projet emmène les sous-tâches ; une sous-tâche reste dans le projet de sa parente.
     /// Une tâche récurrente sans échéance prend la première date de sa répétition, à partir d'aujourd'hui.
+    /// Remettre « Préparée par Claude » oublie un brouillon jeté : Claude peut de nouveau en écrire un.
     mutating func update(_ task: TodoTask, now: Date = .now) {
         guard let i = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         var updated = task
@@ -499,6 +513,7 @@ struct TaskStore: Codable, Equatable {
         } else if let id = updated.projectID, !projects.contains(where: { $0.id == id }) {
             updated.projectID = nil
         }
+        if updated.claudePrepares, !tasks[i].claudePrepares { updated.draftDeclinedAt = nil }
         let moved = tasks[i].projectID != updated.projectID
         if moved, updated.parentID == nil {
             updated.position = nextPosition(parentID: nil, projectID: updated.projectID)
@@ -522,8 +537,8 @@ struct TaskStore: Codable, Equatable {
     }
 
     /// La suivante d'une tâche récurrente cochée : mêmes titre, notes, liste, priorité, type et
-    /// étiquettes, à la même place, ses étapes rouvertes ; échéance suivante, après l'actuelle et
-    /// après aujourd'hui. Une seule fois par tâche.
+    /// étiquettes, même choix pour Claude, à la même place, ses étapes rouvertes ; échéance suivante,
+    /// après l'actuelle et après aujourd'hui. Une seule fois par tâche.
     private mutating func scheduleNextOccurrence(of id: String, now: Date) {
         guard let i = tasks.firstIndex(where: { $0.id == id }), let recurrence = tasks[i].recurrence,
               tasks[i].parentID == nil, tasks[i].nextOccurrenceID == nil else { return }
@@ -538,6 +553,7 @@ struct TaskStore: Codable, Equatable {
             due: recurrence.next(after: original.due ?? now, today: now),
             tags: original.tags,
             recurrence: recurrence,
+            claudePrepares: original.claudePrepares,
             createdAt: now
         )
         tasks.append(next)
@@ -556,6 +572,7 @@ struct TaskStore: Codable, Equatable {
                 position: step.position,
                 priority: step.priority,
                 kind: step.kind,
+                claudePrepares: step.claudePrepares,
                 createdAt: now
             )
             tasks.append(copy)

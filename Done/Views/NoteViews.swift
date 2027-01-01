@@ -47,7 +47,8 @@ struct NotesView: View {
     private var filtered: [Note] {
         let text = query.trimmingCharacters(in: .whitespaces)
         return book.notes.filter { note in
-            (filter == nil || note.kind == filter)
+            // Les brouillons de Claude encombreraient la liste : seulement avec leur filtre.
+            (filter.map { note.kind == $0 } ?? (note.kind != .draft))
                 && (text.isEmpty || note.title.localizedCaseInsensitiveContains(text) || note.body.localizedCaseInsensitiveContains(text))
         }
     }
@@ -558,7 +559,7 @@ struct NoteDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Menu {
-                        ForEach(book.notes.filter { $0.id != note.wrappedValue.id }.prefix(40)) { other in
+                        ForEach(book.notes.filter { $0.id != note.wrappedValue.id && $0.kind != .draft }.prefix(40)) { other in
                             Button(other.title) { note.wrappedValue.body += (note.wrappedValue.body.isEmpty ? "" : " ") + "[[\(other.title)]]" }
                         }
                     } label: {

@@ -3,7 +3,8 @@ import Foundation
 /// Recherche globale (⌘K) : tâches ouvertes, notes et réunions, sans tenir compte des majuscules ni des
 /// accents. Tous les mots de la recherche doivent se trouver dans la fiche. Un titre qui commence par
 /// la recherche passe devant, puis un titre qui contient tous les mots, puis le reste (projet et
-/// étiquettes d'une tâche, texte d'une note).
+/// étiquettes d'une tâche, texte d'une note). Les brouillons de Claude n'y sont pas : on les ouvre
+/// depuis leur tâche.
 enum GlobalSearch {
     struct Results: Equatable {
         var tasks: [TodoTask] = []
@@ -50,6 +51,7 @@ enum GlobalSearch {
             .map(\.0)
 
         let foundNotes = notes
+            .filter { $0.kind != .draft }
             .compactMap { note -> (Note, Int)? in
                 rank(title: note.title, other: note.body + " " + note.tags.joined(separator: " ")).map { (note, $0) }
             }

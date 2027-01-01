@@ -78,7 +78,7 @@ Puis demander si le script affiche « Tout est vert ». Si ce n'est pas le cas, 
 - `Done/Core/` n'importe que Foundation : pas de SwiftUI, SwiftData ni AppKit.
 - Les tâches changent par une fonction pure de `TaskStore`, appliquée par `AppModel.commit`. Jamais autrement.
 - Tout nouveau champ lu dans `tasks.json` a une valeur par défaut dans `init(from:)`.
-- Le connecteur (`Done --mcp`) n'a aucun outil qui supprime. N'en ajouter aucun.
+- Le connecteur (`Done --mcp`) n'a aucun outil qui supprime. N'en ajouter aucun. Il ne rend jamais les notes d'une tâche réservée (`TaskStore.isReserved`).
 - Aucune couleur, police ou animation en dur : seulement les rôles, styles et composants de `Done/Views/Theme.swift`.
 - Aucun appel réseau, aucune dépendance externe, Swift 5.
 - Interface, commentaires et documentation en français ; identifiants Swift en anglais. Textes d'interface courts, sans point d'exclamation.

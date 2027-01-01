@@ -133,16 +133,8 @@ enum ProgressNote {
     }
 
     /// La version à coller dans Odoo : le titre, puis le texte sans la mise en forme Markdown
-    /// (titres de section en clair, liens [[Titre]] réduits à leur titre, gras retiré).
+    /// (`MarkdownBlocks.plainText`).
     static func plainText(title: String, body: String) -> String {
-        let lines = body.components(separatedBy: "\n").map { line -> String in
-            var text = line
-            while text.hasPrefix("#") { text.removeFirst() }
-            if text.count < line.count { text = text.trimmingCharacters(in: .whitespaces) }
-            text = text.replacingOccurrences(of: "[[", with: "").replacingOccurrences(of: "]]", with: "")
-            text = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "__", with: "")
-            return text
-        }
-        return ([title, ""] + lines).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+        "\(title)\n\n\(MarkdownBlocks.plainText(body))".trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }
 }

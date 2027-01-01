@@ -7,6 +7,7 @@ private final class MemoryWorkspace: ConnectorWorkspace {
     var notes: [Note] = []
     var snapshot: PlanSnapshot?
     var request: PlanRequest?
+    var resume: [String: String] = [:]
 
     func loadTasks() throws -> TaskStore { store }
 
@@ -27,7 +28,7 @@ private final class MemoryWorkspace: ConnectorWorkspace {
     func planSnapshot() -> PlanSnapshot? { snapshot }
     func planRequest() -> PlanRequest? { request }
     func requestPlan(_ request: PlanRequest) throws { self.request = request }
-    func resumeNote(for taskID: String) -> String? { nil }
+    func resumeNote(for taskID: String) -> String? { resume[taskID] }
 }
 
 final class ConnectorTests: XCTestCase {
@@ -57,7 +58,7 @@ final class ConnectorTests: XCTestCase {
 
     func testNoToolDeletes() {
         let names = ConnectorTools.catalog.map(\.name)
-        XCTAssertEqual(names.count, 22)
+        XCTAssertEqual(names.count, 23)
         XCTAssertEqual(Set(names).count, names.count, "noms uniques")
         for name in names {
             XCTAssertFalse(name.contains("delete") || name.contains("remove") || name.contains("trash"), "« \(name) » ne doit rien supprimer")
@@ -84,7 +85,7 @@ final class ConnectorTests: XCTestCase {
         XCTAssertFalse(message["result"]?["instructions"]?.string?.isEmpty ?? true)
 
         let list = try JSONValue.parse(try XCTUnwrap(server.respond(to: #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)))
-        XCTAssertEqual(list["result"]?["tools"]?.array?.count, 22)
+        XCTAssertEqual(list["result"]?["tools"]?.array?.count, 23)
     }
 
     func testNotificationsGetNoReplyAndErrorsAreReported() throws {
@@ -153,6 +154,159 @@ final class ConnectorTests: XCTestCase {
         workspace.snapshot = PlanSnapshot(day: Format.dayKey(now), taskIDs: [express.id], doneIDs: [])
         _ = try tools.call("set_today_plan", ["task_ids": ["t"], "mode": "append"])
         XCTAssertEqual(workspace.request?.taskIDs, ["t"])
+    }
+
+    // MARK: Brouillons
+
+    private func addTask(_ title: String, id: String, notes: String = "", kind: TaskKind = .normal, due: Date? = nil, reserved: Bool = false) {
+        workspace.store.addTask(title: title, projectID: nil, now: now, id: id)
+        guard var task = workspace.store[id] else { return XCTFail("« \(title) » n'est pas créée") }
+        task.notes = notes
+        task.kind = kind
+        task.due = due
+        task.claudePrepares = !reserved
+        workspace.store.update(task, now: now)
+    }
+
+    private func draftState(_ id: String) throws -> String? {
+        try tools.call("get_task", ["id": .string(id)])["draft_state"]?.string
+    }
+
+    func testDraftIsWrittenOncePerTask() throws {
+        addTask("Répondre au fournisseur", id: "a", notes: "Message collé")
+        XCTAssertNil(try draftState("a"))
+        _ = try tools.call("write_draft", ["task_id": "a", "text": "Bonjour,", "checks": ["Le délai"], "source": "le message collé"])
+        let note = try XCTUnwrap(workspace.notes.first)
+        XCTAssertEqual(note.kind, .draft)
+        XCTAssertEqual(note.title, "Brouillon : Répondre au fournisseur")
+        XCTAssertEqual(note.taskIDs, ["a"])
+        XCTAssertEqual(ClaudeDraft(body: note.body), ClaudeDraft(text: "Bonjour,", checks: ["Le délai"], source: "le message collé"))
+        XCTAssertEqual(try draftState("a"), "ready")
+        XCTAssertEqual(try tools.call("get_task", ["id": "a"])["draft"]?["text"], .string("Bonjour,"))
+        XCTAssertNil(try tools.call("get_task", ["id": "a"])["linked_notes"], "le brouillon n'est pas une note rattachée de plus")
+
+        _ = try tools.call("write_draft", ["task_id": "a", "question": "Quel délai annoncer ?"])
+        XCTAssertEqual(workspace.notes.count, 1, "un seul brouillon par tâche")
+        XCTAssertEqual(workspace.notes.first?.id, note.id)
+        XCTAssertEqual(workspace.notes.first?.title, note.title)
+        XCTAssertEqual(try draftState("a"), "question")
+        XCTAssertEqual(workspace.store["a"]?.isOpen, true)
+        XCTAssertEqual(workspace.store["a"]?.notes, "Message collé")
+    }
+
+    func testDraftNeedsTextOrQuestion() {
+        addTask("Répondre", id: "a")
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a"]))
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a", "text": "  ", "question": ""]))
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a", "text": "Bonjour", "question": "Qui ?"]))
+        XCTAssertNotNil(failure("write_draft", ["task_id": "absente", "text": "Bonjour"]))
+        workspace.store.complete("a", at: now)
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a", "text": "Bonjour"]), "tâche cochée")
+        XCTAssertTrue(workspace.notes.isEmpty)
+    }
+
+    func testEditedDraftIsKept() throws {
+        addTask("Répondre", id: "a")
+        _ = try tools.call("write_draft", ["task_id": "a", "text": "Bonjour,"])
+        workspace.notes[0].body = "Salut,"
+        workspace.notes[0].updatedAt = now.addingTimeInterval(600)
+        XCTAssertEqual(try draftState("a"), "edited")
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a", "text": "Bonjour à tous,"]))
+        XCTAssertEqual(workspace.notes[0].body, "Salut,")
+
+        _ = try tools.call("write_draft", ["task_id": "a", "text": "Bonjour à tous,", "requested": true])
+        XCTAssertEqual(workspace.notes.map(\.body), ["Bonjour à tous,"])
+    }
+
+    func testDeclinedDraftDoesNotComeBack() throws {
+        addTask("Répondre", id: "a")
+        workspace.store.declineDraft("a", at: now)
+        XCTAssertEqual(try draftState("a"), "declined")
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a", "text": "Bonjour,"]))
+        XCTAssertTrue(workspace.notes.isEmpty)
+        _ = try tools.call("write_draft", ["task_id": "a", "text": "Bonjour,", "requested": true])
+        XCTAssertEqual(try draftState("a"), "ready")
+    }
+
+    func testDraftsStayOutOfOrdinaryNotes() throws {
+        addTask("Répondre", id: "a")
+        _ = try tools.call("write_draft", ["task_id": "a", "text": "Bonjour,"])
+        XCTAssertEqual(try tools.call("list_notes", [:])["count"], .int(0))
+        XCTAssertEqual(try tools.call("list_notes", ["kind": "draft"])["count"], .int(1))
+        let id = JSONValue.string(workspace.notes[0].id)
+        XCTAssertNotNil(failure("update_note", ["note": id, "body": "Autre"]), "un brouillon passe par write_draft")
+        XCTAssertNotNil(failure("create_note", ["kind": "draft", "title": "Brouillon"]))
+        XCTAssertEqual(workspace.notes.map(\.body), ["Bonjour,"])
+    }
+
+    func testOverviewShowsExpressAndWhatIsPrepared() throws {
+        addTask("Répondre au mail", id: "e", kind: .express, due: day(14))
+        addTask("Envoyer le bilan", id: "d", due: day(14))
+        addTask("Relire le contrat", id: "p")
+        workspace.snapshot = PlanSnapshot(day: Format.dayKey(now), taskIDs: ["p"], doneIDs: [])
+        _ = try tools.call("write_draft", ["task_id": "e", "text": "Bonjour,"])
+        let overview = try tools.call("get_overview", [:])
+        XCTAssertEqual(overview["express"]?.array?.compactMap { $0["id"]?.string }, ["e"])
+        XCTAssertEqual(overview["express"]?.array?.first?["draft_state"], .string("ready"))
+        XCTAssertEqual(overview["due_or_late"]?.array?.compactMap { $0["id"]?.string }, ["d"], "une express n'y est pas deux fois")
+        XCTAssertEqual(overview["plan"]?["tasks"]?.array?.compactMap { $0["id"]?.string }, ["p"])
+        XCTAssertNil(overview["plan"]?["tasks"]?.array?.first?["draft_state"])
+    }
+
+    // MARK: Tâches réservées
+
+    /// Le mot « secret » n'est que dans ce que la personne réserve : aucun outil de lecture ne doit le rendre.
+    func testReservedTaskShowsOnlyItsTitle() throws {
+        addTask("Entretien annuel", id: "a", notes: "secret des notes", due: day(14), reserved: true)
+        workspace.store.addTask(title: "Relire", projectID: nil, parentID: "a", now: now, id: "a1")
+        var step = try XCTUnwrap(workspace.store["a1"])
+        step.notes = "secret de l'étape"
+        workspace.store.update(step, now: now)
+        workspace.resume["a"] = "secret de reprise"
+        workspace.notes = [
+            Note(id: "n", title: "Note secret", body: "secret", taskIDs: ["a"], updatedAt: now),
+            Note(id: "b", kind: .draft, title: "Brouillon secret", body: "secret", taskIDs: ["a1"], date: now, updatedAt: now),
+            Note(id: "j", kind: .journal, title: "Journal secret", body: "secret", taskIDs: ["a"], date: now, updatedAt: now),
+        ]
+        let reads: [(String, [String: JSONValue])] = [
+            ("get_overview", [:]), ("list_tasks", [:]), ("list_tasks", ["status": "all"]), ("get_task", ["id": "a"]), ("get_task", ["id": "a1"]),
+            ("list_projects", [:]), ("get_calendar", [:]), ("list_notes", [:]), ("list_notes", ["kind": "draft"]), ("list_notes", ["task_id": "a"]),
+            ("update_task", ["id": "a", "priority": 2]),
+        ]
+        for (name, arguments) in reads {
+            let reply = try tools.call(name, arguments).pretty
+            XCTAssertFalse(reply.contains("secret"), "\(name) \(arguments) montre une note réservée")
+        }
+        let task = try tools.call("get_task", ["id": "a"])
+        XCTAssertEqual(task["title"], .string("Entretien annuel"))
+        XCTAssertEqual(task["due"], .string("2026-12-14"), "de quoi planifier")
+        XCTAssertEqual(task["private"], .bool(true))
+        XCTAssertNil(task["notes"])
+
+        XCTAssertEqual(try tools.call("list_tasks", ["query": "secret"])["count"], .int(0), "la recherche ne trahit pas les notes")
+        XCTAssertEqual(try tools.call("list_tasks", ["query": "entretien"])["count"], .int(1))
+        for reference in ["n", "Note secret", "b", "j"] {
+            XCTAssertNotNil(failure("read_note", ["note": .string(reference)]))
+            XCTAssertNotNil(failure("update_note", ["note": .string(reference), "append": "x"]))
+        }
+        let journal = try XCTUnwrap(failure("create_note", ["kind": "journal"]))
+        XCTAssertFalse(journal.contains("secret"), "le refus ne donne pas le titre")
+    }
+
+    func testReservedTaskIsNotPrepared() throws {
+        addTask("Entretien annuel", id: "a", notes: "À moi", reserved: true)
+        workspace.store.addTask(title: "Relire", projectID: nil, parentID: "a", now: now, id: "a1")
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a", "text": "Bonjour"]))
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a", "text": "Bonjour", "requested": true]), "même sur demande : le choix se change dans Done")
+        XCTAssertNotNil(failure("write_draft", ["task_id": "a1", "text": "Bonjour"]))
+        XCTAssertNotNil(failure("create_note", ["title": "Préparation", "task_ids": ["a"]]))
+        XCTAssertNotNil(failure("update_task", ["id": "a", "notes": "Autre"]), "Claude effacerait des notes qu'il ne voit pas")
+        XCTAssertNotNil(failure("update_task", ["id": "a", "append_notes": "Autre"]))
+        XCTAssertEqual(workspace.store["a"]?.notes, "À moi")
+        XCTAssertTrue(workspace.notes.isEmpty)
+
+        _ = try tools.call("update_task", ["id": "a", "priority": 1])
+        XCTAssertEqual(workspace.store["a"]?.priority, 1, "elle se planifie comme une autre")
     }
 
     // MARK: Plan partagé

@@ -93,7 +93,7 @@ Le projet Xcode utilise un **dossier synchronisé** : un fichier ajouté dans `D
 Une modification se vérifie en trois temps. Les deux premiers tiennent en une commande, `./scripts/verifier.sh`, qui vérifie aussi deux règles d'or (`Core` n'importe que Foundation, aucun appel réseau) et garde ses journaux dans `build/verifier/`. Aucune modification ne part sans « Tout est vert ».
 
 1. **La compilation**, avec la commande `xcodebuild` ci-dessus. Sous Linux, le script la saute : elle demande un Mac.
-2. **Les tests**, avec `swift test` à la racine. `Package.swift` compile `Done/Core` seul, sans l'app, et lance les tests de `Tests/DoneCoreTests` : tâches (`TaskStore`), choix (`Planner`), blocs de travail (`TaskStore.nextWorkBlock`), stats, saisie rapide, répétitions, express, notes d'avancement et connecteur. Ils tournent sur le Mac (Xcode installé) comme sous Linux, ce qui permet aux sessions dans le cloud de les lancer. Une règle de `Core` ajoutée ou changée vient avec son test.
+2. **Les tests**, avec `swift test` à la racine. `Package.swift` compile `Done/Core` seul, sans l'app, et lance les tests de `Tests/DoneCoreTests` : tâches (`TaskStore`), choix (`Planner`), blocs de travail (`TaskStore.nextWorkBlock`), stats, saisie rapide, répétitions, express, notes d'avancement, brouillons de Claude et connecteur. Ils tournent sur le Mac (Xcode installé) comme sous Linux, ce qui permet aux sessions dans le cloud de les lancer. Une règle de `Core` ajoutée ou changée vient avec son test.
 3. **L'usage réel**, sur le Mac : refaire le parcours touché (cocher, lancer une session, ouvrir la feuille modifiée), en clair et en sombre, et en petite fenêtre (1100 × 680) pour une interface.
 
 ## La méthode de travail
@@ -135,6 +135,7 @@ Un retour (« c'est coupé », « ce n'est pas harmonieux ») se traite comme un
 2. Sa fiche dans `ConnectorCatalog.catalog` : nom, titre, description en français, schéma, lecture seule ou non.
 3. Une erreur à montrer à Claude est une `ToolFailure`.
 4. **Aucun outil ne supprime.** Pas d'exception.
+5. Un outil qui rend des notes passe par `readableNotes` et `TaskStore.isReserved` : rien d'une tâche réservée ne sort, à part son titre et de quoi planifier. L'ajouter à `testReservedTaskShowsOnlyItsTitle`.
 
 ### Ajouter un écran, une carte ou un composant
 1. Les règles de calcul dans `Core`, les composants dans `Theme.swift` ou `Components.swift`.
@@ -164,7 +165,7 @@ Dans `Services/Notifier.swift` : une catégorie avec ses actions, un identifiant
 - `Core` reste pur.
 - Les tâches changent par `TaskStore` puis `AppModel.commit`, jamais autrement.
 - Tout nouveau champ JSON a une valeur par défaut à la lecture.
-- Le connecteur ne supprime rien.
+- Le connecteur ne supprime rien, et ne rend jamais les notes d'une tâche réservée.
 - Aucune couleur, police ou animation en dur hors de `Theme.swift`.
 - Aucun appel réseau, aucune dépendance externe.
 - Aucune donnée de travail réelle (tâches, noms de collègues) dans le code, les tests ou les commits.

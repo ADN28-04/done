@@ -1,7 +1,7 @@
 import Foundation
 
 /// Type d'une note. Les cinq premiers se choisissent ; la page de projet et le journal sont créés
-/// par Done (depuis la vue d'un projet, depuis Aujourd'hui).
+/// par Done (depuis la vue d'un projet, depuis Aujourd'hui), les brouillons par Claude.
 enum NoteKind: String, CaseIterable, Identifiable {
     case note
     case meeting
@@ -12,6 +12,9 @@ enum NoteKind: String, CaseIterable, Identifiable {
     case journal
     /// Note d'avancement d'un projet, pour le Kanban Odoo (`ProgressNote`).
     case progress
+    /// Ce que Claude a préparé pour une tâche (`ClaudeDraft`). Hors des listes et de la recherche, sauf
+    /// avec le filtre « Brouillons ».
+    case draft
 
     var id: String { rawValue }
 
@@ -28,6 +31,7 @@ enum NoteKind: String, CaseIterable, Identifiable {
         case .project: "Page de projet"
         case .journal: "Journal"
         case .progress: "Avancement"
+        case .draft: "Brouillon"
         }
     }
 
@@ -42,6 +46,7 @@ enum NoteKind: String, CaseIterable, Identifiable {
         case .project: "Pages de projet"
         case .journal: "Journal"
         case .progress: "Avancements"
+        case .draft: "Brouillons"
         }
     }
 
@@ -56,6 +61,7 @@ enum NoteKind: String, CaseIterable, Identifiable {
         case .project: "folder"
         case .journal: "sun.max"
         case .progress: "chart.line.uptrend.xyaxis"
+        case .draft: "pencil.line"
         }
     }
 }
@@ -363,6 +369,19 @@ enum MarkdownBlocks {
         if let open = code { blocks.append(.code(open.joined(separator: "\n"))) }
         flush()
         return blocks
+    }
+
+    /// Le texte sans sa mise en forme, à coller ailleurs : titres en clair, liens [[Titre]] réduits à leur
+    /// titre, gras retiré.
+    static func plainText(_ text: String) -> String {
+        text.components(separatedBy: "\n").map { line -> String in
+            var plain = line
+            while plain.hasPrefix("#") { plain.removeFirst() }
+            if plain.count < line.count { plain = plain.trimmingCharacters(in: .whitespaces) }
+            for mark in ["[[", "]]", "**", "__"] { plain = plain.replacingOccurrences(of: mark, with: "") }
+            return plain
+        }
+        .joined(separator: "\n")
     }
 
     /// Coche ou décoche la case de la ligne `line` ; le reste du texte ne bouge pas.

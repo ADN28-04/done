@@ -74,6 +74,19 @@ Inscrire Done depuis la version installée dans Applications (`./scripts/install
 
 Pour commencer, demander par exemple à Claude : « Fais le point sur ma journée dans Done », « Range les tâches de l'Inbox », « Crée la page du projet X à partir de ces notes », « Prépare mon plan de demain ».
 
+### Faire préparer la journée par Claude (facultatif)
+
+Dans l'app Claude sur ce Mac, partie Code, créer une tâche planifiée locale (« Only on this computer ») pour chaque matin de semaine, puis la lancer une fois avec « Run now » pour autoriser les outils de Done. Elle tourne si l'app est ouverte et le Mac réveillé. Son texte :
+
+```text
+Prépare ma journée dans Done. Commence par get_overview : plan, express, échéances.
+Passe les tâches private et celles qui ont déjà un draft_state. Pour chaque autre tâche, lis-la avec get_task.
+- Si tu as de quoi répondre, écris le brouillon avec write_draft : le texte prêt à coller, ce que je dois vérifier, d'où ça vient.
+- S'il te manque une information, pose une seule question avec write_draft.
+- Si la tâche ne demande aucun texte (un appel, un déplacement), passe.
+Ne coche rien, ne change ni le plan ni les tâches. Termine par une ligne : combien de brouillons, combien de questions.
+```
+
 ### Si les notifications n'arrivent pas
 
 Dans Done, Réglages › Notifications indique ce que macOS autorise, avec un bouton Tester.
@@ -102,7 +115,7 @@ L'historique des sessions et le plan du jour restent dans la base SwiftData de l
 ```
 Done/
   App/        point d'entrée (Launcher : l'app, ou le connecteur Claude avec --mcp), fenêtre et barre de menus
-  Core/       logique pure, sans SwiftUI : tâches et projets (TaskStore), règles, choix de la tâche, stats, notes, protocole MCP et outils du connecteur
+  Core/       logique pure, sans SwiftUI : tâches et projets (TaskStore), règles, choix de la tâche, stats, notes, brouillons de Claude, protocole MCP et outils du connecteur
   Data/       modèles SwiftData (plan du jour, sessions, interruptions)
   Services/   fichiers des tâches et des notes, connecteur Claude, notifications, « Ne pas déranger », Rappels, appels AppKit
   State/      AppModel (tâches, réunions, plan) et FocusEngine (minuteur)
@@ -119,7 +132,7 @@ Le projet utilise un dossier synchronisé : tout fichier ajouté dans `Done/` es
 - **Tâches** : un titre, des notes, une liste (Inbox ou projet), des étiquettes, une priorité de P1 à P4, un type (normale, rapide, Deepwork, express), une échéance facultative, des étapes (sous-tâches). Tout se choisit dès la saisie. Une tâche peut être marquée bloquée.
 - **Express** : une tâche de moins de 5 minutes (répondre à un mail, à un message), sans minuteur. Elle se coche d'un clic sur Ma journée, à côté du plan, et n'entre jamais dans le plan du jour ni dans la prochaine action.
 - **Projets et étiquettes** : un projet pour chaque chantier qui a une fin, avec des sous-projets sur un niveau (la vue du projet les regroupe) ; une étiquette pour le reste (le run, « Plus tard », une personne). Chacun a sa vue, ouverte depuis la barre latérale ; « Toutes les tâches » (⌘4) les montre groupées par projet. Les sections Projets et Étiquettes se replient. L'Inbox ne garde que ce qui n'a ni projet ni étiquette.
-- **Claude** : par le connecteur local, Claude sur ce Mac lit tout Done, crée et modifie tâches, projets, étiquettes, notes, réunions, absences et plan du jour. Il ne supprime rien.
+- **Claude** : par le connecteur local, Claude sur ce Mac lit Done, crée et modifie tâches, projets, étiquettes, notes, réunions, absences et plan du jour. Il peut aussi préparer une tâche : un brouillon de réponse à relire, ou une question. Il ne supprime rien et n'envoie rien.
 - **Ma journée** (⌘1) : l'écran d'arrivée, en une page pour peu de charge mentale. Une salutation qui suit le moment de la journée et une phrase de faits, puis la prochaine action avec « Lancer le focus » et son minuteur, la journée à plat (réunions, blocs de travail, pomodoros faits ; hier, aujourd'hui, demain), le plan du jour et les express, et une ligne « Hors plan » pour les échéances qui n'y sont pas. La barre de saisie flotte en bas. Le Plan du jour s'y ouvre en feuille.
 - **Notes** (⌘3) : des pages Markdown typées (Note, Réunion, Décision, Personne, Référence, Avancement), en liste par date à côté de la note ouverte, rattachées à un projet, des étiquettes ou des tâches, et liées entre elles par [[Titre]]. Une saisie au bas de chaque note lui ajoute une tâche. Chaque projet a sa page de documentation, chaque réunion sa note préremplie, chaque jour sa note du jour.
 - **Notes d'avancement** : depuis la page d'un projet, « Note d'avancement » rédige ce qui est fait, en cours, bloqué et la suite depuis la note précédente, avec le temps passé. « Copier pour Odoo » la copie en texte simple, à coller dans la carte du Kanban. Done n'écrit jamais dans Odoo.
