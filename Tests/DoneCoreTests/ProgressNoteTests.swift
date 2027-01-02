@@ -54,6 +54,26 @@ final class ProgressNoteTests: XCTestCase {
         XCTAssertEqual(report.focusMinutes, 70, accuracy: 0.01)
     }
 
+    func testTakeawayFollowsTheTitleUnlessReserved() throws {
+        var store = store
+        store.setTakeaway("validée par le studio", for: "a1")
+        store.setTakeaway("chiffres confidentiels", for: "b")
+        store.tasks[try XCTUnwrap(store.tasks.firstIndex { $0.id == "b" })].claudePrepares = false
+        store.tasks[try XCTUnwrap(store.tasks.firstIndex { $0.id == "a3" })].claudePrepares = false
+        let report = ProgressNote.report(projectID: "p", store: store, sessions: [], since: day(11), now: now, rules: Rules()) { _ in
+            Planner.blockedNote("en attente du studio")
+        }
+        XCTAssertEqual(report.done, ["Maquette (Page d'accueil) : validée par le studio", "Bannière mobile"])
+        XCTAssertEqual(report.blocked, ["Visuels hiver (Page d'accueil)"], "la raison d'une tâche réservée reste dans Done")
+    }
+
+    func testBlockedReasonIsNotSaidTwice() {
+        let report = ProgressNote.report(projectID: "p", store: store, sessions: [], since: day(11), now: now, rules: Rules()) { _ in
+            Planner.blockedNote("en attente du studio")
+        }
+        XCTAssertEqual(report.blocked, ["Visuels hiver (Page d'accueil) : en attente du studio"])
+    }
+
     func testMarkdownAndPlainText() {
         let report = ProgressNote.report(projectID: "p", store: store, sessions: sessions, since: day(11), now: now, rules: Rules()) { id in
             id == "a3" ? "en attente du studio" : nil

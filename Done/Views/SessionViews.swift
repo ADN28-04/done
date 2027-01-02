@@ -42,6 +42,7 @@ struct OutcomeView: View {
     let isCapturing: Bool
     let onBlocked: () -> Void
     @FocusState private var noteFocused: Bool
+    @FocusState private var takeawayFocus: String?
 
     var body: some View {
         if let current = engine.current {
@@ -79,9 +80,9 @@ struct OutcomeView: View {
             .padding(.top, DoneSpace.s4)
     }
 
-    /// Entrée, sauf quand on écrit dans la note de reprise ou la barre de saisie.
+    /// Entrée, sauf quand on écrit dans un champ de la carte ou la barre de saisie.
     private var mainShortcut: KeyboardShortcut? {
-        noteFocused || isCapturing ? nil : .defaultAction
+        noteFocused || takeawayFocus != nil || isCapturing ? nil : .defaultAction
     }
 
     // MARK: Pomodoro terminé
@@ -96,7 +97,9 @@ struct OutcomeView: View {
                 .foregroundStyle(DoneColor.accentText)
                 .padding(.top, DoneSpace.s6)
         }
-        ResumeNoteField(taskID: current.action.id, placeholder: "Pas fini ? Où tu en es", focused: $noteFocused)
+        // Un seul champ : cochée, la tâche garde cette ligne ; laissée ouverte, elle la réaffiche au retour.
+        ResumeNoteField(taskID: current.action.id, placeholder: "À retenir, ou où tu en es", focused: $noteFocused)
+            .help("Si tu coches, ce que tu viens d'écrire reste avec la tâche. Sinon, tu le retrouves en y revenant.")
             .padding(.top, 18)
         VStack(spacing: DoneSpace.s8) {
             Button("Faire une pause de \(engine.breakMinutesAfterSession) min") { engine.takeBreakAfterSession() }
@@ -131,6 +134,9 @@ struct OutcomeView: View {
     @ViewBuilder
     private func checkedContent(_ checked: TodoTask, followUp: Planner.FollowUp) -> some View {
         heading(title(for: followUp), "« \(checked.title) » est cochée.")
+        // Cochée en plein pomodoro, ou déjà décrite juste avant : la phrase s'écrit ou se relit ici.
+        TakeawayField(taskID: checked.id, isFramed: true, focus: $takeawayFocus)
+            .padding(.top, DoneSpace.s16)
         if let next = nextLine(for: followUp) {
             Text(next)
                 .font(.sans(13, .medium))

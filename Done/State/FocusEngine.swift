@@ -59,6 +59,7 @@ final class FocusEngine {
         self.model = model
         self.context = context
         closeStaleSessions()
+        model.publishActivity()
     }
 
     // MARK: Lecture
@@ -399,6 +400,7 @@ final class FocusEngine {
         record.outcome = outcome
         self.record = nil
         save()
+        model.publishActivity()
     }
 
     /// Point de passage unique des changements de phase.

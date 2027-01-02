@@ -15,6 +15,7 @@ struct TaskEditorSheet: View {
     @State private var showDraft = false
     /// Cochée depuis son brouillon : la fiche se ferme après lui.
     @State private var closesAfterDraft = false
+    @FocusState private var takeawayFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -69,6 +70,17 @@ struct TaskEditorSheet: View {
             }
         }
         .padding(.top, DoneSpace.s8)
+        // Cochée, ou rouverte avec sa phrase.
+        if !task.wrappedValue.isOpen || model.store[taskID]?.takeaway.isEmpty == false {
+            VStack(alignment: .leading, spacing: DoneSpace.s8) {
+                Eyebrow(text: "À retenir")
+                    .padding(.leading, DoneSpace.s2)
+                TextField("Ce que tu as fait, en une phrase", text: task.takeaway)
+                    .focused($takeawayFocused)
+                    .doneField(focused: takeawayFocused)
+            }
+            .padding(.top, DoneSpace.s12)
+        }
         NotesEditor(text: task.notes)
             .padding(.top, DoneSpace.s12)
 

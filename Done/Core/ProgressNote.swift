@@ -19,7 +19,7 @@ enum ProgressNote {
 
     struct Report: Equatable {
         let since: Date
-        /// Tâches et étapes cochées pendant la période.
+        /// Tâches et étapes cochées pendant la période, suivies de leur phrase « À retenir ».
         var done: [String] = []
         /// Tâches ouvertes qui ont avancé (une étape cochée, du focus), avec leurs étapes faites.
         var inProgress: [String] = []
@@ -41,7 +41,8 @@ enum ProgressNote {
         return last ?? calendar.date(byAdding: .day, value: -defaultDays, to: now) ?? now
     }
 
-    /// Ce qui a bougé dans le projet (sous-projets compris) entre `since` et `now`.
+    /// Ce qui a bougé dans le projet (sous-projets compris) entre `since` et `now`. La note se lit aussi par
+    /// Claude : d'une tâche réservée, elle ne dit ni la phrase ni la raison du blocage.
     static func report(
         projectID: String,
         store: TaskStore,
@@ -62,7 +63,10 @@ enum ProgressNote {
         report.done = tasks
             .filter { $0.completedAt.map(inPeriod) == true }
             .sorted { ($0.completedAt ?? now) < ($1.completedAt ?? now) }
-            .map { label($0, in: store) }
+            .map { task in
+                guard !task.takeaway.isEmpty, !store.isReserved(task) else { return label(task, in: store) }
+                return "\(label(task, in: store)) : \(task.takeaway)"
+            }
 
         let periodSessions = sessions.filter { family.contains($0.projectID) && inPeriod($0.startedAt) }
         report.focusMinutes = periodSessions.reduce(0) { $0 + $1.focusedSeconds } / 60
@@ -86,7 +90,8 @@ enum ProgressNote {
         report.blocked = tasks
             .filter { $0.isOpen && $0.isBlocked }
             .map { task in
-                let reason = blockedReason(task.id)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let note = store.isReserved(task) ? nil : blockedReason(task.id)
+                let reason = note.map(Planner.blockedReason)?.trimmingCharacters(in: .whitespacesAndNewlines)
                 return reason.map { $0.isEmpty ? label(task, in: store) : "\(label(task, in: store)) : \($0)" } ?? label(task, in: store)
             }
 

@@ -297,7 +297,7 @@ La barre de saisie a un aperçu Xcode (`#Preview`) dans `HomeComponents.swift`.
 La liste choisie dans la barre latérale (`TaskListView`), sur la même page que Ma journée : marges de 40 à gauche et 28 à droite, des groupes espacés de 16 qui défilent, la barre de saisie en bas. Clic droit sur un projet ou une étiquette de la barre latérale pour renommer, réordonner, ranger ou supprimer ; on y glisse une tâche pour la ranger.
 
 - **Groupes** (`GroupCard`, `TaskStore.groups`) : la vue d'un projet montre d'abord sa documentation, ses propres tâches, puis un groupe par sous-projet, avec « 3 tâches » et un chevron qui l'ouvre. « Toutes les tâches » (⌘4) montre de même les tâches sans projet, puis un groupe par projet et sous-projet qui en a ; une tâche ajoutée là arrive dans l'Inbox. Un groupe seul n'a pas d'en-tête : la barre d'outils dit déjà où l'on est.
-- **Terminées récemment** : un groupe replié, au bas de la page ; un clic sur une case rouvre la tâche.
+- **Terminées récemment** : un groupe replié, au bas de la page ; un clic sur une case rouvre la tâche. La phrase « À retenir » se lit et se corrige sous le titre ; sans phrase, un crayon au survol ouvre le champ.
 - **Liste vide** : un `doneCard` avec une phrase et ce qu'il faut faire, sans pointillé.
 - **Panneau de détail** (`TaskPanel`), dans l'inspecteur de macOS (`.inspector`), de 330 à 420 de large, sur `bgCanvas`. Un clic ou ↩ l'ouvre, ↑ ↓ y font défiler les tâches, Échap, ⌥⌘I ou le bouton de la barre d'outils le ferment. De haut en bas : case et titre en `displayM`, « Ajouter au plan » et « Découper… », les détails (`TaskDetailsCard(isNarrow:)`, type et échéance en menus), les notes, les étapes, les notes rattachées, « Supprimer… ».
   - Rien à valider : chaque réglage s'enregistre aussitôt, le titre et les notes une demi-seconde après la dernière frappe.
@@ -320,6 +320,7 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
   - en bas, la barre de saisie (440 au plus) : « Ajouter une tâche à cette note ».
   - Changer de note : le contenu monte de 8 en fondu.
 - **Texte d'une note** (`MarkdownView`) : en `noteBody` ; titres en `displayM` puis `title` ; cases `TaskCheckbox` ; citations avec un filet de 3 en `borderDefault` ; code sur `bgSunken` ; liens [[Titre]] en texte actif. Un double-clic ou « Modifier » passe en édition : `TextEditor` en `noteBody`, contour `focusRing` de 3, le rappel du Markdown et « Lier une note » dessous.
+- **Où on en est** (`ProjectStatus`) : en tête du groupe « Documentation » d'un projet, en `Eyebrow` avec « mis à jour hier à 18:05 » en `caption`, puis le texte entier ; le début de la page suit, sans les titres encore vides du modèle. Un clic ouvre la page.
 - **Ailleurs** : groupe « Documentation » en haut de la vue d'un projet ; « Prendre des notes » dans la fiche d'une réunion ; notes rattachées dans la fiche d'une tâche. Une note y est une `NoteRow` : icône du type, titre, « Réunion, Boutique, hier à 15:40 ». Elle s'ouvre dans une feuille (`NoteSheet`, 760 × 680), avec « Retour » quand on suit un lien.
 - **Note d'avancement** (type Avancement, `chart.line.uptrend.xyaxis`) : « Note d'avancement » en bouton discret dans la carte Documentation d'un projet ; dans l'en-tête de la note, « Copier pour Odoo » en bouton secondaire compact, qui devient « Copiée » avec une coche pendant deux secondes.
 
@@ -349,9 +350,9 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
   - Pause : « Lève les yeux de l'écran », « Ensuite : « … » », et « Passer la pause », sauf si elle est obligatoire.
 - **Fin de pomodoro** (`OutcomeView`, composant `PomodoroDone` de la référence) : carte de verre de 300 (`doneRaised`, rayon `sheet`, marges 26 × 18 × 18), au centre de Ma journée, qui reste visible dessous. Tout est centré, et tout le texte est en `textPrimary` : `textSecondary` n'est pas assez lisible sur le verre.
   - Anneau de 64 fermé, coche en `textPrimary`. « Pomodoro terminé » en `displayM`, puis « 50 min sur « … » » en `body`, et « 3e pomodoro aujourd'hui » en `accentText`. Un pomodoro est un minuteur mené au bout, rallonges comprises (`Stats.pomodoros`).
-  - Le champ de reprise (« Pas fini ? Où tu en es »).
+  - Un seul champ, « À retenir, ou où tu en es » : cochée, la tâche garde cette ligne comme phrase « À retenir » ; laissée ouverte, elle la réaffiche au retour.
   - Les boutons l'un sous l'autre : « Faire une pause de 5 min » en principal (Entrée), parce qu'elle ne coche rien ; « Cocher la tâche » (⌘↩, comme pendant la session) ; puis, en `compact` sur une ligne, « + 5 min », « Bloqué… » et « Arrêter là ».
-  - Étape cochée en avance : même carte, « Étape terminée », ce qui vient ensuite, « Enchaîner, 12:30 restantes » en principal, « Pause d'abord » et « Arrêter là ». Toutes les étapes faites : « Cocher la tâche ».
+  - Étape cochée en avance : même carte, « Étape terminée », le champ « À retenir, en une phrase », ce qui vient ensuite, « Enchaîner, 12:30 restantes » en principal, « Pause d'abord » et « Arrêter là ». Toutes les étapes faites : « Cocher la tâche ».
   - Mouvement : quand le minuteur sonne, l'anneau de la page se ferme (900 ms), puis la carte monte de 40 en rebond (`settle`), la coche se trace 260 ms après et l'éclat part. Une tâche cochée d'un clic, ou un retour sur Ma journée, montre la carte tout de suite.
 - **Barre de menus** : image « template » du système. Au repos, le glyphe de Done, ou `sun.max` une fois le plan du jour bouclé, monochrome comme toutes les icônes de la barre. En concentration, un mini-anneau de 16 qui se remplit comme celui de Ma journée, et le temps restant ; à l'arrêt et en pause, les icônes pause et tasse ; à la fin, l'anneau plein et « Fini ».
 - **Panneau de la barre de menus** (`MenuBarView`) : Ma journée en réduction, 320 de large sur `bgCanvas`, marges 16 × 14, écart de 12. Les mêmes textes (`AppModel.nextActionLabel`, `actionLine`, `nextUp`), le même anneau et les mêmes boutons que la page.
@@ -385,7 +386,7 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
 
 ## Bilan du soir et découpage
 
-- **Bilan du soir** (`ReviewSheet`, 660 × 620) : `Eyebrow`, « Ta journée » en `displayM`, une bande de chiffres (temps de focus, sessions, tâches faites, interruptions), puis « Pas terminé » et « Terminé aujourd'hui » en `GroupCard`. Chaque tâche non finie va à « Demain » ou « Plus tard » (`DoneSegmented`). Plan terminé ou absent : un `NoticeBox`.
+- **Bilan du soir** (`ReviewSheet`, 660 × 620) : `Eyebrow`, « Ta journée » en `displayM`, une bande de chiffres (temps de focus, sessions, tâches faites, interruptions), puis « Pas terminé » et « Terminé aujourd'hui » en `GroupCard`. Ce dernier reprend tout ce qui a été coché dans la journée : le titre entier, et dessous le champ « À retenir » (`TakeawayField`), sans cadre, en `body` secondaire, enregistré au fil de la frappe ; les express à la fin, sans champ. Tant qu'on écrit, Entrée valide la phrase et ne termine pas la journée. Chaque tâche non finie va à « Demain » ou « Plus tard » (`DoneSegmented`). Plan terminé ou absent : un `NoticeBox`.
 - **Découpage** (`BreakdownSheet`, 540) : la question en `displayM`, la tâche, puis les étapes numérotées (`NumberTile`) dans un groupe, sans filet entre elles. Entrée ajoute une ligne, ⌘ Entrée valide.
 
 ## Brouillons de Claude

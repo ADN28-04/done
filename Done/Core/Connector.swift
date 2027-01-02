@@ -65,8 +65,10 @@ protocol ConnectorWorkspace {
     func planSnapshot() -> PlanSnapshot?
     func planRequest() -> PlanRequest?
     func requestPlan(_ request: PlanRequest) throws
-    /// Note de reprise laissée dans Done, en lecture seule.
-    func resumeNote(for taskID: String) -> String?
+    /// Notes de reprise laissées dans Done, en lecture seule.
+    func resumeNotes() -> ResumeNotes
+    /// Sessions de focus publiées par Done, en lecture seule.
+    func activityLog() -> Activity.Log
 }
 
 // MARK: Arguments

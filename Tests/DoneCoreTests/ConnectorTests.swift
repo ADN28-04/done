@@ -7,7 +7,8 @@ private final class MemoryWorkspace: ConnectorWorkspace {
     var notes: [Note] = []
     var snapshot: PlanSnapshot?
     var request: PlanRequest?
-    var resume: [String: String] = [:]
+    var resume = ResumeNotes()
+    var log = Activity.Log()
 
     func loadTasks() throws -> TaskStore { store }
 
@@ -28,7 +29,8 @@ private final class MemoryWorkspace: ConnectorWorkspace {
     func planSnapshot() -> PlanSnapshot? { snapshot }
     func planRequest() -> PlanRequest? { request }
     func requestPlan(_ request: PlanRequest) throws { self.request = request }
-    func resumeNote(for taskID: String) -> String? { resume[taskID] }
+    func resumeNotes() -> ResumeNotes { resume }
+    func activityLog() -> Activity.Log { log }
 }
 
 final class ConnectorTests: XCTestCase {
@@ -58,7 +60,7 @@ final class ConnectorTests: XCTestCase {
 
     func testNoToolDeletes() {
         let names = ConnectorTools.catalog.map(\.name)
-        XCTAssertEqual(names.count, 23)
+        XCTAssertEqual(names.count, 25)
         XCTAssertEqual(Set(names).count, names.count, "noms uniques")
         for name in names {
             XCTAssertFalse(name.contains("delete") || name.contains("remove") || name.contains("trash"), "« \(name) » ne doit rien supprimer")
@@ -85,7 +87,7 @@ final class ConnectorTests: XCTestCase {
         XCTAssertFalse(message["result"]?["instructions"]?.string?.isEmpty ?? true)
 
         let list = try JSONValue.parse(try XCTUnwrap(server.respond(to: #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)))
-        XCTAssertEqual(list["result"]?["tools"]?.array?.count, 23)
+        XCTAssertEqual(list["result"]?["tools"]?.array?.count, 25)
     }
 
     func testNotificationsGetNoReplyAndErrorsAreReported() throws {
@@ -123,6 +125,111 @@ final class ConnectorTests: XCTestCase {
         _ = try tools.call("complete_task", ["id": .string(task.id)])
         XCTAssertFalse(workspace.store[task.id]?.isOpen ?? true)
         XCTAssertNotNil(failure("complete_task", ["id": .string(task.id)]), "déjà cochée")
+    }
+
+    // MARK: À retenir, activité, où on en est
+
+    func testTakeawayIsWrittenWithTheCheck() throws {
+        workspace.store.tasks = [
+            TodoTask(id: "a", title: "Maquette"),
+            TodoTask(id: "b", title: "Textes"),
+            TodoTask(id: "c", title: "Salaires", claudePrepares: false),
+        ]
+        workspace.resume.set("Relus avec le studio", for: "b", at: now)
+        XCTAssertNotNil(failure("update_task", ["id": "a", "takeaway": "Trop tôt"]), "pas sur une tâche ouverte")
+        let checked = try tools.call("complete_task", ["id": "a", "takeaway": "Version 2 validée"])
+        XCTAssertEqual(checked["takeaway"], .string("Version 2 validée"))
+        _ = try tools.call("complete_task", ["id": "b"])
+        XCTAssertEqual(workspace.store["b"]?.takeaway, "Relus avec le studio", "la note de reprise du jour n'est pas perdue")
+
+        XCTAssertNotNil(failure("complete_task", ["id": "c", "takeaway": "Envoyés"]))
+        XCTAssertTrue(workspace.store["c"]?.isOpen ?? false, "rien n'est coché quand la phrase est refusée")
+        _ = try tools.call("complete_task", ["id": "c"])
+        workspace.store.setTakeaway("Montants envoyés", for: "c")
+        XCTAssertNotNil(failure("update_task", ["id": "c", "takeaway": "Autre"]))
+
+        _ = try tools.call("update_task", ["id": "a", "takeaway": "Version 3 validée"])
+        XCTAssertEqual(workspace.store["a"]?.takeaway, "Version 3 validée")
+        let today = try XCTUnwrap(try tools.call("get_overview", [:])["done_today"]?.array)
+        XCTAssertTrue(today.contains { $0["takeaway"] == .string("Version 3 validée") })
+        XCTAssertFalse(today.contains { $0["takeaway"] == .string("Montants envoyés") })
+        XCTAssertEqual(try tools.call("list_tasks", ["status": "done", "query": "version validee"])["count"], .int(1))
+        XCTAssertEqual(try tools.call("list_tasks", ["status": "done", "query": "montants"])["count"], .int(0))
+    }
+
+    func testActivityTellsWhatHappened() throws {
+        workspace.store.addProject(named: "Refonte", id: "p")
+        workspace.store.tasks = [
+            TodoTask(id: "a", title: "Maquette", projectID: "p", createdAt: day(1), completedAt: day(11, 16)),
+            TodoTask(id: "b", title: "Visuels", projectID: "p", isBlocked: true, createdAt: day(1)),
+            TodoTask(id: "c", title: "Salaires", claudePrepares: false, takeaway: "secret", createdAt: day(1), completedAt: day(11, 17)),
+            TodoTask(id: "d", title: "Budget", isBlocked: true, claudePrepares: false, createdAt: day(1)),
+            TodoTask(id: "e", title: "Réponse", createdAt: day(1)),
+        ]
+        workspace.store.setTakeaway("Validée", for: "a")
+        workspace.resume.set(Planner.blockedNote("accès manquant"), for: "b", at: day(11, 15))
+        workspace.resume.set(Planner.blockedNote("secret"), for: "d", at: day(11, 15))
+        workspace.log.sessions = [
+            Activity.Session(taskID: "a", rootTaskID: "a", projectID: "p", startedAt: day(11, 14), focusedSeconds: 1500, interruptions: [.meeting]),
+            Activity.Session(taskID: "c", rootTaskID: "c", projectID: nil, startedAt: day(11, 10), focusedSeconds: 600),
+        ]
+        var draft = Note(id: "dr", kind: .draft, title: "Brouillon", body: ClaudeDraft(state: .ready, text: "Bonjour, c'est corrigé").body, taskIDs: ["e"], date: day(11, 8))
+        draft.updatedAt = day(11, 9)
+        workspace.notes = [
+            draft,
+            Note(id: "n", title: "Point studio", body: "Livraison mardi", projectID: "p", createdAt: day(11, 11), updatedAt: day(11, 11)),
+            Note(id: "s", title: "Grille", body: "secret", taskIDs: ["c"], createdAt: day(11, 11), updatedAt: day(11, 11)),
+        ]
+
+        let activity = try tools.call("get_activity", [:])
+        XCTAssertEqual(activity["since"], .string("2026-12-11T00:00"), "lundi : depuis vendredi")
+        let done = try XCTUnwrap(activity["done"]?.array)
+        XCTAssertEqual(done.map { $0["title"] }, [.string("Salaires"), .string("Maquette")])
+        XCTAssertEqual(done[1]["takeaway"], .string("Validée"))
+        XCTAssertEqual(done[1]["focus_minutes"], .int(25))
+        XCTAssertEqual(done[0]["private"], .bool(true))
+        XCTAssertNil(done[0]["focus_minutes"])
+        XCTAssertEqual(activity["blocked"]?.array?.first { $0["id"] == .string("b") }?["reason"], .string("accès manquant"))
+        XCTAssertEqual(activity["edited_drafts"]?.array?.first?["text"], .string("Bonjour, c'est corrigé"))
+        XCTAssertEqual(activity["notes"]?.array?.map { $0["id"] }, [.string("n")])
+        XCTAssertEqual(activity["focus"]?["minutes"], .int(35))
+        XCTAssertEqual(activity["focus"]?["interruptions"]?["Réunion"], .int(1))
+        XCTAssertEqual(activity["projects"]?.array?.map { $0["name"] }, [.string("Refonte")])
+        XCTAssertFalse(activity.compact.contains("secret"), "rien du contenu des tâches réservées")
+
+        XCTAssertNotNil(failure("get_activity", ["since": "2026-12-20"]))
+        XCTAssertEqual(try tools.call("get_activity", ["since": "2026-01-01"])["since"], .string(ConnectorFormat.stamp(Activity.oldest(now: now))))
+    }
+
+    func testProjectStatusReplacesOnlyItsSection() throws {
+        workspace.store.addProject(named: "Refonte", id: "p")
+        let first = try tools.call("update_project_status", ["project": "refonte", "text": "Maquette validée."])
+        XCTAssertNil(first["previous_status"])
+        let page = try XCTUnwrap(workspace.notes.first)
+        XCTAssertEqual(page.kind, .project)
+        XCTAssertEqual(page.statusAt, now)
+        XCTAssertTrue(page.body.hasSuffix("## Objectif\n\n## Contexte\n\n## Liens utiles\n"))
+
+        let second = try tools.call("update_project_status", ["project": "p", "text": "En test."])
+        XCTAssertEqual(second["previous_status"], .string("Maquette validée."))
+        XCTAssertEqual(workspace.notes.count, 1, "une seule page par projet")
+        let listed = try tools.call("list_projects", [:])["projects"]?.array?.first
+        XCTAssertEqual(listed?["status"], .string("En test."))
+        XCTAssertEqual(listed?["status_updated_at"], .string("2026-12-14T09:00"))
+        XCTAssertNil(listed?["page_edited_since"])
+
+        workspace.notes[0].updatedAt = now.addingTimeInterval(60)
+        XCTAssertEqual(try tools.call("list_projects", [:])["projects"]?.array?.first?["page_edited_since"], .bool(true))
+
+        XCTAssertNotNil(failure("update_project_status", ["project": "p", "text": "  "]))
+        XCTAssertNotNil(failure("update_project_status", ["project": "p", "text": "## Où on en est"]))
+        XCTAssertNotNil(failure("update_project_status", ["project": "p", "text": .string(String(repeating: "a", count: 2000))]))
+        XCTAssertEqual(ProjectStatus.text(in: workspace.notes[0].body), "En test.", "un refus ne change rien")
+
+        workspace.store.tasks = [TodoTask(id: "c", title: "Salaires", claudePrepares: false)]
+        workspace.notes[0].taskIDs = ["c"]
+        XCTAssertNotNil(failure("update_project_status", ["project": "p", "text": "Suite."]))
+        XCTAssertNil(try tools.call("list_projects", [:])["projects"]?.array?.first?["status"])
     }
 
     func testStepRefusesTags() throws {
@@ -262,7 +369,7 @@ final class ConnectorTests: XCTestCase {
         var step = try XCTUnwrap(workspace.store["a1"])
         step.notes = "secret de l'étape"
         workspace.store.update(step, now: now)
-        workspace.resume["a"] = "secret de reprise"
+        workspace.resume.set("secret de reprise", for: "a", at: now)
         workspace.notes = [
             Note(id: "n", title: "Note secret", body: "secret", taskIDs: ["a"], updatedAt: now),
             Note(id: "b", kind: .draft, title: "Brouillon secret", body: "secret", taskIDs: ["a1"], date: now, updatedAt: now),

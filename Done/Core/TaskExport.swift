@@ -119,6 +119,7 @@ enum TaskExport {
                 let box = row.task.isOpen ? "- [ ] " : "- [x] "
                 let details = details(row.task, isStep: row.depth > 0)
                 lines.append(indent + box + singleLine(row.task.title) + (details.isEmpty ? "" : " · " + details.joined(separator: " · ")))
+                if !row.task.takeaway.isEmpty { lines.append(indent + "  À retenir : " + singleLine(row.task.takeaway)) }
                 let notes = row.task.notes.trimmingCharacters(in: .whitespacesAndNewlines)
                 for note in notes.isEmpty ? [] : notes.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
                     let text = note.trimmingCharacters(in: .whitespaces)
@@ -152,7 +153,7 @@ enum TaskExport {
 
     // MARK: CSV
 
-    static let csvColumns = ["Titre", "Tâche parente", "Projet", "Étiquettes", "Priorité", "Type", "Échéance", "Répétition", "Bloquée", "Faite le", "Créée le", "Notes"]
+    static let csvColumns = ["Titre", "Tâche parente", "Projet", "Étiquettes", "Priorité", "Type", "Échéance", "Répétition", "Bloquée", "Faite le", "Créée le", "À retenir", "Notes"]
 
     /// CSV séparé par des virgules (RFC 4180), en UTF-8 avec la marque d'ordre des octets pour que les
     /// tableurs lisent les accents. Les dates en clé de jour (« 2026-11-09 »), dans l'ordre du Markdown.
@@ -173,6 +174,7 @@ enum TaskExport {
                 task.isBlocked ? "oui" : "",
                 task.completedAt.map(Format.dayKey) ?? "",
                 Format.dayKey(task.createdAt),
+                task.takeaway,
                 task.notes,
             ]
         }

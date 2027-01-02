@@ -79,7 +79,7 @@ Pour commencer, demander par exemple à Claude : « Fais le point sur ma journé
 Dans l'app Claude sur ce Mac, partie Code, créer une tâche planifiée locale (« Only on this computer ») pour chaque matin de semaine, puis la lancer une fois avec « Run now » pour autoriser les outils de Done. Elle tourne si l'app est ouverte et le Mac réveillé. Son texte :
 
 ```text
-Prépare ma journée dans Done. Commence par get_overview : plan, express, échéances.
+Prépare ma journée dans Done. Commence par get_overview (plan, express, échéances), puis get_activity pour savoir ce qui s'est passé et où en sont mes projets.
 Passe les tâches private et celles qui ont déjà un draft_state. Pour chaque autre tâche, lis-la avec get_task.
 - Si tu as de quoi répondre, écris le brouillon avec write_draft : le texte prêt à coller, ce que je dois vérifier, d'où ça vient.
 - S'il te manque une information, pose une seule question avec write_draft.
@@ -88,6 +88,21 @@ Ne coche rien, ne change ni le plan ni les tâches. Termine par une ligne : comb
 ```
 
 Dans Done, « Brouillon prêt » ou « Question de Claude » apparaît alors sous le titre de la tâche. Un clic dessus ouvre le brouillon, à relire, corriger et copier, ou la question. Pour qu'une tâche reste à l'écart, couper « Préparée par Claude » dans sa fiche.
+
+### Tenir Claude au courant (facultatif)
+
+Une seconde tâche planifiée, créée de la même façon pour chaque soir de semaine, après le bilan (vers 18 h par exemple), met à jour « Où on en est » sur la page des projets qui ont bougé. C'est la mémoire de Claude d'un jour à l'autre. Son texte :
+
+```text
+Mets à jour « Où on en est » sur mes projets dans Done. Commence par get_activity.
+Pour chaque projet de la liste projects, écris 3 à 6 lignes avec update_project_status : ce qui vient d'être fait, ce qui bloque, la suite.
+- Pars du status actuel : garde ce qui est encore vrai et ce que j'y ai corrigé, retire ce qui est dépassé.
+- N'écris que ce que tu as lu dans Done. Pas de chiffre ni de date supposés.
+- Si rien d'important n'a changé pour un projet, laisse son texte.
+Ne coche rien, ne change ni le plan ni les tâches. Termine par une ligne : les projets mis à jour.
+```
+
+Le texte s'affiche en haut de la vue du projet, et se corrige sur sa page : Claude repart de la version corrigée. Pour qu'il ait de quoi écrire, noter en une phrase ce qu'il faut retenir d'une tâche, à la fin d'un pomodoro ou le soir dans le bilan. Un soir manqué se rattrape : Claude relit alors depuis la dernière mise à jour, sur 14 jours au plus.
 
 ### Si les notifications n'arrivent pas
 
@@ -110,7 +125,7 @@ Dans un seul fichier, `~/Library/Application Support/com.adnan.done/tasks.json`,
 
 Pour revenir à une sauvegarde : quitter Done, remplacer `tasks.json` par la copie voulue (renommée `tasks.json`), relancer Done. Si le fichier devient illisible, Done le met de côté (`tasks-illisible-…json`), repart d'une liste vide et le signale.
 
-L'historique des sessions et le plan du jour restent dans la base SwiftData de l'app, comme avant. Pour le connecteur Claude, Done publie le plan du jour dans `plan.json`, à côté ; un plan demandé par Claude arrive dans `plan-request.json`, que Done applique puis efface. `.tasks.lock` sert de verrou quand Done et Claude écrivent dans `tasks.json`.
+L'historique des sessions et le plan du jour restent dans la base SwiftData de l'app, comme avant. Pour le connecteur Claude, Done publie le plan du jour dans `plan.json`, à côté ; un plan demandé par Claude arrive dans `plan-request.json`, que Done applique puis efface. Les sessions de focus des 60 derniers jours sont publiées de la même façon dans `activity.json`, sans titre de tâche. `.tasks.lock` sert de verrou quand Done et Claude écrivent dans `tasks.json`.
 
 ## Organisation du code
 

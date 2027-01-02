@@ -81,6 +81,8 @@ struct Note: Identifiable, Equatable {
     var date: Date?
     /// Réunion : la réunion de Done d'où vient la note, tant qu'elle existe.
     var meetingID: String?
+    /// Page de projet : dernière mise à jour de « Où on en est » par Claude (`ProjectStatus`).
+    var statusAt: Date?
     var createdAt: Date
     var updatedAt: Date
 
@@ -94,6 +96,7 @@ struct Note: Identifiable, Equatable {
         taskIDs: [String] = [],
         date: Date? = nil,
         meetingID: String? = nil,
+        statusAt: Date? = nil,
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -106,6 +109,7 @@ struct Note: Identifiable, Equatable {
         self.taskIDs = taskIDs
         self.date = date
         self.meetingID = meetingID
+        self.statusAt = statusAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -164,6 +168,7 @@ enum NoteFormat {
         if !note.taskIDs.isEmpty { lines.append("tasks: \(note.taskIDs.joined(separator: ", "))") }
         if let date = note.date { lines.append("date: \(iso.string(from: date))") }
         if let meeting = note.meetingID { lines.append("meeting: \(meeting)") }
+        if let status = note.statusAt { lines.append("status: \(iso.string(from: status))") }
         lines.append("created: \(iso.string(from: note.createdAt))")
         lines.append("updated: \(iso.string(from: note.updatedAt))")
         lines.append("---")
@@ -201,6 +206,7 @@ enum NoteFormat {
             taskIDs: list("tasks"),
             date: date("date"),
             meetingID: fields["meeting"].flatMap { $0.isEmpty ? nil : $0 },
+            statusAt: date("status"),
             createdAt: date("created") ?? modified,
             updatedAt: date("updated") ?? modified
         )
@@ -398,7 +404,8 @@ enum MarkdownBlocks {
         return text
     }
 
-    private static func headingLevel(_ line: String) -> Int? {
+    /// Le rang d'un titre (1 à 3), `nil` pour toute autre ligne.
+    static func headingLevel(_ line: String) -> Int? {
         let hashes = line.prefix { $0 == "#" }.count
         guard (1...3).contains(hashes), line.dropFirst(hashes).first == " " else { return nil }
         return hashes

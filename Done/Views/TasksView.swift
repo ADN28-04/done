@@ -22,6 +22,9 @@ struct TaskListView: View {
     @State private var hovered: String?
     @State private var dropTarget: String?
     @State private var showCompleted = false
+    /// Tâches terminées dont on écrit la phrase « À retenir » : leur champ reste là, même vide.
+    @State private var noting: Set<String> = []
+    @FocusState private var takeawayFocus: String?
     @State private var breakdownTask: TodoTask?
     /// La tâche dont on relit le brouillon de Claude.
     @State private var drafting: TodoTask?
@@ -428,6 +431,10 @@ struct TaskListView: View {
                         completedRow(task)
                     }
                 }
+                .onChange(of: takeawayFocus) { old, new in
+                    if let old { noting.remove(old) }
+                    if let new { noting.insert(new) }
+                }
             }
         }
     }
@@ -435,8 +442,28 @@ struct TaskListView: View {
     private func completedRow(_ task: TodoTask) -> some View {
         HStack(spacing: DoneSpace.s12) {
             TaskCheckbox(isDone: true, title: task.title) { model.reopen(task) }
-            TaskTitle(title: task.title, isFinishing: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: DoneSpace.s2) {
+                TaskTitle(title: task.title, isFinishing: true)
+                if !task.takeaway.isEmpty || noting.contains(task.id) {
+                    TakeawayField(taskID: task.id, focus: $takeawayFocus)
+                        .onAppear {
+                            if noting.contains(task.id) { takeawayFocus = task.id }
+                        }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, DoneSpace.s4)
+            if task.takeaway.isEmpty, !noting.contains(task.id) {
+                Button {
+                    noting.insert(task.id)
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                }
+                .buttonStyle(DoneIconButtonStyle(compact: true, bare: true))
+                .help("Noter ce qu'il faut retenir")
+                .accessibilityLabel("Noter ce qu'il faut retenir de \(task.title)")
+                .opacity(hovered == task.id ? 1 : 0)
+            }
             if let done = task.completedAt {
                 Text(Format.moment(done))
                     .doneText(.caption)
@@ -445,6 +472,8 @@ struct TaskListView: View {
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 46)
+        .contentShape(Rectangle())
+        .onHover { inside in hovered = inside ? task.id : (hovered == task.id ? nil : hovered) }
     }
 
     // MARK: Aides

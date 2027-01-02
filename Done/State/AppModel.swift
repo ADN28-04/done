@@ -28,7 +28,7 @@ final class AppModel {
 
     let context: ModelContext
     let storage: TaskStorage
-    /// Plan du jour échangé avec le connecteur Claude.
+    /// Plan du jour et sessions partagés avec le connecteur Claude.
     let planFiles: PlanFiles
     /// Faux si le fichier illisible n'a pas pu être mis de côté : on ne l'écrase jamais.
     @ObservationIgnored private var canSave = true
@@ -338,10 +338,11 @@ final class AppModel {
         commit { $0.removeTag(name) }
     }
 
-    /// Coche la tâche et ses sous-tâches, et la sort du plan du jour.
+    /// Coche la tâche et ses sous-tâches, et la sort du plan du jour. La note de reprise du jour devient sa
+    /// phrase « À retenir ».
     func complete(_ task: TodoTask) {
         let ids = [task.id] + store.descendants(of: task.id)
-        commit { $0.complete(task.id) }
+        commit { $0.complete(task.id, resume: resumeNotes) }
         updateResumeNotes { notes in ids.forEach { notes.remove($0) } }
         if let plan = todayPlan, plan.taskIDs.contains(where: { ids.contains($0) }) {
             plan.taskIDs.removeAll { ids.contains($0) }
@@ -390,6 +391,11 @@ final class AppModel {
         finishingTimers.removeValue(forKey: id)?.cancel()
         guard finishing.remove(id) != nil, let task = store[id], task.isOpen else { return }
         complete(task)
+    }
+
+    /// « À retenir » : ce qui a été fait, en une phrase. Un texte vide l'efface.
+    func setTakeaway(_ text: String, for id: String) {
+        commit { $0.setTakeaway(text, for: id) }
     }
 
     /// Rouvre une tâche cochée par erreur.
@@ -804,6 +810,29 @@ final class AppModel {
         guard let plan = todayPlan else { return }
         // En cas d'échec, Claude voit seulement un plan moins à jour : rien à signaler.
         try? planFiles.publish(PlanSnapshot(day: Format.dayKey(plan.day), taskIDs: plan.taskIDs, doneIDs: plan.doneIDs))
+    }
+
+    /// Publie les sessions de focus récentes (activity.json) pour le connecteur : au lancement, et chaque fois
+    /// qu'une session se termine (`FocusEngine`).
+    func publishActivity(now: Date = .now) {
+        let oldest = Activity.oldest(now: now)
+        let descriptor = FetchDescriptor<FocusSession>(
+            predicate: #Predicate { $0.startedAt >= oldest },
+            sortBy: [SortDescriptor(\.startedAt)]
+        )
+        guard let sessions = try? context.fetch(descriptor) else { return }
+        let ended = sessions.filter { $0.outcome != .inProgress }.map { session in
+            Activity.Session(
+                taskID: session.taskID,
+                rootTaskID: session.rootTaskID,
+                projectID: session.projectID,
+                startedAt: session.startedAt,
+                focusedSeconds: session.focusedSeconds,
+                interruptions: session.interruptions.map(\.reason)
+            )
+        }
+        // En cas d'échec, Claude voit seulement un temps de focus moins à jour : rien à signaler.
+        try? planFiles.publish(Activity.Log(sessions: ended))
     }
 
     // MARK: Enregistrement

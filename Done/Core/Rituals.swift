@@ -31,7 +31,18 @@ extension Planner {
 
     /// Note de reprise d'une étape bloquée, réaffichée quand elle revient.
     static func blockedNote(_ reason: String) -> String {
-        "Bloqué : \(reason.trimmingCharacters(in: .whitespacesAndNewlines))"
+        blockedPrefix + reason.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static let blockedPrefix = "Bloqué : "
+
+    static func isBlockedNote(_ note: String) -> Bool {
+        note.hasPrefix(blockedPrefix)
+    }
+
+    /// La raison seule, sans « Bloqué : », là où l'on dit déjà que la tâche est bloquée.
+    static func blockedReason(_ note: String) -> String {
+        isBlockedNote(note) ? String(note.dropFirst(blockedPrefix.count)) : note
     }
 
     /// Étapes encore ouvertes au même niveau que `action`, sans elle. `nil` pour une tâche sans parent.

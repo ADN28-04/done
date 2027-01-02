@@ -15,6 +15,9 @@ struct TaskPanel: View {
 
     @State private var title: String
     @State private var notes: String
+    /// Rouverte avec sa phrase « À retenir » : elle se relit et se corrige ici. Cochée, le panneau se referme.
+    @State private var showsTakeaway: Bool
+    @FocusState private var takeawayFocus: String?
 
     init(task: TodoTask, onBreakdown: @escaping () -> Void, onDraft: @escaping () -> Void, onDelete: @escaping () -> Void) {
         self.task = task
@@ -23,12 +26,20 @@ struct TaskPanel: View {
         self.onDelete = onDelete
         _title = State(initialValue: task.title)
         _notes = State(initialValue: task.notes)
+        _showsTakeaway = State(initialValue: !task.takeaway.isEmpty)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DoneSpace.s16) {
                 header
+                if showsTakeaway {
+                    VStack(alignment: .leading, spacing: DoneSpace.s8) {
+                        Eyebrow(text: "À retenir")
+                            .padding(.leading, DoneSpace.s2)
+                        TakeawayField(taskID: task.id, isFramed: true, focus: $takeawayFocus)
+                    }
+                }
                 // Une express se fait en passant : ni plan, ni découpage.
                 if task.kind != .express {
                     actions

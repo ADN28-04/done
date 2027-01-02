@@ -64,6 +64,7 @@ App ──► tout (assemble l'app au lancement)
 - **Une session de focus :** `FocusEngine.start` → phases via `transition(to:)` (jamais en assignant `phase`) → une `FocusSession` en SwiftData → stats.
 - **Claude change une tâche :** `Done --mcp` écrit `tasks.json` sous verrou → `FolderWatcher` réveille l'app → `AppModel` relit le fichier.
 - **Le plan du jour :** en SwiftData dans l'app, publié dans `plan.json` pour le connecteur ; une demande de Claude arrive dans `plan-request.json`, que l'app applique puis efface.
+- **Claude reprend le fil :** une session se termine → `FocusEngine.finishRecord` → `AppModel.publishActivity` réécrit `activity.json` ; `get_activity` le croise avec `tasks.json` et les notes ; `update_project_status` garde le résumé sur la page du projet, que `NoteBook` relit.
 
 ## Construire, lancer, installer
 

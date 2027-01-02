@@ -9,7 +9,13 @@ extension ConnectorTools {
     supprime jamais rien : pour retirer quelque chose, propose à l'utilisateur de le faire dans Done.
 
     Repères :
-    - Commence par get_overview : date du jour, plan du jour, échéances, réunions.
+    - Commence par get_overview : date du jour, plan du jour, échéances, réunions. Puis get_activity : ce qui \
+    s'est passé depuis la dernière fois, et où en est chaque projet qui a bougé.
+    - takeaway est « À retenir » : ce qui a été fait, en une phrase de la personne, parfois sa dernière note de \
+    reprise. Ne l'écris qu'avec ce qu'elle t'a dit, jamais par déduction.
+    - « Où on en est » est ta mémoire d'un projet, en tête de sa page (update_project_status). Pars du texte \
+    actuel : garde ce qui est encore vrai et ce que la personne y a corrigé, retire ce qui est dépassé, et \
+    n'écris que ce que tu as lu dans Done ou ce qu'elle t'a dit.
     - Priorité de 1 (P1, la plus urgente) à 4 (P4). Type de travail : normal, quick (rapide), deepwork, ou \
     express : moins de 5 min (répondre à un mail, à un message), sans minuteur, jamais dans le plan du jour.
     - Une tâche sans projet ni étiquette est dans l'Inbox. Les sous-tâches s'appellent des étapes : une \
@@ -42,6 +48,16 @@ extension ConnectorTools {
             readOnly: true
         ),
         MCPTool(
+            name: "get_activity",
+            title: "Quoi de neuf",
+            description: "Ce qui s'est passé dans Done sur une période, pour reprendre le fil : tâches cochées avec leur phrase (takeaway) et leur temps de focus, tâches en cours avec leur note de reprise, blocages et leur raison, tâches ajoutées, notes créées ou modifiées, tes brouillons corrigés (le texte gardé par la personne) ou jetés, réunions, temps de focus et interruptions. projects : ceux qui ont bougé, avec leur « Où on en est » actuel (status) ; page_edited_since dit que la personne a modifié la page depuis. Sans since : depuis le jour ouvré précédent, ou depuis la dernière mise à jour d'un « Où on en est » si elle est plus ancienne, \(Activity.longestDefault) jours au plus.",
+            schema: ToolSchema.object([
+                "since": ToolSchema.text("Début : un jour (AAAA-MM-JJ) ou un moment (AAAA-MM-JJTHH:MM), \(Activity.keptDays) jours en arrière au plus."),
+                "project": ToolSchema.text("Seulement ce projet et ses sous-projets : identifiant, nom ou chemin."),
+            ]),
+            readOnly: true
+        ),
+        MCPTool(
             name: "list_tasks",
             title: "Chercher des tâches",
             description: "Cherche des tâches principales, avec leurs étapes ouvertes et un extrait de leurs notes. Filtres combinables : projet (sous-projets compris), étiquette, Inbox, texte, échéance, état. Sans filtre : toutes les tâches ouvertes, par priorité puis échéance.",
@@ -49,7 +65,7 @@ extension ConnectorTools {
                 "project": ToolSchema.text("Identifiant, nom ou chemin « Projet › Sous-projet ». « inbox » pour l'Inbox."),
                 "tag": ToolSchema.text("Nom d'étiquette."),
                 "inbox": ToolSchema.flag("Seulement l'Inbox (ni projet ni étiquette)."),
-                "query": ToolSchema.text("Mots à trouver dans le titre, les notes, les étapes, le projet ou les étiquettes (tous les mots, sans tenir compte des accents)."),
+                "query": ToolSchema.text("Mots à trouver dans le titre, les notes, « À retenir », les étapes, le projet ou les étiquettes (tous les mots, sans tenir compte des accents)."),
                 "due_before": ToolSchema.text("Échéance au plus tard ce jour (AAAA-MM-JJ)."),
                 "status": ToolSchema.choice(["open", "done", "all"], "open (par défaut), done ou all."),
                 "done_since": ToolSchema.text("Cochées depuis ce jour (AAAA-MM-JJ), avec status done ou all."),
@@ -67,7 +83,7 @@ extension ConnectorTools {
         MCPTool(
             name: "list_projects",
             title: "Projets et étiquettes",
-            description: "Projets et sous-projets avec leurs identifiants, le nombre de tâches ouvertes (un projet compte celles de ses sous-projets) et leur page de documentation ; étiquettes en usage ; nombre de tâches dans l'Inbox.",
+            description: "Projets et sous-projets avec leurs identifiants, le nombre de tâches ouvertes (un projet compte celles de ses sous-projets), leur page de documentation et leur « Où on en est » (status) ; étiquettes en usage ; nombre de tâches dans l'Inbox.",
             schema: ToolSchema.object([:]),
             readOnly: true
         ),
@@ -136,6 +152,7 @@ extension ConnectorTools {
                 "tags": ToolSchema.texts("Remplace les étiquettes (liste vide pour les retirer)."),
                 "repeat": ToolSchema.text("Répétition, comme pour create_task ; chaîne vide pour l'arrêter."),
                 "blocked": ToolSchema.flag("Bloquée : Done ne la propose plus tant qu'elle n'est pas débloquée."),
+                "takeaway": ToolSchema.text("« À retenir » d'une tâche cochée : ce qui a été fait, en une phrase, d'après ce que la personne t'a dit. Chaîne vide pour l'effacer."),
             ], required: ["id"]),
             readOnly: false
         ),
@@ -143,7 +160,10 @@ extension ConnectorTools {
             name: "complete_task",
             title: "Cocher une tâche",
             description: "Coche une tâche et ses étapes encore ouvertes. Done la sort du plan du jour. Une tâche récurrente laisse place à la suivante, à l'échéance suivante.",
-            schema: ToolSchema.object(["id": ToolSchema.text("Identifiant de la tâche.")], required: ["id"]),
+            schema: ToolSchema.object([
+                "id": ToolSchema.text("Identifiant de la tâche."),
+                "takeaway": ToolSchema.text("« À retenir », facultatif : ce qui a été fait, en une phrase, seulement si la personne te l'a dit."),
+            ], required: ["id"]),
             readOnly: false
         ),
         MCPTool(
@@ -182,6 +202,16 @@ extension ConnectorTools {
                 "name": ToolSchema.text("Nouveau nom."),
                 "parent": ToolSchema.text("Nouveau projet parent, ou chaîne vide pour le premier niveau."),
             ], required: ["project"]),
+            readOnly: false
+        ),
+        MCPTool(
+            name: "update_project_status",
+            title: "Mettre à jour « Où on en est »",
+            description: "Remplace « Où on en est », en tête de la page d'un projet : quelques lignes sur l'état du projet, ce qui vient d'être fait, ce qui bloque et la suite. La page est créée si elle manque, son reste ne bouge pas. Pars du status actuel (get_activity, list_projects) et garde ce que la personne y a corrigé. La réponse rend l'ancien texte.",
+            schema: ToolSchema.object([
+                "project": ToolSchema.text("Projet : identifiant, nom ou chemin."),
+                "text": ToolSchema.text("Le nouveau texte, entier, sans titre : 3 à 6 lignes en Markdown léger, \(ProjectStatus.maxLength) caractères au plus."),
+            ], required: ["project", "text"]),
             readOnly: false
         ),
         MCPTool(

@@ -339,6 +339,80 @@ struct ResumeNoteField: View {
     }
 }
 
+// MARK: À retenir
+
+/// Champ « À retenir » d'une tâche cochée : ce qui a été fait, en une phrase. Facultatif, il s'enregistre
+/// tout seul, une demi-seconde après la dernière frappe. Encadré dans une carte flottante ; sans cadre sous
+/// un titre, où il passe à la ligne au lieu de se couper.
+struct TakeawayField: View {
+    @Environment(AppModel.self) private var model
+    let taskID: String
+    var isFramed = false
+    /// Le champ où l'on écrit, par identifiant de tâche : plusieurs se suivent dans une liste.
+    var focus: FocusState<String?>.Binding
+
+    @State private var text = ""
+    @State private var loaded = false
+
+    var body: some View {
+        field
+            .focused(focus, equals: taskID)
+            .onSubmit {
+                save()
+                focus.wrappedValue = nil
+            }
+            .accessibilityLabel("À retenir")
+            .help(help)
+            .onAppear {
+                guard !loaded else { return }
+                text = saved
+                loaded = true
+            }
+            // Une frappe relance l'attente ; la dernière s'enregistre.
+            .task(id: text) {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                save()
+            }
+            .onDisappear(perform: save)
+            // Écrite ailleurs (par Claude) : le champ suit, sauf si l'on est en train d'écrire.
+            .onChange(of: saved) { old, new in
+                if text == old { text = new }
+            }
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        if isFramed {
+            TextField("À retenir, en une phrase", text: $text)
+                .multilineTextAlignment(.leading)
+                .doneField(focused: focus.wrappedValue == taskID)
+        } else {
+            TextField("À retenir", text: $text, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.done(.body))
+                .foregroundStyle(DoneColor.textSecondary)
+                .lineLimit(1...4)
+        }
+    }
+
+    private var saved: String {
+        model.store[taskID]?.takeaway ?? ""
+    }
+
+    private var help: String {
+        if let task = model.store[taskID], model.store.isReserved(task) {
+            return "Ce que tu as fait, en une phrase. Elle reste dans Done : Claude ne la lit pas."
+        }
+        return "Ce que tu as fait, en une phrase. Reprise dans les notes d'avancement, et lue par Claude."
+    }
+
+    private func save() {
+        guard loaded, Takeaway.clean(text) != saved else { return }
+        model.setTakeaway(text, for: taskID)
+    }
+}
+
 // MARK: Groupes
 
 /// Groupe avec son en-tête de 30 : le titre, une précision à la suite en texte secondaire, un contrôle à

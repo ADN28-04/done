@@ -1,8 +1,9 @@
 import Foundation
 
-/// Le plan du jour échangé avec le connecteur Claude, dans le dossier de Done : `plan.json`, publié par
-/// l'app à chaque changement, et `plan-request.json`, déposé par le connecteur et effacé par l'app une
-/// fois appliqué. Le plan lui-même reste dans la base locale, que seul Done ouvre.
+/// Ce que Done échange avec le connecteur Claude, dans son dossier : `plan.json`, le plan du jour publié par
+/// l'app à chaque changement ; `plan-request.json`, déposé par le connecteur et effacé par l'app une fois
+/// appliqué ; `activity.json`, les sessions de focus récentes, publiées quand l'une se termine. Le plan et les
+/// sessions eux-mêmes restent dans la base locale, que seul Done ouvre.
 struct PlanFiles {
     let folder: URL
 
@@ -10,6 +11,7 @@ struct PlanFiles {
 
     var snapshotURL: URL { folder.appendingPathComponent("plan.json") }
     var requestURL: URL { folder.appendingPathComponent("plan-request.json") }
+    var activityURL: URL { folder.appendingPathComponent("activity.json") }
 
     func loadSnapshot() -> PlanSnapshot? {
         read(PlanSnapshot.self, at: snapshotURL)
@@ -19,6 +21,16 @@ struct PlanFiles {
     func publish(_ snapshot: PlanSnapshot) throws {
         guard loadSnapshot() != snapshot else { return }
         try write(snapshot, to: snapshotURL)
+    }
+
+    func loadActivity() -> Activity.Log? {
+        read(Activity.Log.self, at: activityURL)
+    }
+
+    /// N'écrit, comme le plan, que si les sessions ont changé.
+    func publish(_ log: Activity.Log) throws {
+        guard loadActivity() != log else { return }
+        try write(log, to: activityURL)
     }
 
     func loadRequest() -> PlanRequest? {

@@ -771,7 +771,8 @@ struct NoteSheet: View {
 
 // MARK: Dans les autres écrans
 
-/// En haut de la vue d'un projet : sa page de documentation (début du texte) et les notes rattachées.
+/// En haut de la vue d'un projet : « Où on en est », que Claude tient à jour, le début de sa page de
+/// documentation et les notes rattachées.
 struct ProjectNotesCard: View {
     @Environment(AppModel.self) private var model
     let project: Project
@@ -802,14 +803,26 @@ struct ProjectNotesCard: View {
                 }
             }
         } content: {
-            if let page, !page.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                MarkdownView(text: Self.excerpt(page.body), style: .body)
-                    .frame(maxHeight: 120, alignment: .top)
-                    .clipped()
+            if let page {
+                let status = ProjectStatus.text(in: page.body)
+                let preview = ProjectStatus.preview(of: page.body)
+                if status != nil || !preview.isEmpty {
+                    VStack(alignment: .leading, spacing: DoneSpace.s12) {
+                        if let status {
+                            statusBlock(status, at: page.statusAt)
+                        }
+                        if !preview.isEmpty {
+                            MarkdownView(text: preview, style: .body)
+                                .frame(maxHeight: 120, alignment: .top)
+                                .clipped()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, DoneSpace.s8)
                     .contentShape(Rectangle())
                     .onTapGesture { opened = NoteRef(id: page.id) }
                     .help("Ouvrir la page du projet")
+                }
             }
             if !notes.isEmpty {
                 VStack(spacing: DoneSpace.s2) {
@@ -845,9 +858,19 @@ struct ProjectNotesCard: View {
         }
     }
 
-    /// Les premières lignes, sans les titres de section vides du modèle.
-    private static func excerpt(_ body: String) -> String {
-        body.components(separatedBy: "\n").prefix(8).joined(separator: "\n")
+    /// « Où on en est », entier, et quand Claude l'a mis à jour.
+    private func statusBlock(_ status: String, at date: Date?) -> some View {
+        VStack(alignment: .leading, spacing: DoneSpace.s4) {
+            HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
+                Eyebrow(text: ProjectStatus.title)
+                if let date {
+                    Text("mis à jour \(Format.moment(date))")
+                        .doneText(.caption)
+                        .foregroundStyle(DoneColor.textSecondary)
+                }
+            }
+            MarkdownView(text: status, style: .body)
+        }
     }
 }
 

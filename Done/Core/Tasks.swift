@@ -49,6 +49,8 @@ struct TodoTask: Codable, Identifiable, Hashable {
     var claudePrepares: Bool
     /// Brouillon jeté ou question ignorée à ce moment : Claude n'en refait pas de lui-même.
     var draftDeclinedAt: Date?
+    /// « À retenir » : ce qui a été fait, en une phrase (`Takeaway`). Vide le plus souvent.
+    var takeaway: String
     let createdAt: Date
     var completedAt: Date?
 
@@ -68,6 +70,7 @@ struct TodoTask: Codable, Identifiable, Hashable {
         nextOccurrenceID: String? = nil,
         claudePrepares: Bool = true,
         draftDeclinedAt: Date? = nil,
+        takeaway: String = "",
         createdAt: Date = .now,
         completedAt: Date? = nil
     ) {
@@ -86,6 +89,7 @@ struct TodoTask: Codable, Identifiable, Hashable {
         self.nextOccurrenceID = nextOccurrenceID
         self.claudePrepares = claudePrepares
         self.draftDeclinedAt = draftDeclinedAt
+        self.takeaway = takeaway
         self.createdAt = createdAt
         self.completedAt = completedAt
     }
@@ -93,7 +97,7 @@ struct TodoTask: Codable, Identifiable, Hashable {
     var isOpen: Bool { completedAt == nil }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, notes, projectID, parentID, position, priority, kind, due, isBlocked, tags, recurrence, nextOccurrenceID, claudePrepares, draftDeclinedAt, createdAt, completedAt
+        case id, title, notes, projectID, parentID, position, priority, kind, due, isBlocked, tags, recurrence, nextOccurrenceID, claudePrepares, draftDeclinedAt, takeaway, createdAt, completedAt
     }
 
     // Lecture tolérante : un champ ajouté plus tard prend sa valeur par défaut dans un ancien fichier.
@@ -114,6 +118,7 @@ struct TodoTask: Codable, Identifiable, Hashable {
         nextOccurrenceID = try c.decodeIfPresent(String.self, forKey: .nextOccurrenceID)
         claudePrepares = try c.decodeIfPresent(Bool.self, forKey: .claudePrepares) ?? true
         draftDeclinedAt = try c.decodeIfPresent(Date.self, forKey: .draftDeclinedAt)
+        takeaway = try c.decodeIfPresent(String.self, forKey: .takeaway) ?? ""
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
         completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)
     }
@@ -135,6 +140,7 @@ struct TodoTask: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(nextOccurrenceID, forKey: .nextOccurrenceID)
         if !claudePrepares { try c.encode(false, forKey: .claudePrepares) }
         try c.encodeIfPresent(draftDeclinedAt, forKey: .draftDeclinedAt)
+        if !takeaway.isEmpty { try c.encode(takeaway, forKey: .takeaway) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(completedAt, forKey: .completedAt)
     }
@@ -499,6 +505,7 @@ struct TaskStore: Codable, Equatable {
         var updated = task
         let trimmed = updated.title.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.title = trimmed.isEmpty ? tasks[i].title : trimmed
+        updated.takeaway = Takeaway.clean(updated.takeaway)
         updated.priority = min(max(updated.priority, 1), 4)
         updated.due = updated.due.map { Calendar.current.startOfDay(for: $0) }
         updated.tags = updated.parentID == nil ? Self.normalizedTags(updated.tags, known: tags) : []
@@ -527,9 +534,14 @@ struct TaskStore: Codable, Equatable {
     }
 
     /// Coche la tâche et ses sous-tâches encore ouvertes. Une tâche récurrente laisse place à la suivante.
-    mutating func complete(_ id: String, at date: Date = .now) {
+    /// `resume` : les notes de reprise, qui disparaissent avec la coche ; celles du jour passent dans
+    /// « À retenir » (`Takeaway.from`).
+    mutating func complete(_ id: String, at date: Date = .now, resume: ResumeNotes = ResumeNotes()) {
         for target in [id] + descendants(of: id) {
             if let i = tasks.firstIndex(where: { $0.id == target }), tasks[i].completedAt == nil {
+                if let text = Takeaway.from(resume[target], of: tasks[i], at: date) {
+                    tasks[i].takeaway = Takeaway.joining(tasks[i].takeaway, text)
+                }
                 tasks[i].completedAt = date
             }
         }

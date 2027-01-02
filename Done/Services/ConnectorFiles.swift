@@ -4,8 +4,8 @@ import Glibc
 #endif
 
 /// Le connecteur Claude branché sur les fichiers de Done : tasks.json (relu et réécrit sous verrou à
-/// chaque modification), le dossier Notes et les fichiers d'échange du plan du jour. Done, s'il est
-/// ouvert, voit ces changements et les reprend.
+/// chaque modification), le dossier Notes, les fichiers d'échange du plan du jour et les sessions publiées
+/// par l'app. Done, s'il est ouvert, voit ces changements et les reprend.
 struct ConnectorFiles: ConnectorWorkspace {
     let tasks: TaskStorage
     let notes: NoteStorage
@@ -62,9 +62,12 @@ struct ConnectorFiles: ConnectorWorkspace {
         try plan.saveRequest(request)
     }
 
-    func resumeNote(for taskID: String) -> String? {
-        let saved = defaults.data(forKey: ResumeNotes.defaultsKey).flatMap { try? JSONDecoder().decode(ResumeNotes.self, from: $0) }
-        return saved?[taskID]?.text
+    func resumeNotes() -> ResumeNotes {
+        defaults.data(forKey: ResumeNotes.defaultsKey).flatMap { try? JSONDecoder().decode(ResumeNotes.self, from: $0) } ?? ResumeNotes()
+    }
+
+    func activityLog() -> Activity.Log {
+        plan.loadActivity() ?? Activity.Log()
     }
 }
 

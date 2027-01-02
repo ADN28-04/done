@@ -81,7 +81,8 @@ Tout est dans `~/Library/Application Support/com.adnan.done/`, sauf la base Swif
 | `tasks-illisible-….json` | Fichier mis de côté s'il ne se lit plus, jamais écrasé | Done |
 | `plan.json` | Le plan du jour, publié pour le connecteur | Done |
 | `plan-request.json` | Un plan demandé par Claude, appliqué puis effacé par Done | Le connecteur |
-| `Notes/*.md` | Une note par fichier, en-tête entre `---` puis Markdown, brouillons de Claude compris (`type: draft`) ; suppression vers la corbeille du Mac | Done, le connecteur, tout éditeur |
+| `activity.json` | Les sessions de focus terminées des 60 derniers jours (identifiants, début, durée, raisons des interruptions, sans titre), publiées pour le connecteur | Done |
+| `Notes/*.md` | Une note par fichier, en-tête entre `---` puis Markdown, brouillons de Claude compris (`type: draft`), « Où on en est » en tête d'une page de projet (sa date dans la clé `status`) ; suppression vers la corbeille du Mac | Done, le connecteur, tout éditeur |
 | Base SwiftData | Plan du jour, sessions de focus, interruptions | Done seulement |
 
 La base SwiftData est créée par `ModelContainer` avec sa configuration par défaut : pour une app sans bac à sable, un fichier `default.store` (et ses compagnons `-shm`, `-wal`) directement dans `~/Library/Application Support/`. Le modèle `BacklogSnapshot` n'est plus utilisé mais reste déclaré, pour ouvrir les bases existantes sans migration.
@@ -130,12 +131,14 @@ Pour tout remettre à zéro pendant un test : `defaults delete com.adnan.done` (
 | Inscription dans Claude Code | `claude mcp add --scope user done -- '/Applications/Done.app/Contents/MacOS/Done' --mcp` |
 | Autres clients MCP | Même commande et mêmes arguments ; voir `docs/ia-locale.md` |
 
-Les 23 outils, sans aucune suppression :
+Les 25 outils, sans aucune suppression :
 
-- **Lecture** : `get_overview`, `list_tasks`, `get_task`, `list_projects`, `get_calendar`, `list_notes`, `read_note`.
-- **Écriture** : `create_task`, `update_task`, `complete_task`, `reopen_task`, `set_today_plan`, `create_project`, `update_project`, `rename_tag`, `create_note`, `update_note`, `write_draft`, `add_meeting`, `update_meeting`, `add_work_block`, `update_work_block`, `set_absence`.
+- **Lecture** : `get_overview`, `get_activity`, `list_tasks`, `get_task`, `list_projects`, `get_calendar`, `list_notes`, `read_note`.
+- **Écriture** : `create_task`, `update_task`, `complete_task`, `reopen_task`, `set_today_plan`, `create_project`, `update_project`, `update_project_status`, `rename_tag`, `create_note`, `update_note`, `write_draft`, `add_meeting`, `update_meeting`, `add_work_block`, `update_work_block`, `set_absence`.
 
-`write_draft` écrit le brouillon d'une tâche ou pose une question. Dans `get_overview`, `list_tasks` et `get_task`, `draft_state` dit où en est une tâche ouverte (`ready`, `question`, `edited`, `declined`), et `private` marque une tâche réservée, dont aucun outil ne rend les notes.
+`write_draft` écrit le brouillon d'une tâche ou pose une question. Dans `get_overview`, `list_tasks` et `get_task`, `draft_state` dit où en est une tâche ouverte (`ready`, `question`, `edited`, `declined`), et `private` marque une tâche réservée, dont aucun outil ne rend les notes ni la phrase « À retenir » (`takeaway`).
+
+`get_activity` rassemble ce qui s'est passé sur une période : tâches cochées et leur phrase, en cours, bloquées, ajoutées, notes, brouillons corrigés ou jetés, réunions, temps de focus, et « Où on en est » des projets qui ont bougé. Sans `since`, elle part du jour ouvré précédent, ou de la dernière mise à jour d'un « Où on en est » si elle est plus ancienne (14 jours au plus). `update_project_status` réécrit cette section, et elle seule, sur la page du projet.
 
 Le catalogue et le mode d'emploi donné à Claude sont dans `Core/ConnectorCatalog.swift`.
 

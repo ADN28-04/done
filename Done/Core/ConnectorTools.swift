@@ -24,6 +24,7 @@ struct ConnectorTools {
         let args = ToolArguments(values)
         switch name {
         case "get_overview": return try overview()
+        case "get_activity": return try activity(args)
         case "list_tasks": return try listTasks(args)
         case "get_task": return try getTask(args)
         case "list_projects": return try listProjects()
@@ -36,6 +37,7 @@ struct ConnectorTools {
         case "reopen_task": return try reopenTask(args)
         case "create_project": return try createProject(args)
         case "update_project": return try updateProject(args)
+        case "update_project_status": return try updateProjectStatus(args)
         case "rename_tag": return try renameTag(args)
         case "create_note": return try createNote(args)
         case "update_note": return try updateNote(args)
@@ -53,7 +55,7 @@ struct ConnectorTools {
     // MARK: Lecture
 
     /// Les notes que Claude peut lire : pas celles d'une tâche réservée.
-    private func readableNotes(in store: TaskStore) -> [Note] {
+    func readableNotes(in store: TaskStore) -> [Note] {
         workspace.loadNotes().filter { !store.isReserved($0) }
     }
 
@@ -90,7 +92,12 @@ struct ConnectorTools {
         let blocks = store.workBlocks(on: now)
         if !blocks.isEmpty { fields["work_blocks_today"] = .array(blocks.map { workBlockFields($0, store: store) }) }
         let done = DayAgenda.doneToday(in: store.tasks, today: now)
-        if !done.isEmpty { fields["done_today"] = .array(done.prefix(30).map(taskRef)) }
+        if !done.isEmpty {
+            fields["done_today"] = .array(done.prefix(30).map { task in
+                guard !task.takeaway.isEmpty, !store.isReserved(task) else { return taskRef(task) }
+                return ["id": .string(task.id), "title": .string(task.title), "takeaway": .string(task.takeaway)]
+            })
+        }
         let topLevel = store.openTasks.filter { $0.parentID == nil }
         fields["inbox_open"] = .int(topLevel.filter { store.contains($0, in: .inbox) }.count)
         fields["open_tasks"] = .int(topLevel.count)
@@ -173,9 +180,7 @@ struct ConnectorTools {
                 "name": .string(project.name),
                 "open_tasks": .int(openCount(.project(project.id))),
             ]
-            if let page = notes.first(where: { $0.kind == .project && $0.projectID == project.id }) {
-                fields["page_note_id"] = .string(page.id)
-            }
+            fields.merge(statusFields(of: project.id, notes: notes)) { $1 }
             return fields
         }
         let projects: [JSONValue] = store.topLevelProjects.map { project in
@@ -323,11 +328,17 @@ struct ConnectorTools {
         let tags = try args.strings("tags")
         let blocked = try args.bool("blocked")
         let recurrence = try Self.recurrence(args.string("repeat"))
+        let takeaway = try args.string("takeaway")
 
         let (task, store) = try workspace.updateTasks { (store: inout TaskStore) throws -> (TodoTask, TaskStore) in
             guard var task = store[id] else { throw ToolFailure("Tâche introuvable : \(id). Cherche-la avec list_tasks.") }
             if notes != nil || extra?.isEmpty == false, store.isReserved(task) {
                 throw Self.reserved(task, "ses notes ne se modifient que dans Done")
+            }
+            if let takeaway {
+                guard !store.isReserved(task) else { throw Self.reserved(task, "sa phrase s'écrit dans Done") }
+                guard !task.isOpen else { throw ToolFailure("« \(task.title) » est encore ouverte : sa phrase s'écrit quand elle est cochée (complete_task).") }
+                task.takeaway = takeaway
             }
             if let title {
                 guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolFailure("« title » ne peut pas être vide.") }
@@ -373,11 +384,15 @@ struct ConnectorTools {
 
     private func completeTask(_ args: ToolArguments) throws -> JSONValue {
         let id = try args.required("id")
+        let takeaway = Takeaway.clean(try args.string("takeaway") ?? "")
         let now = clock()
+        let resume = workspace.resumeNotes()
         let (task, store) = try workspace.updateTasks { (store: inout TaskStore) throws -> (TodoTask, TaskStore) in
             guard let task = store[id] else { throw ToolFailure("Tâche introuvable : \(id).") }
             guard task.isOpen else { throw ToolFailure("« \(task.title) » est déjà cochée.") }
-            store.complete(id, at: now)
+            guard takeaway.isEmpty || !store.isReserved(task) else { throw Self.reserved(task, "sa phrase s'écrit dans Done") }
+            store.complete(id, at: now, resume: resume)
+            if !takeaway.isEmpty { store.setTakeaway(takeaway, for: id) }
             return (store[id] ?? task, store)
         }
         return taskDetail(task, in: store, notes: [])
@@ -824,6 +839,7 @@ struct ConnectorTools {
         }
         if task.isBlocked { fields["blocked"] = true }
         if let done = task.completedAt { fields["done_at"] = .string(ConnectorFormat.stamp(done)) }
+        if !task.takeaway.isEmpty, !store.isReserved(task) { fields["takeaway"] = .string(task.takeaway) }
         return fields
     }
 
@@ -879,7 +895,7 @@ struct ConnectorTools {
         if let note = ClaudeDraft.note(for: task.id, in: notes) { fields["draft"] = draftFields(note) }
         let linked = notes.filter { $0.taskIDs.contains(task.id) && $0.kind != .draft && !store.isReserved($0) }
         if !linked.isEmpty { fields["linked_notes"] = .array(linked.map(noteRef)) }
-        if let resume = workspace.resumeNote(for: task.id) { fields["resume_note"] = .string(resume) }
+        if let resume = workspace.resumeNotes()[task.id] { fields["resume_note"] = .string(resume.text) }
         return .object(fields)
     }
 
@@ -893,7 +909,7 @@ struct ConnectorTools {
         return .object(fields)
     }
 
-    private func meetingFields(_ meeting: Meeting, notes: [Note], store: TaskStore? = nil) -> JSONValue {
+    func meetingFields(_ meeting: Meeting, notes: [Note], store: TaskStore? = nil) -> JSONValue {
         var fields: [String: JSONValue] = [
             "id": .string(meeting.id),
             "title": .string(meeting.title),
@@ -992,7 +1008,8 @@ struct ConnectorTools {
     private func searchableText(_ task: TodoTask, in store: TaskStore) -> String {
         let steps = store.descendants(of: task.id).compactMap { store[$0]?.title }
         // Trouver une tâche réservée par ses notes dirait ce qu'elles contiennent.
-        return ([task.title, store.isReserved(task) ? "" : task.notes, store.projectPath(task.projectID) ?? ""] + task.tags + steps).joined(separator: "\n")
+        let isReserved = store.isReserved(task)
+        return ([task.title, isReserved ? "" : task.notes, isReserved ? "" : task.takeaway, store.projectPath(task.projectID) ?? ""] + task.tags + steps).joined(separator: "\n")
     }
 
     private func findNote(_ reference: String, in notes: [Note]) throws -> Note {

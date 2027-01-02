@@ -148,11 +148,13 @@ struct ReviewSheet: View {
 
     @State private var decisions: [String: Review.Decision] = [:]
     @State private var breakdownTask: TodoTask?
+    /// La tâche dont on écrit la phrase : Entrée est alors au champ, et ne termine pas la journée.
+    @FocusState private var writing: String?
 
     var body: some View {
         let today = sessions.filter { Calendar.current.isDateInToday($0.startedAt) }
         let summary = Review.summary(today.map(\.fact), on: .now)
-        let checked = uniqueTitles(today.filter { $0.outcome == .done })
+        let finished = model.store.finished(since: Calendar.current.startOfDay(for: .now), until: .now)
         let unfinished = Review.unfinished(plan: model.planIDs, index: model.index)
 
         VStack(alignment: .leading, spacing: 0) {
@@ -163,7 +165,7 @@ struct ReviewSheet: View {
             MetricStrip(metrics: [
                 .init("Temps de focus", summary.focusMinutes > 0 ? Format.minutes(summary.focusMinutes) : "0 min"),
                 .init("Sessions", "\(summary.sessions)"),
-                .init("Tâches faites", "\(summary.checked)"),
+                .init("Tâches faites", "\(finished.count)"),
                 .init("Interruptions", "\(summary.interruptions)"),
             ])
             .padding(.top, DoneSpace.s16)
@@ -177,8 +179,8 @@ struct ReviewSheet: View {
                     } else {
                         unfinishedCard(unfinished)
                     }
-                    if !checked.isEmpty {
-                        checkedCard(checked)
+                    if !finished.isEmpty {
+                        finishedCard(finished)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -196,7 +198,7 @@ struct ReviewSheet: View {
                     dismiss()
                 }
                 .buttonStyle(DoneButtonStyle(kind: .primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(writing == nil ? KeyboardShortcut.defaultAction : nil)
             }
         }
         .padding(DoneSpace.s24)
@@ -223,21 +225,37 @@ struct ReviewSheet: View {
         }
     }
 
-    private func checkedCard(_ titles: [String]) -> some View {
-        GroupCard(title: "Terminé aujourd'hui", detail: plural(titles.count, "tâche")) {
-            VStack(alignment: .leading, spacing: DoneSpace.s8) {
-                ForEach(titles, id: \.self) { title in
-                    HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(DoneColor.stateActiveText)
-                        Text(title)
-                            .doneText(.body)
-                            .foregroundStyle(DoneColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+    /// Tout ce qui a été coché aujourd'hui, avec sa phrase « À retenir », facultative et enregistrée au fil de
+    /// la frappe. Les express viennent à la fin, sans phrase : leur titre suffit.
+    private func finishedCard(_ tasks: [TodoTask]) -> some View {
+        let express = tasks.filter { $0.kind == .express }
+        return GroupCard(title: "Terminé aujourd'hui", detail: plural(tasks.count, "tâche")) {
+            VStack(alignment: .leading, spacing: DoneSpace.s12) {
+                ForEach(tasks.filter { $0.kind != .express }) { task in
+                    finishedRow(task) {
+                        TakeawayField(taskID: task.id, focus: $writing)
                     }
                 }
+                ForEach(express) { task in
+                    finishedRow(task) { EmptyView() }
+                }
             }
+        }
+    }
+
+    private func finishedRow(_ task: TodoTask, @ViewBuilder below: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DoneSpace.s8) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(DoneColor.stateActiveText)
+            VStack(alignment: .leading, spacing: DoneSpace.s2) {
+                Text(task.title)
+                    .doneText(.body)
+                    .foregroundStyle(DoneColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                below()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -260,10 +278,5 @@ struct ReviewSheet: View {
         .padding(.horizontal, DoneSpace.s8)
         .padding(.vertical, DoneSpace.s4)
         .frame(minHeight: 46)
-    }
-
-    private func uniqueTitles(_ sessions: [FocusSession]) -> [String] {
-        var seen = Set<String>()
-        return sessions.map(\.title).filter { seen.insert($0).inserted }
     }
 }
