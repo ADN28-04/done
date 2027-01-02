@@ -64,8 +64,9 @@ final class StatsTests: XCTestCase {
             Stats.DayFocus(day: day(15), minutes: 50, sessions: 2, pomodoros: 2),
             Stats.DayFocus(day: day(16), minutes: 0, sessions: 0),
         ]
-        XCTAssertEqual(Stats.perWorkedDay(days), "2,5", "les jours sans session ne comptent pas")
-        XCTAssertEqual(Stats.perWorkedDay([]), "0")
+        XCTAssertEqual(Stats.perWorkedDay(days), "2,5 pomodoros par jour travaillé.", "les jours sans session ne comptent pas")
+        XCTAssertEqual(Stats.perWorkedDay([days[2], Stats.DayFocus(day: day(17), minutes: 25, sessions: 1, pomodoros: 1)]), "1 pomodoro par jour travaillé.")
+        XCTAssertNil(Stats.perWorkedDay([]))
     }
 
     func testWeekRunsMondayToSunday() {
@@ -119,16 +120,6 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(Stats.slotHours(Stats.slots([])), 8..<18)
         let slots = Stats.slots([session(at: day(14, 6), minutes: 25), session(at: day(15, 21), minutes: 25)])
         XCTAssertEqual(Stats.slotHours(slots), 6..<22)
-    }
-
-    func testFocusByProject() {
-        let projects = Stats.byProject([
-            session(at: day(14), minutes: 25, project: ""),
-            session(at: day(14), minutes: 50, project: "Refonte"),
-            session(at: day(15), minutes: 10, project: ""),
-        ])
-        XCTAssertEqual(projects.map(\.name), ["Refonte", "Sans projet"])
-        XCTAssertEqual(projects[1].minutes, 35, accuracy: 0.001)
     }
 
     func testMinutesText() {

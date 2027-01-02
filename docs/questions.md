@@ -46,7 +46,10 @@ Points à trancher à l'usage.
    Trois choix à éprouver. Un brouillon jeté ne revient pas de lui-même, même si les notes de la tâche changent ensuite : il faut le demander à Claude, ou couper puis remettre « Préparée par Claude ». Claude prépare par défaut toutes les tâches, et on exclut celles qu'on veut : si les tâches sensibles sont nombreuses, on pourra exclure un projet ou une étiquette entière. Les brouillons des tâches cochées restent dans le dossier des notes : s'ils s'accumulent, on les mettra à la corbeille au bout d'un mois.
 
 18. **Ce que Claude retient.**
-   La phrase « À retenir » reprend d'office la note de reprise du jour : si elle dit trop souvent ce qu'il restait à faire plutôt que ce qui a été fait, on la laissera vide. « Où on en est » est réécrit chaque soir : s'il dérive ou s'allonge, on demandera à Claude de repartir des notes d'avancement. Il manque encore ce qui se dit en réunion, dans Teams et par mail : une ligne à noter après chaque réunion serait la prochaine étape. Dans Stats, « Tâches faites » compte encore les tâches cochées pendant un pomodoro, alors que le bilan compte toutes celles de la journée.
+   La phrase « À retenir » reprend d'office la note de reprise du jour : si elle dit trop souvent ce qu'il restait à faire plutôt que ce qui a été fait, on la laissera vide. « Où on en est » est réécrit chaque soir : s'il dérive ou s'allonge, on demandera à Claude de repartir des notes d'avancement. Il manque encore ce qui se dit en réunion, dans Teams et par mail : une ligne à noter après chaque réunion serait la prochaine étape.
+
+19. **Ce que comptent les stats.**
+   « Tâches faites » compte une petite tâche cochée d'un coup comme une longue : la couleur des barres fait la différence, pas le total. Si le chiffre pousse à cocher plutôt qu'à avancer, on mettra le temps de focus en premier. Les étapes cochées une à une comptent chacune ; celles cochées avec leur tâche, non.
 
 ## Méthode et usage
 

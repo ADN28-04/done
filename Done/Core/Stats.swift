@@ -10,12 +10,6 @@ enum Stats {
         var pomodoros = 0
     }
 
-    struct ProjectFocus: Identifiable {
-        var id: String { name }
-        let name: String
-        let minutes: Double
-    }
-
     struct ReasonCount: Identifiable {
         var id: String { reason.rawValue }
         let reason: InterruptionReason
@@ -68,13 +62,15 @@ enum Stats {
         return count
     }
 
-    /// Pomodoros par jour avec au moins une session, à une décimale : « 2,5 », « 3 », « 0 ».
-    static func perWorkedDay(_ days: [DayFocus]) -> String {
+    /// La moyenne sur les jours avec au moins une session, à une décimale : « 2,5 pomodoros par jour
+    /// travaillé. » Rien sans pomodoro.
+    static func perWorkedDay(_ days: [DayFocus]) -> String? {
         let worked = days.filter { $0.sessions > 0 }.count
-        guard worked > 0 else { return "0" }
         let pomodoros = days.reduce(0) { $0 + $1.pomodoros }
+        guard worked > 0, pomodoros > 0 else { return nil }
         let average = (Double(pomodoros) / Double(worked) * 10).rounded() / 10
-        return average == average.rounded() ? "\(Int(average))" : String(format: "%.1f", average).replacingOccurrences(of: ".", with: ",")
+        let number = average == average.rounded() ? "\(Int(average))" : String(format: "%.1f", average).replacingOccurrences(of: ".", with: ",")
+        return "\(number) pomodoro\(average >= 2 ? "s" : "") par jour travaillé."
     }
 
     // MARK: Focus
@@ -85,11 +81,21 @@ enum Stats {
         if total == 0 && previous == 0 {
             return isCurrent ? "Pas encore de focus cette semaine." : "Aucune session cette semaine-là."
         }
-        if previous == 0 { return isCurrent ? "Rien à ce moment la semaine dernière." : "Rien la semaine d'avant." }
-        let reference = isCurrent ? "qu'à ce moment la semaine dernière" : "que la semaine d'avant"
         let difference = total - previous
-        if abs(difference) < 1 { return "Autant \(reference)." }
-        return "\(Format.minutes(abs(difference))) de \(difference > 0 ? "plus" : "moins") \(reference)."
+        return comparison(
+            difference: abs(difference) < 1 ? nil : Format.minutes(abs(difference)),
+            isMore: difference > 0,
+            hasPrevious: previous > 0,
+            isCurrent: isCurrent
+        )
+    }
+
+    /// La phrase d'un écart, pour le focus comme pour les tâches ; sans écart, « Autant… ».
+    static func comparison(difference: String?, isMore: Bool, hasPrevious: Bool, isCurrent: Bool) -> String {
+        guard hasPrevious else { return isCurrent ? "Rien à ce moment la semaine dernière." : "Rien la semaine d'avant." }
+        let reference = isCurrent ? "qu'à ce moment la semaine dernière" : "que la semaine d'avant"
+        guard let difference else { return "Autant \(reference)." }
+        return "\(difference) de \(isMore ? "plus" : "moins") \(reference)."
     }
 
     static func totalMinutes(_ sessions: [SessionFact]) -> Double {
@@ -132,12 +138,6 @@ enum Stats {
     /// heure au moins.
     static func curveTop(_ days: [DayFocus]) -> Double {
         max(((days.map(\.minutes).max() ?? 0) / 60).rounded(.up), 1) * 60
-    }
-
-    static func byProject(_ sessions: [SessionFact]) -> [ProjectFocus] {
-        Dictionary(grouping: sessions, by: \.projectName)
-            .map { ProjectFocus(name: $0.key.isEmpty ? "Sans projet" : $0.key, minutes: totalMinutes($0.value)) }
-            .sorted { $0.minutes > $1.minutes }
     }
 
     // MARK: Heures

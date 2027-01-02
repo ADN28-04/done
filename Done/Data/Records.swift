@@ -64,7 +64,11 @@ final class FocusSession {
             projectName: projectName,
             outcome: outcome,
             interruptions: interruptions.map(\.reason),
-            plannedSeconds: plannedSeconds
+            plannedSeconds: plannedSeconds,
+            taskID: taskID,
+            rootTaskID: rootTaskID,
+            title: title,
+            endedAt: endedAt
         )
     }
 }

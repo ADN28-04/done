@@ -14,13 +14,16 @@ func startOf(_ date: Date) -> Date {
 }
 
 /// Une session enregistrée, pour les stats.
-func session(at start: Date, minutes: Double, planned: Double = 25, project: String = "Refonte") -> SessionFact {
+func session(at start: Date, minutes: Double, planned: Double = 25, project: String = "Refonte", task: String = "", root: String? = nil, outcome: SessionOutcome = .done) -> SessionFact {
     SessionFact(
         startedAt: start,
         focusedSeconds: minutes * 60,
         projectName: project,
-        outcome: .done,
+        outcome: outcome,
         interruptions: [],
-        plannedSeconds: planned * 60
+        plannedSeconds: planned * 60,
+        taskID: task,
+        rootTaskID: root ?? task,
+        title: task.isEmpty ? "" : "Tâche \(task)"
     )
 }

@@ -45,6 +45,13 @@ struct SessionFact {
     let interruptions: [InterruptionReason]
     /// Durée prévue, rallonges comprises : un pomodoro est une session qui l'a atteinte.
     var plannedSeconds: Double = 0
+    /// L'étape ou la tâche travaillée, sa tâche principale, et le titre gardé si elle est supprimée.
+    var taskID = ""
+    var rootTaskID = ""
+    var title = ""
+    var endedAt: Date?
+
+    var finishedAt: Date { endedAt ?? startedAt.addingTimeInterval(focusedSeconds) }
 }
 
 /// Pause due avant de passer à une autre tâche principale, posée à la fin d'une session

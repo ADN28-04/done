@@ -377,11 +377,16 @@ La feuille (`PlanView`, 1000 × 680, marge 24) : le titre en `displayM` et « Bi
 ## Stats
 
 - **Semaine** : la période et ses flèches sont dans la barre d'outils (`WeekNavigation`).
-- **Bande de chiffres** (`MetricStrip`) : Tâches faites, Pomodoros, Par jour travaillé, Plans bouclés.
-- **Temps de focus** et **Tes meilleures heures**, côte à côte, sur les quatre semaines qui finissent avec celle qu'on regarde. En tête de chaque groupe, un chiffre en `numericL` et une ligne de `caption` : le total de la semaine et l'écart avec celle d'avant, les deux heures d'affilée les plus concentrées. À droite de l'en-tête de la courbe, la série, « 5 jours d'affilée », en `accentText`.
+- **Ordre** : la semaine d'abord (chiffres, tâches faites, projets et interruptions), puis les deux groupes sur quatre semaines.
+- **Bande de chiffres** (`MetricStrip`) : Tâches faites, Temps de focus, Pomodoros, Plans bouclés (« 3 sur 5 »).
+- **Tâches faites**, sur toute la largeur : l'écart avec la semaine d'avant en `caption`, puis une ligne de 36 par jour (`FinishedDayRow`) : chevron, « Jeudi 17 » en `bodyStrong`, la barre, « 5 tâches », « 1 h 15 de focus ». Le dernier jour où une tâche a été cochée est déplié à l'arrivée.
+  - **Barre** (`EffortBar`) : 10 de haut, bouts ronds, segments séparés de 2. `accent` pour les tâches faites avec minuteur, `stateActive` sans minuteur, `chart2` pour les express ; la légende, avec ses comptes, est à droite de l'en-tête. L'échelle va au plus grand jour de la semaine, cinq tâches au moins.
+  - **Tâche** (`FinishedTaskRow`) : pastille de 8 de la même couleur, titre entier, puis le projet et le focus en `caption`, la phrase « À retenir » dessous, l'heure à droite. Un clic ouvre la fiche.
+- **Temps de focus** et **Tes meilleures heures**, côte à côte, sur les quatre semaines qui finissent avec celle qu'on regarde. En tête de chaque groupe, un chiffre en `numericL` et une ligne de `caption` : le total de la semaine, l'écart avec celle d'avant et la moyenne de pomodoros par jour travaillé, les deux heures d'affilée les plus concentrées. À droite de l'en-tête de la courbe, la série, « 5 jours d'affilée », en `accentText`.
   - **Courbe** (`FocusCurve`, dessinée à la main) : 150 de haut, trait de 2,5 en `stateActive`, aire à 10 %, trois filets `borderSubtle` et leurs graduations en `micro`, la date de début de chaque semaine dessous. Un jour par point ; un week-end sans session n'y est pas. Au survol, un point de 12 et une bulle de verre de 26, « Mar. 15 déc., 2 h 55 ».
   - **Créneaux** (`SlotMap`) : une case de 26 par jour et par heure, rayon `xs`, écart de 3, de `chart0` (aucun pomodoro) à `chart4` (quatre ou plus), avec la légende dessous et la valeur au survol. De 8 h à 18 h, élargi à ce qui a servi ; le week-end seulement s'il a servi.
-- **Par projet** et **Interruptions**, sur la semaine : une barre (`ProgressBar`) par projet (six au plus, puis « Autres projets ») ou par raison, le nom et la valeur en `caption`.
+- **Projets et étiquettes**, sur la semaine : un tableau à deux colonnes, Tâches et Focus (`TotalRow`), huit lignes au plus, la dernière pour « Autres ». Pas de barre : un projet fait de petites tâches y paraîtrait vide. Un zéro est en `textSecondary`.
+- **Interruptions**, sur la semaine : le nombre, puis une barre (`ProgressBar`) par raison, le nom et la valeur en `caption`.
 - **Mouvement** : à l'arrivée et quand on change de semaine, la courbe se découvre de gauche à droite et les barres poussent (`draw`, 700 ms). Avec « Réduire les animations », tout arrive en fondu.
 
 ## Bilan du soir et découpage
@@ -424,7 +429,7 @@ La référence a été écrite depuis un état de Done plus ancien. Ce qu'elle n
 - **À caler** en haut de chaque jour, au lieu d'un panneau à part : l'échéance dit déjà le jour.
 - **« Modifier… » dans la fiche d'un bloc**, à la place de « Fermer » : un clic à côté ou Échap la ferme.
 - **Notes : le texte avant les détails**, et les tâches rattachées sous « À faire », avec leur vraie case.
-- **Stats : la semaine sous la courbe**, et la comparaison en phrase (« 45 min de plus qu'à ce moment la semaine dernière ») plutôt qu'un écart signé.
+- **Stats : toutes les tâches cochées**, jour par jour, avant les courbes ; la bande de chiffres montre le temps de focus plutôt que « Par jour travaillé », qui passe sous la courbe. Et la comparaison en phrase (« 45 min de plus qu'à ce moment la semaine dernière ») plutôt qu'un écart signé.
 - **Bulle de la courbe avec le jour**, en plus de la valeur : la courbe n'a pas de date par point.
 - **Listes en groupes**, pas en tableau triable (`Table`) : l'ordre est celui qu'on a rangé à la main.
 - **macOS 14** reste le minimum : le verre du système vient avec macOS 26, un matériau le remplace avant.

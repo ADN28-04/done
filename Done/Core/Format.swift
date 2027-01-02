@@ -64,6 +64,14 @@ enum Format {
         return month.prefix(1).uppercased() + month.dropFirst()
     }
 
+    private static let weekdayAndNumber = french("EEEE d")
+
+    /// « Jeudi 6 », quand la semaine dit déjà le mois.
+    static func weekdayTitle(_ date: Date) -> String {
+        let day = weekdayAndNumber.string(from: date)
+        return day.prefix(1).uppercased() + day.dropFirst()
+    }
+
     /// « jeudi 6 novembre ».
     static func longDay(_ date: Date) -> String { weekdayDayMonth.string(from: date) }
 
